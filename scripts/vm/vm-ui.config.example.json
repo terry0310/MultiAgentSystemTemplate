@@ -1,0 +1,11 @@
+{
+  "vmrun": "C:\\Program Files (x86)\\VMware\\VMware Workstation\\vmrun.exe",
+  "vmx": "D:\\VMs\\ui-guest\\ui-guest.vmx",
+  "guestUser": "tester",
+  "guestPasswordEnv": "VM_GUEST_PASS",
+  "hostShare": "D:\\VMShare",
+  "shareName": "VMShare",
+  "processName": "myapp",
+  "exe": "myapp.exe",
+  "expectedResolution": "1920x1080"
+}

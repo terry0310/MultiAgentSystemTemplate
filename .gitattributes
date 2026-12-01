@@ -4,3 +4,6 @@
 *.ndjson text eol=lf
 # Event logs are append-only; union merge keeps lines from both branches
 *.ndjson merge=union
+# cmd.exe parses LF-only batch files unreliably
+*.cmd text eol=crlf
+*.bat text eol=crlf

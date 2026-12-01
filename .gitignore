@@ -10,3 +10,6 @@ TestProject/
 
 # Playwright CLI session artifacts (snapshots/screenshots)
 .playwright-cli/
+
+# Machine-specific VM runner binding (paths, guest user); see scripts/vm/vm-ui.config.example.json
+scripts/vm/vm-ui.config.json
