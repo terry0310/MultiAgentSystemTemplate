@@ -86,7 +86,8 @@ CLAUDE.md / AGENTS.md / GEMINI.md   entry files (route any agent in)
   WORKTREES.md       worktree/branch policy and commands
   STATE.md BOARD.md DECISIONS.md events.ndjson   live state
   templates/         job/task/report/review/verify/handoff templates
-scripts/             tier-2 adapters (e.g. ollama-review.sh)
+scripts/             tier-2 adapters (e.g. ollama-review.sh) and optional UI runners
+  vm/                VMware guest runner for UI checks (screen-off, no host mouse)
 ```
 
 Start with [`.ai-collab/README.md`](.ai-collab/README.md) for the complete

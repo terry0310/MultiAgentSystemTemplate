@@ -51,6 +51,48 @@ Optional Windows-desktop runner: `scripts/ui-input-windows.ps1` sends real OS-le
 powershell -NoProfile -File scripts/ui-input-windows.ps1 -ProcessName <app> -ExePath <exe> -OutRoot <root> -OutDir <root>/<run> start activate 'type:abc' 'wait:300' 'shot:step1'
 ```
 
+### Optional VM runner
+
+`scripts/vm/vm-ui.ps1` runs the same input runner inside a VMware Workstation Windows guest. Use it when real-input or app-window checks must not depend on the host monitor being on, or must not take the operator's mouse and foreground. The guest renders to its own virtual display, so a host monitor that is off or in power saving does not blank the captures. The UI grant must still allow OS-level input; with this runner that input reaches only the guest.
+
+The VM is a fixed test environment, not the real device. GPU, fonts and DPI can differ from the operator's machine. Keep a real-device spot check before close whenever the grant lists the host platform as required.
+
+One-time guest setup (record the result in this section per project):
+
+1. Windows guest with VMware Tools; 4 vCPU and 6 GB or more for a desktop Flutter app.
+2. A local account with a password (vmrun rejects blank passwords). Automatic sign-in, no lock screen, no screen saver, and `powercfg /change monitor-timeout-ac 0` and `standby-timeout-ac 0`. Do not use RDP to the test account, because a disconnected session locks.
+3. A fixed resolution: turn off VMware "View > Autosize > Autofit Guest" and set the guest resolution. Pause Windows Update during runs.
+4. The app's runtime (for Flutter Windows builds, the Visual C++ 2015-2022 x64 redistributable).
+5. One shared folder (for example host `D:\VMShare`, share name `VMShare`).
+6. Seed the test data the app expects (for example a language pack in the app data folder), then take a snapshot. Revert to it before a run that needs a clean state.
+7. Store the guest password in a host user environment variable (default `VM_GUEST_PASS`). Copy `scripts/vm/vm-ui.config.example.json` to `scripts/vm/vm-ui.config.json` (ignored by git) and fill it in.
+
+Run order:
+
+```text
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 status                       # gate; exit 4 = BLOCKED-ENV
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 sync                         # after the runner scripts change
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 deploy -Build <commit> -BuildDir <build output dir>
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 launch -Build <commit>
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 run -Name <TASK-R-run> activate 'type:hello world' shot:01
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 capture -Name <TASK-R-run>-full
+powershell -NoProfile -File scripts/vm/vm-ui.ps1 close -Name <TASK-R-run>-close
+```
+
+- Name the build after its commit so the verification report can cite it. The build is made on the host in the task worktree; the guest only runs it.
+- Screenshots and `runner.log` land in `<hostShare>\results\<run>`, outside the repository. Cite that path with the build commit, as for any approved store.
+- Run `status` before every VM session. On `BLOCKED-ENV`, record `BLOCKED` with the gate output as the reason. Do not retry the UI checks, and do not count the attempt as a repair round. The gate checks: the VM is running, VMware Tools is running, the guest user is signed in and unlocked, the resolution matches `expectedResolution`, and the guest screen is not blank.
+- `capture` takes the whole guest screen, not just the target window. Use it for environment evidence; use `run ... shot:` for UI evidence.
+
+Known pitfalls (found while building the runner):
+
+- vmrun wraps every guest argument in quotes. Pass only plain names, and keep paths and free text in the job file. `vm-ui.ps1` writes the steps to `<hostShare>\jobs\<run>\job.json` for this reason.
+- `powershell -File` drops one leading backslash of a UNC path given on its command line. The guest therefore runs everything from `C:\vm-tools` after `sync`.
+- cmd.exe expands `%` sequences even inside `rem` lines. A comment such as "%~n strips quotes" is a syntax error.
+- Batch files are checked out with CRLF (`.gitattributes`). A heredoc passed through some agent shells collapses `\\` into `\`. Write guest scripts and JSON with a file-writing tool.
+- Windows PowerShell 5.1 leaves `$PSScriptRoot` empty inside `param()` defaults.
+- dcg rejects a variable in the executable position of a shell command. Call vmrun by its literal path, or through `vm-ui.ps1`.
+
 ## Dispatch Patterns
 
 ### Same-Session Subagent
