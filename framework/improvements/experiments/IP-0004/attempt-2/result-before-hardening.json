@@ -1,0 +1,68 @@
+{
+  "verdict": "Accepted",
+  "reasons": [],
+  "checks": [
+    {
+      "kind": "guardrail",
+      "metric": "failure_signal_recall",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "failure_signal_recall",
+        "min": 1.0
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "failing_samples_full_recall_rate",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "failing_samples_full_recall_rate",
+        "min": 1.0
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "holdout_failure_signal_recall",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "holdout_failure_signal_recall",
+        "min": 1.0
+      },
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "bytes_emitted_total",
+      "baseline": 4517699,
+      "candidate": 1532384,
+      "change": 66.08,
+      "min_change": 50,
+      "mode": "rel",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "holdout_bytes_emitted_total",
+      "baseline": 18904050,
+      "candidate": 1430069,
+      "change": 92.435,
+      "min_change": 50,
+      "mode": "rel",
+      "pass": true
+    }
+  ],
+  "samples": 835,
+  "min_samples": 100,
+  "data_kind": "replay-measured",
+  "proposal": "IP-0004",
+  "attempt": 2,
+  "evaluated_at": "2026-12-10T14:53:47+08:00",
+  "evaluator": "scripts/collab/evaluate.py",
+  "spec_sha256": "b21721ed859e5246616df33cc4e043cee343d26b19aab2c04ce66e1e6f3f5eb4",
+  "spec_frozen": true
+}

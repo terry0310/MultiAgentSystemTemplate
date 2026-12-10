@@ -13,3 +13,7 @@ TestProject/
 
 # Machine-specific VM runner binding (paths, guest user); see scripts/vm/vm-ui.config.example.json
 scripts/vm/vm-ui.config.json
+
+# Python caches of scripts/collab
+__pycache__/
+*.pyc

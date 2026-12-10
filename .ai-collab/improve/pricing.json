@@ -1,0 +1,31 @@
+{
+  "note": "REFERENCE prices only, used to express measured token usage as an equivalent pay-as-you-go API cost. Subscription plans (Claude Max/Pro, ChatGPT plans for Codex) are billed differently: this is NOT actual spend. Update with source and date; never edit numbers in a snapshot after the fact.",
+  "currency": "USD per 1M tokens",
+  "source": "Anthropic model table and prompt-caching guide bundled with the claude-api skill (cached 2026-11-03), read 2026-12-10",
+  "cache_write_multiplier": {"5m": 1.25, "1h": 2.0},
+  "cache_write_ttl_assumed": "1h",
+  "models": {
+    "claude-opus-5-5":   {"input": 4.00, "output": 20.00, "cache_read": 0.20},
+    "claude-sonnet-5-5": {"input": 2.00, "output": 10.00, "cache_read": 0.10},
+    "claude-fable-5-2":  {"input": 8.00, "output": 40.00, "cache_read": 0.20},
+    "claude-haiku-5-5":  {"input": 0.10, "output": 0.50, "cache_read": null}
+  },
+  "codex": {
+    "source": "OpenAI API pricing page (Standard tier) and model pages, https://developers.openai.com/api/docs/pricing , read 2026-12-10; no promotional or time-limited note applies to these models; the page shows no last-updated date",
+    "decision": "Looked up at the HUMAN_OWNER's request, 2026-12-10",
+    "token_semantics": "Codex TokenUsage: cached_input_tokens and cache_write_input_tokens are part of input_tokens; reasoning_output_tokens is part of output_tokens and billed at the output rate",
+    "long_context_threshold_input_tokens": 272000,
+    "long_context_rule": "a request with more input tokens than the threshold is billed entirely at the long-context rates",
+    "cache_write_lifetime_assumed": "30m",
+    "models": {
+      "gpt-6.1-sol": {"input": 2.00, "cached_input": 0.10, "cache_write": 2.50, "output": 10.00,
+                      "long_context": {"input": 4.00, "cached_input": 0.20, "cache_write": 5.00, "output": 15.00}},
+      "gpt-6.2-sol": {"input": 2.00, "cached_input": 0.10, "cache_write": 2.50, "output": 10.00,
+                      "long_context": {"input": 4.00, "cached_input": 0.20, "cache_write": 5.00, "output": 15.00},
+                      "source": "OpenAI pricing page and model page, read 2026-12-10 (added after framework trial 1 used this model)"},
+      "gpt-5.6-sol": {"input": 5.00, "cached_input": 0.50, "cache_write": 6.25, "output": 30.00,
+                      "long_context": {"input": 10.00, "cached_input": 1.00, "cache_write": 12.50, "output": 45.00}}
+    }
+  },
+  "unpriced": ["Codex models not listed under codex.models: tokens are reported, cost is not"]
+}

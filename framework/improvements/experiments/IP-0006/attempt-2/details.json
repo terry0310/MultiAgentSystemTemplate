@@ -1,0 +1,65 @@
+{
+  "provenance": "measured on the pilot's local files",
+  "subagent_validation": {
+    "both_sources": 194,
+    "agree": 194,
+    "disagreements": []
+  },
+  "main_validation": {
+    "calls_single_task_and_named": 1685,
+    "agree": 1494
+  },
+  "rates": {
+    "subagent_tokens_attributed_rate": 0.8963,
+    "main_tokens_attributed_to_job_rate": 0.9801,
+    "main_tokens_attributed_to_task_rate": 0.5063,
+    "tasks_with_run_duration_rate": 0.9661,
+    "codex_runs_with_model_rate": 0.8881
+  },
+  "codex_models": {
+    "gpt-6.1-sol": {
+      "runs": 119,
+      "input": 448169802,
+      "output": 2487432
+    },
+    "unknown": {
+      "runs": 15,
+      "input": 30191550,
+      "output": 149276
+    }
+  },
+  "codex_model_sources": {
+    "dispatch-event": 17,
+    "none": 15,
+    "task-contract": 34,
+    "codex-session": 68
+  },
+  "claude_main": {
+    "tokens_total": 2344915055,
+    "job_buckets": {
+      "time-window": 2298232633,
+      "none": 36793397,
+      "shared": 9889025
+    },
+    "task_buckets": {
+      "time-window": 1187296524,
+      "none": 674898208,
+      "shared": 482720323
+    }
+  },
+  "claude_subagents": {
+    "tokens_total": 516698245,
+    "transcripts": 228,
+    "unattributed_tokens": 53579539,
+    "by_stage": {
+      "review": 196539786,
+      "execute": 68620388,
+      "other": 20726215,
+      "verify": 230811856
+    },
+    "transcripts_with_task": 215
+  },
+  "tasks": 59,
+  "tasks_with_run_duration": 57,
+  "runs_timed": 172
+}

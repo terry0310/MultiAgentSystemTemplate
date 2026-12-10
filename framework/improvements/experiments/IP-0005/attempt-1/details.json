@@ -1,0 +1,60 @@
+{
+  "provenance": "replay-measured (events); git counts measured",
+  "baseline_check": {
+    "lines": 2200,
+    "unknown_types": {
+      "human.returned": 1,
+      "amendment.received": 1,
+      "clarification.resolved": 1,
+      "human.feedback": 1,
+      "review.needs_changes": 1,
+      "human.questions": 1,
+      "report.sent": 1,
+      "task.needs_clarification": 1,
+      "task.committed": 1,
+      "review.needs_arbitration": 1,
+      "state.updated": 1,
+      "report.written": 1,
+      "close.push": 1
+    },
+    "alias_types": {
+      "executor.started": 5,
+      "worktree.moved": 1,
+      "branch.merged": 11,
+      "orchestrator.decision": 4,
+      "task.dispatched": 1,
+      "review.failed": 1,
+      "close.accepted": 1,
+      "merge.done": 1,
+      "worktree.registered": 1,
+      "merge.started": 1,
+      "merge.completed": 3,
+      "handoff.written": 3,
+      "planning.questions": 7,
+      "arbitration": 6,
+      "agent.completed": 12,
+      "verification.completed": 2
+    },
+    "anomalies": 73
+  },
+  "candidate_check": {
+    "lines": 2200,
+    "unknown_types": {
+      "human.returned": 1,
+      "amendment.received": 1,
+      "clarification.resolved": 1,
+      "human.feedback": 1,
+      "review.needs_changes": 1,
+      "human.questions": 1,
+      "report.sent": 1,
+      "task.needs_clarification": 1,
+      "task.committed": 1,
+      "review.needs_arbitration": 1,
+      "state.updated": 1,
+      "report.written": 1,
+      "close.push": 1
+    },
+    "alias_types": {},
+    "anomalies": 13
+  }
+}

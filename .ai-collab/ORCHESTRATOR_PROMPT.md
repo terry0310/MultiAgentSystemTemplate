@@ -32,10 +32,15 @@ Tier 2 — only when the digest or the current step points you there:
 - `.ai-collab/DECISIONS.md`, `BOARD.md`, `WORKTREES.md`, `README.md`,
   `ROLES.md`, `AGENT_REGISTRY.md`, `INTAKE.md`.
 - `.ai-collab/skills/` frontmatter scan (during task planning).
-- `.ai-collab/MEMORY.md` (cross-project lessons) — scan the entry titles
-  during intake/planning and whenever a failure symptom looks familiar;
-  reference matching entries (and the skills/scripts they point to) in the
-  task contract instead of re-deriving the solution.
+- `.ai-collab/MEMORY.md` (cross-project lessons) — do not read it whole:
+  `python scripts/collab/memory.py list` for titles and status, then
+  `memory.py search <words>` for the entries that match the task's risk
+  surface or a familiar failure symptom; reference matching entries (and the
+  skills/scripts they point to) in the task contract instead of re-deriving
+  the solution.
+- `.ai-collab/WORKFLOW_ROUTING.md` when choosing a task's lane during planning.
+- `.ai-collab/improve/README.md` at job close and when the human gives
+  feedback about how the work is done (not about the product).
 - Files of DONE tasks — only when arbitrating a finding that names them.
 
 If `CONTEXT.md` is missing or stale relative to `STATE.md`, rebuild it from
@@ -100,7 +105,7 @@ These rules exist so that an interruption at any moment loses at most one step.
 ## Token Discipline
 
 The conversation prefix is re-read on every model turn (cached, but billed
-per turn — see `README.md` "Tiered Reading" and MEMORY.md M-008). Therefore:
+per turn — see `README.md` "Tiered Reading"). Therefore:
 
 - Batch independent tool operations (state edits, file reads, checks) into a
   single turn instead of one-at-a-time round trips.
@@ -110,6 +115,13 @@ per turn — see `README.md` "Tiered Reading" and MEMORY.md M-008). Therefore:
 - A phase transition with committed state is a natural SESSION boundary:
   prefer ending the session there and letting the next one recover via
   Session Recovery (Tier 0) over continuing a single very long session.
+  This is measured, not optional: in the pilot project the orchestrator
+  averaged 320 K tokens of context per call, the largest item of its cost.
+  `scripts/collab/context_guard.py` (a Claude Code PostToolUse hook) reminds
+  you at a `collab` commit once context passes the soft limit in
+  `improve/budgets.json`, and repeatedly above the hard limit. When it fires,
+  make `STATE.md` / `CONTEXT.md` current, commit, and end the session (or
+  compact if the next step needs this conversation's details).
 - Large evidence files (screenshots, logs, diffs) are read once, summarized
   into the report or digest with a pointer, and never re-opened.
 - Around long external waits (dispatch, Tier-2 review, human acceptance),
@@ -196,8 +208,31 @@ per turn — see `README.md` "Tiered Reading" and MEMORY.md M-008). Therefore:
 - Require review notes in `reviews/`.
 - Require verification evidence in `verification/`.
 - Record UI decisions only in `UI-DECISIONS.md`. Use `DECISIONS.md` for general governance.
-- Append important lifecycle events to `events.ndjson` as valid JSON lines.
+- Append important lifecycle events with `scripts/collab/event.py` (see Event Logging).
 - Write final handoff in `handoff/`.
+- Pick a lane for every task from `WORKFLOW_ROUTING.md` and run its
+  "Before every dispatch" checks.
+
+## Asking The Human Owner
+
+Questions cost the human's time and stall work; the pilot project averaged
+about seven per task. Before asking, classify the open point with the
+project's `Decision delegation` setting (`ASSIGNMENT.md`). Decide delegated
+classes yourself, record them (UI in `UI-DECISIONS.md`, others in
+`DECISIONS.md`) and list them in the next report to the human. For the rest,
+ask in one batch, and give every question this shape:
+
+```text
+Q<n> <question>  [class B: <why it is not delegable>]
+- A. <option>  (recommended: <one-line reason>)
+- B. <option>
+Blocks: <what waits for the answer; what continues meanwhile>
+```
+
+Log each question and answer so the system can learn which classes the human
+always settles the same way:
+`event.py add question.asked "Q<n> <topic>" --set q=<n> --set class=B --set recommended=A`
+and, after the reply, `event.py add human.answered "Q<n>" --set q=<n> --set choice=<letter>`.
 
 ## Dispatch Rules
 
@@ -352,6 +387,27 @@ Use the local event schema from `events.ndjson`: one JSON object per line with
 `ts`, `type`, `actor`, and `summary`. Extra fields such as `job`, `task`,
 `agent`, and `path` may be added when useful.
 
+Write events with `python scripts/collab/event.py add <type> "<summary>"
+[--task T] [--job J] [--round N] [--set key=value]`. It takes the time from
+the system clock, maps aliases to the canonical vocabulary in
+`improve/event-types.json`, and refuses unknown types. Do not hand-write
+event lines: in the pilot, hand-written timestamps needed six correction
+commits after the lesson "use the system clock" had already been recorded.
+If Python is unavailable, hand-write the line and run `event.py check`
+later.
+
+Never write `.ai-collab/` files through the shell (`echo`, `printf`,
+`cat <<EOF`, `Set-Content`): backticks, `$` and backslashes in Markdown get
+expanded or eaten. Use the file-editing tool for Markdown and `event.py` for
+events. In the first framework trial, one `printf` event used a
+non-canonical type and one state edit lost text to shell expansion; both
+needed correction commits.
+
+Log every question to the human, including those asked at close check and
+acceptance, in the same batch as the question itself (`question.asked`), and
+the answer (`human.answered`) in the same commit as the decision row. The
+trial logged 6 of its 8 questions; the two at close check were missed.
+
 ## Close Check
 
 Before closing, verify:
@@ -371,6 +427,11 @@ Before closing, verify:
   tool; on this machine `scripts/collab-lint.sh`).
 - `CONTEXT.md` is reset to `NO ACTIVE JOB` as part of closing.
 - Human Owner acceptance is requested if needed.
+- `python scripts/collab/event.py check` reports no new anomalies.
+- Improvement cycle: `python scripts/collab/improve.py cycle` (metrics +
+  detectors, no model call). Mention new drafted proposals in the handoff;
+  analysing them is IMPROVER work in a separate session
+  (`improve/IMPROVER_PROMPT.md`), never part of closing the product job.
 
 ## Contract Writing Rules
 

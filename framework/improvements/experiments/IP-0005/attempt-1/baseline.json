@@ -1,0 +1,7 @@
+{
+  "samples": 2200,
+  "event_anomalies_per_100": 3.318,
+  "events_lost": 0,
+  "collab_fix_commit_rate": 0.0116,
+  "collab_to_code_ratio": 3.49
+}

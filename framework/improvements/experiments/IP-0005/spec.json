@@ -1,0 +1,14 @@
+{
+  "proposal": "IP-0005",
+  "hypothesis": "event.py cuts event-log anomalies per 100 events by >= 70% with no event lost; in a pilot it halves the share of collab commits that only fix bookkeeping.",
+  "data_kind": "replay-measured",
+  "datasets": {"replay": "pilot .ai-collab/events.ndjson (2,200 events)", "pilot": "metrics snapshot of the next pilot job after adoption (not available in this cycle)"},
+  "min_samples": 500,
+  "targets": [
+    {"metric": "event_anomalies_per_100", "direction": "decrease", "min_change": 70, "mode": "rel"},
+    {"metric": "collab_fix_commit_rate", "direction": "decrease", "min_change": 50, "mode": "rel"}
+  ],
+  "guardrails": [{"metric": "events_lost", "max": 0}],
+  "max_attempts": 2,
+  "note": "Bootstrapping caveat: event.py was written before this spec (same cycle as the evaluator). collab_fix_commit_rate has no candidate value until a pilot job runs, so the expected verdict of this cycle is Conditional."
+}

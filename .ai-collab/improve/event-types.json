@@ -1,0 +1,39 @@
+{
+  "note": "Canonical event vocabulary for events.ndjson. scripts/collab/event.py refuses other types unless --allow-new is given; aliases are rewritten to their canonical type. Extend this list through an improvement proposal, not ad hoc.",
+  "types": [
+    "job.created", "intake.started", "intake.questions", "intake.confirmed", "job.started", "job.updated", "job.amended", "job.blocked", "job.done", "job.closed",
+    "assignment.updated", "phase.changed", "state.reconciled", "note",
+    "task.created", "task.assigned", "task.started", "task.round_started", "task.resumed", "task.blocked", "task.done", "task.merged",
+    "worktree.created", "worktree.removed", "files.modified",
+    "agent.dispatched", "agent.exited", "agent.failed", "agent.retry", "agent.denied",
+    "test.started", "test.passed", "test.failed", "test.skipped", "test.not_run",
+    "report.ready",
+    "review.requested", "review.started", "review.ready", "review.passed", "review.arbitrated",
+    "arbitration.started", "finding.accepted", "finding.rejected",
+    "verification.requested", "verification.started", "verification.passed", "verification.failed", "verification.partial", "verification.blocked",
+    "question.asked", "human.answered", "human.decision", "human.accepted", "decision.recorded",
+    "ui.decision", "ui.checkpoint", "design.started", "design.ready", "design.updated",
+    "close_check.started", "close.ready", "handoff.completed", "branch.pushed",
+    "loop.limit_reached", "event.corrected",
+    "improve.observed", "improve.signal", "improve.proposed", "improve.experiment", "improve.evaluated", "improve.released", "improve.rolled_back", "improve.consolidated",
+    "framework.updated"
+  ],
+  "aliases": {
+    "merge.done": "task.merged",
+    "merge.completed": "task.merged",
+    "merge.started": "task.merged",
+    "branch.merged": "task.merged",
+    "executor.started": "agent.dispatched",
+    "task.dispatched": "agent.dispatched",
+    "agent.completed": "agent.exited",
+    "arbitration": "arbitration.started",
+    "planning.questions": "question.asked",
+    "orchestrator.decision": "decision.recorded",
+    "handoff.written": "handoff.completed",
+    "close.accepted": "human.accepted",
+    "verification.completed": "verification.passed",
+    "worktree.registered": "worktree.created",
+    "worktree.moved": "worktree.created",
+    "review.failed": "review.ready"
+  }
+}

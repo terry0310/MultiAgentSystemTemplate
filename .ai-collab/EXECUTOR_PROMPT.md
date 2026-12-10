@@ -83,6 +83,12 @@ work, not to redo it.
   list each changed file in your report, and the orchestrator commits them.
 - Follow only the skills listed in your task file. Ignore other skills your
   tool happens to offer.
+- Keep tool output small, because every later turn re-reads it: run tests,
+  analyzers and builds through `python scripts/collab/summarize.py run --log
+  .ai-collab/logs/TASK-XXX-RN-<name>.log -- <command>` (the full log stays on
+  disk, every failure line is printed, the exit code passes through); read
+  files by line range or search first instead of printing whole files; limit
+  search output (for example `rg -m 20`, a narrower path or glob).
 
 ## Sandbox Rules
 
@@ -103,8 +109,10 @@ worktree. Its limits are part of your contract, not an obstacle to solve.
    a field does not apply, write `N/A` with a reason.
 2. Append your lifecycle events (`task.started`, `files.modified`,
    `test.passed`/`test.failed`, `report.ready`) to `.ai-collab/events.ndjson`
-   INSIDE YOUR OWN WORKTREE and commit them on your branch when git writes are
-   allowed. Do not write to the main worktree's event log; the merge combines
+   INSIDE YOUR OWN WORKTREE with `python scripts/collab/event.py add <type>
+   "<summary>" --actor EXECUTOR --task TASK-XXX --round N` (it takes the time
+   from the system clock; never type a timestamp), and commit them on your
+   branch when git writes are allowed. Do not write to the main worktree's event log; the merge combines
    them.
 3. Set your task file status to `REPORT_READY` (or `BLOCKED` /
    `NEEDS_CLARIFICATION`). If the task file is outside your worktree and you

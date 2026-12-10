@@ -1,0 +1,46 @@
+{
+  "summary": "summarize.py used by all three executors in real work.",
+  "measured_effect": {
+    "full_log_bytes": 1773698,
+    "printed_bytes": 101776,
+    "runs": 24
+  },
+  "guardrails": [
+    {
+      "metric": "failure_signal_recall",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "note": "replay, attempt 2"
+    },
+    {
+      "metric": "failing_samples_full_recall_rate",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "note": "replay, attempt 2"
+    },
+    {
+      "metric": "holdout_failure_signal_recall",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "note": "replay, attempt 2"
+    },
+    {
+      "metric": "rounds_per_task",
+      "baseline": 1.8,
+      "candidate": 1.0,
+      "note": "trial vs comparable jobs"
+    }
+  ],
+  "monitoring_detectors": [
+    "DET-OUT-01"
+  ],
+  "proposal": "IP-0004",
+  "data_kind": "measured",
+  "sources": [
+    "framework/TRIAL-1.md",
+    "framework/improvements/evidence/trial1_evidence.py",
+    "framework/improvements/evidence/trial1-measurements.json"
+  ],
+  "generated_by": "framework/improvements/evidence/trial1_evidence.py",
+  "generated_at": "2026-12-10T21:52:23+08:00"
+}

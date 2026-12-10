@@ -1,0 +1,54 @@
+{
+ "comparable_jobs": [
+  "Job A",
+  "Job B",
+  "Job C",
+  "Job D"
+ ],
+ "trial_job": "Trial job",
+ "baseline_median": {
+  "rounds_per_task": 1.8,
+  "questions_per_task": 8.655,
+  "orch_mean_ctx_k": 422.0,
+  "orch_max_ctx_k": 728.5,
+  "orch_tokens_per_task_m": 26.45
+ },
+ "trial": {
+  "tasks": 3,
+  "rounds_per_task": 1.0,
+  "questions_per_task": 2.0,
+  "orch_sessions": 3,
+  "orch_mean_ctx_k": 134,
+  "orch_max_ctx_k": 211,
+  "orch_tokens_per_task_m": 8.6
+ },
+ "state_reconciled_per_session": {
+  "baseline_median": 0.0,
+  "trial": 0.0
+ },
+ "summarize_production": {
+  "runs_matched": 24,
+  "full_log_bytes": 1773698,
+  "printed_bytes": 101776
+ },
+ "attribution_trial_rates": {
+  "subagent_tokens_attributed_rate": 1.0,
+  "subagent_tokens_attributed_task_or_job_rate": 1.0,
+  "main_tokens_attributed_to_job_rate": 0.9378,
+  "main_tokens_attributed_to_task_rate": 0.091,
+  "tasks_with_run_duration_rate": 0.9677,
+  "codex_runs_with_model_rate": 1.0
+ },
+ "token_conservation_error": 0,
+ "attribution_bench_on_trial": {
+  "samples": 5,
+  "subagent_tokens_attributed_rate": 1.0,
+  "main_tokens_attributed_to_job_rate": 0.9104,
+  "tasks_with_run_duration_rate": 0.9677,
+  "codex_runs_with_model_rate": 1.0,
+  "subagent_attribution_agreement": 1.0,
+  "main_task_attribution_agreement": 0.6667,
+  "token_conservation_error": 0,
+  "existing_tests_pass_rate": 1.0
+ }
+}

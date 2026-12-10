@@ -57,6 +57,25 @@ other value needs human owner approval recorded in `DECISIONS.md`.
 - If a role is not assigned, `ORCHESTRATOR` must ask `HUMAN_OWNER` before proceeding.
 - `HUMAN_OWNER` decisions override all other role decisions.
 
+## Decision Delegation
+
+Which decisions the orchestrator may take without asking, for ALL tasks (a UI
+grant in `UI-POLICY.md` can widen it for UI tasks). Set by the HUMAN_OWNER;
+change it only with a `DECISIONS.md` row. The default is `strict`, which
+keeps the behaviour of earlier framework versions; the owner opts in to
+`standard` (tried in framework trial 1, `framework/TRIAL-1.md` in the
+template: questions per task fell from about 8 to under 3).
+
+- Decision delegation: `strict`
+
+| Level | Orchestrator decides alone (records it, reports it in the next batch) | Asks first |
+| --- | --- | --- |
+| `strict` (default) | Nothing beyond the task contract | Every open choice |
+| `standard` | Classes A1-A4 of `UI-POLICY.md` "Triage", applied to any task: established behaviour, platform convention, reversible local choice inside scope, test or evidence gaps | Class B: scope, cross-screen behaviour, security, privacy, licensing, risk acceptance, irreversible actions, the human's own files or processes |
+| `broad` | `standard` plus the classes the HUMAN_OWNER lists below after a delegation proposal (detector DET-DELEG-01) | The rest of class B |
+
+Delegated classes added by HUMAN_OWNER decisions: none.
+
 ## Conflict Rules
 
 1. `REVIEWER` cannot directly command `EXECUTOR`.

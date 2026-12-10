@@ -28,7 +28,10 @@ actually pass when actually run.
 - Record for every check: the exact command, where it ran (worktree path),
   the result, and the relevant output excerpt.
 - Long logs go to `.ai-collab/logs/TASK-XXX-<name>.log`; keep only the
-  relevant excerpt in the report.
+  relevant excerpt in the report. Run noisy checks as `python
+  scripts/collab/summarize.py run --log .ai-collab/logs/TASK-XXX-<name>.log --
+  <command>`: it keeps the full log, prints every failure line and passes the
+  exit code through. Open the full log only when the summary is not enough.
 - Separate facts from assumptions: anything you did not personally observe
   goes under Unverified Items.
 - A `FAIL` is a result, not a problem to fix. Do not modify code, do not

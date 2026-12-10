@@ -1,0 +1,39 @@
+{
+  "verdict": "Conditional",
+  "reasons": [
+    "data_kind 'estimated' cannot accept; needs a measured pilot"
+  ],
+  "checks": [
+    {
+      "kind": "target",
+      "metric": "context_tokens_total",
+      "baseline": 2336528254,
+      "candidate": 999025483,
+      "change": 57.243,
+      "min_change": 30,
+      "mode": "rel",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "reference_cost_usd",
+      "baseline": 467.31,
+      "candidate": 267.17,
+      "change": 42.828,
+      "min_change": 20,
+      "mode": "rel",
+      "pass": true
+    }
+  ],
+  "samples": 7225,
+  "min_samples": 1000,
+  "data_kind": "estimated",
+  "proposal": "IP-0001",
+  "attempt": 1,
+  "evaluated_at": "2026-12-10T15:18:02+08:00",
+  "evaluator": "scripts/collab/evaluate.py",
+  "spec_sha256": "4599090bdd18867c4e40b955213e541dee7b8d3236f44a2fe851f91dc9b79002",
+  "spec_frozen": true,
+  "trusted_ref": "main",
+  "provenance_verified": false
+}

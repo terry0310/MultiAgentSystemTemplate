@@ -1,0 +1,103 @@
+{
+  "verdict": "Conditional",
+  "reasons": [
+    "2/4 targets met"
+  ],
+  "checks": [
+    {
+      "kind": "guardrail",
+      "metric": "subagent_attribution_agreement",
+      "baseline": null,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "subagent_attribution_agreement",
+        "min": 0.95
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "main_task_attribution_agreement",
+      "baseline": null,
+      "candidate": 0.8866,
+      "rule": {
+        "metric": "main_task_attribution_agreement",
+        "min": 0.8
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "token_conservation_error",
+      "baseline": null,
+      "candidate": 0,
+      "rule": {
+        "metric": "token_conservation_error",
+        "max": 0
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "existing_tests_pass_rate",
+      "baseline": null,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "existing_tests_pass_rate",
+        "min": 1.0
+      },
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "subagent_tokens_attributed_rate",
+      "baseline": 0.0,
+      "candidate": 0.8963,
+      "change": 0.896,
+      "min_change": 0.9,
+      "mode": "abs",
+      "pass": false
+    },
+    {
+      "kind": "target",
+      "metric": "main_tokens_attributed_to_job_rate",
+      "baseline": 0.0,
+      "candidate": 0.9801,
+      "change": 0.98,
+      "min_change": 0.7,
+      "mode": "abs",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "tasks_with_run_duration_rate",
+      "baseline": 0.0,
+      "candidate": 0.9661,
+      "change": 0.966,
+      "min_change": 0.8,
+      "mode": "abs",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "codex_runs_with_model_rate",
+      "baseline": 0.0,
+      "candidate": 0.8881,
+      "change": 0.888,
+      "min_change": 0.9,
+      "mode": "abs",
+      "pass": false
+    }
+  ],
+  "samples": 228,
+  "min_samples": 100,
+  "data_kind": "measured",
+  "proposal": "IP-0006",
+  "attempt": 2,
+  "evaluated_at": "2026-12-10T21:52:54+08:00",
+  "evaluator": "scripts/collab/evaluate.py",
+  "spec_sha256": "a30c80c24000c976c2bacca2685732e9788eebbb325cb2481214682581e5db6a",
+  "spec_frozen": true,
+  "trusted_ref": "main",
+  "provenance_verified": false
+}

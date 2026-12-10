@@ -35,7 +35,7 @@ TODO / ASSIGNED / RUNNING / RESUMING / BLOCKED / REPORT_READY / REVIEW_PENDING /
 
 ## Workflow
 
-Standard (default). For an approved UI task, select `UI` and fill the following before dispatch:
+Standard (default). Write the lane name first on this line: `QUICK`, `Standard`, `UI` or `HIGH_RISK` (rules in `WORKFLOW_ROUTING.md`; metrics group tasks by it). For an approved UI task, select `UI` and fill the following before dispatch:
 
 - Grant UD-ID, baseline revision, and design writer if any:
 - Target platforms and inputs; required and optional platforms; human-only checks:

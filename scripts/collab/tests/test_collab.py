@@ -1,0 +1,584 @@
+"""Unit tests for scripts/collab (run: python -m unittest discover -s scripts/collab/tests -v).
+
+All data here is synthetic and built inside temporary folders.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+COLLAB = HERE.parent
+# Tests build their own repos; a ledger override from the caller's shell must not leak in (found by IP-0006 attempt 1).
+os.environ.pop("COLLAB_IMPROVE_DIR", None)
+sys.path.insert(0, str(COLLAB))
+sys.path.insert(0, str(COLLAB / "bench"))
+
+import _collab as C  # noqa: E402
+import attribution  # noqa: E402
+import context_guard  # noqa: E402
+import detect  # noqa: E402
+import evaluate  # noqa: E402
+import event  # noqa: E402
+import fwversion  # noqa: E402
+import memory  # noqa: E402
+import metrics  # noqa: E402
+import summarize  # noqa: E402
+
+FRAMEWORK = COLLAB.parents[1]
+
+
+GIT_ID = ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+
+
+def git(root: Path, *args):
+    return subprocess.run(["git", *GIT_ID, "-C", str(root), *args], check=True, capture_output=True, text=True)
+
+
+def make_repo(td: Path) -> Path:
+    subprocess.run(["git", "init", "-q", "-b", "main", str(td)], check=True)
+    (td / ".ai-collab" / "improve").mkdir(parents=True)
+    for name in ("event-types.json", "gate.json", "budgets.json", "detectors.json"):
+        (td / ".ai-collab" / "improve" / name).write_text((FRAMEWORK / ".ai-collab" / "improve" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (td / ".ai-collab" / "improve" / "templates").mkdir()
+    (td / ".ai-collab" / "improve" / "templates" / "PROPOSAL_TEMPLATE.md").write_text(
+        (FRAMEWORK / ".ai-collab" / "improve" / "templates" / "PROPOSAL_TEMPLATE.md").read_text(encoding="utf-8"), encoding="utf-8")
+    return td
+
+
+class ParseTs(unittest.TestCase):
+    def test_variants(self):
+        self.assertIsNotNone(C.parse_ts("2026-11-25T19:07:04.9164541+08:00"))  # PowerShell 7 digits
+        self.assertIsNotNone(C.parse_ts("2026-11-14T15:05:22Z"))
+        self.assertIsNotNone(C.parse_ts("2026-11-14 23:40:00+08:00"))
+        self.assertIsNone(C.parse_ts("YYYY-MM-DDT00:00:00Z"))
+        self.assertIsNone(C.parse_ts("yesterday"))
+
+
+class EventTests(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.root = make_repo(Path(self.td.name))
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_alias_is_canonicalised(self):
+        ev = event.build_event(self.root, "merge.done", "merged", "ORCHESTRATOR")
+        self.assertEqual(ev["type"], "task.merged")
+        self.assertEqual(ev["alias_of"], "merge.done")
+        self.assertIsNotNone(C.parse_ts(ev["ts"]))
+
+    def test_unknown_type_refused_unless_allowed(self):
+        with self.assertRaises(ValueError):
+            event.build_event(self.root, "made.up", "x", "ORCHESTRATOR")
+        self.assertEqual(event.build_event(self.root, "made.up", "x", "ORCHESTRATOR", allow_new=True)["type"], "made.up")
+
+    def test_cannot_override_timestamp_via_set(self):
+        with self.assertRaises(ValueError):
+            event.build_event(self.root, "note", "x", "ORCHESTRATOR", extra={"ts": "2020-01-01T00:00:00Z"})
+
+    def test_append_repairs_missing_newline_and_check_counts(self):
+        path = self.root / ".ai-collab" / "events.ndjson"
+        path.write_text('{"ts":"YYYY","type":"merge.done","actor":"ORCHESTRATOR","summary":"old"}', encoding="utf-8")
+        event.append(path, event.build_event(self.root, "note", "new", "ORCHESTRATOR"))
+        lines = path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 2)
+        res = event.check(self.root, path)
+        self.assertEqual(res["parse_errors"], [])
+        self.assertEqual(res["alias_types"], {"merge.done": 1})
+        self.assertEqual(len(res["bad_ts"]), 1)
+
+
+class SummarizeTests(unittest.TestCase):
+    def test_short_output_passes_through(self):
+        out = summarize.summarize("ok\nAll tests passed!", 0)
+        self.assertIn("shown in full", out)
+        self.assertIn("All tests passed!", out)
+
+    def test_failure_headers_never_dropped_for_space(self):
+        noise = [f"#{i} package:foo/bar.dart error handler frame" for i in range(3000)]
+        fails = [f"00:0{i % 10} +1 -{i}: test number {i} [E]" for i in range(150)]
+        text = "\n".join(noise[:1500] + fails + noise[1500:])
+        out = summarize.summarize(text, 1)
+        for f in fails:
+            self.assertIn(f, out)
+        self.assertLess(len(out), len(text) / 3)
+
+    def test_failed_without_signal_prints_tail(self):
+        text = "\n".join(f"line {i}" for i in range(500))
+        out = summarize.summarize(text, 3)
+        self.assertIn("line 499", out)
+        self.assertIn("line 440", out)
+        self.assertIn("no recognised signal", out)
+
+    def test_run_passes_exit_code_and_keeps_log(self):
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / "x.log"
+            code = summarize.main(["run", "--log", str(log), "--", sys.executable, "-c", "import sys; print('boom Error: bad'); sys.exit(4)"])
+            self.assertEqual(code, 4)
+            self.assertIn("boom Error: bad", log.read_text(encoding="utf-8"))
+
+
+class EvaluateTests(unittest.TestCase):
+    gate = {"rules": {"min_samples_default": 20, "data_kinds_capped_at_conditional": ["estimated", "simulated"], "partial_target_success": "Conditional"}}
+    spec = {"min_samples": 10, "data_kind": "measured",
+            "targets": [{"metric": "bytes", "direction": "decrease", "min_change": 50, "mode": "rel"}],
+            "guardrails": [{"metric": "recall", "min": 1.0}]}
+
+    def j(self, base, cand, spec=None, ok=True):
+        return evaluate.judge(spec or self.spec, base, cand, self.gate, ok)["verdict"]
+
+    def test_accept(self):
+        self.assertEqual(self.j({"samples": 20, "bytes": 100, "recall": 1}, {"samples": 20, "bytes": 40, "recall": 1}), "Accepted")
+
+    def test_guardrail_rejects_even_with_big_gain(self):
+        self.assertEqual(self.j({"samples": 20, "bytes": 100, "recall": 1}, {"samples": 20, "bytes": 1, "recall": 0.99}), "Rejected")
+
+    def test_too_few_samples_inconclusive(self):
+        self.assertEqual(self.j({"samples": 5, "bytes": 100, "recall": 1}, {"samples": 5, "bytes": 40, "recall": 1}), "Inconclusive")
+
+    def test_estimated_capped(self):
+        spec = dict(self.spec, data_kind="estimated")
+        self.assertEqual(self.j({"samples": 20, "bytes": 100, "recall": 1}, {"samples": 20, "bytes": 40, "recall": 1}, spec), "Conditional")
+
+    def test_target_missing_value_is_partial(self):
+        spec = dict(self.spec, targets=self.spec["targets"] + [{"metric": "pilot", "direction": "decrease", "min_change": 10}])
+        self.assertEqual(self.j({"samples": 20, "bytes": 100, "recall": 1, "pilot": 5}, {"samples": 20, "bytes": 40, "recall": 1}, spec), "Conditional")
+
+    def test_moved_goalposts_rejected(self):
+        self.assertEqual(self.j({"samples": 20, "bytes": 100, "recall": 1}, {"samples": 20, "bytes": 40, "recall": 1}, ok=False), "Rejected")
+
+    def test_freeze_then_edit_spec_is_rejected_end_to_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            ex = root / ".ai-collab" / "improve" / "experiments" / "IP-0001"
+            ex.mkdir(parents=True)
+            (root / ".ai-collab" / "improve" / "proposals").mkdir()
+            (root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md").write_text("# IP-0001 x\n- Status: `EXPERIMENTING`\n", encoding="utf-8")
+            C.write_json(ex / "spec.json", self.spec)
+            C.write_json(ex / "baseline.json", {"samples": 20, "bytes": 100, "recall": 1})
+            C.write_json(ex / "candidate.json", {"samples": 20, "bytes": 40, "recall": 1})
+            cwd = os.getcwd()
+            os.chdir(root)
+            try:
+                self.assertEqual(evaluate.freeze(root, "IP-0001"), 0)
+                evaluate.run(root, "IP-0001")
+                # Not yet committed on the trusted ref: capped.
+                self.assertEqual(C.load_json(ex / "result.json")["verdict"], "Conditional")
+                git(root, "add", "-A")
+                git(root, "commit", "-q", "-m", "approve experiment")
+                evaluate.run(root, "IP-0001")
+                self.assertEqual(C.load_json(ex / "result.json")["verdict"], "Accepted")
+                C.write_json(ex / "spec.json", dict(self.spec, guardrails=[]))  # loosen after the fact
+                evaluate.run(root, "IP-0001")
+                self.assertEqual(C.load_json(ex / "result.json")["verdict"], "Rejected")
+                self.assertEqual(evaluate.freeze(root, "IP-0001"), 1)  # cannot re-freeze silently
+            finally:
+                os.chdir(cwd)
+
+
+class HardeningTests(unittest.TestCase):
+    """Regression tests for the independent review of 839d0b2."""
+    gate = {"rules": {"guardrails_always_checked": ["failure_signal_recall"], "data_kinds_that_can_accept": ["measured"],
+                      "data_kinds_capped_at_conditional": ["estimated"]}}
+    spec = {"min_samples": 1, "data_kind": "measured", "targets": [{"metric": "x", "direction": "decrease", "min_change": 10}],
+            "guardrails": []}
+
+    def test_unknown_data_kind_rejected(self):
+        r = evaluate.judge(dict(self.spec, data_kind="fabricated"), {"samples": 5, "x": 10}, {"samples": 5, "x": 1}, self.gate, True)
+        self.assertEqual(r["verdict"], "Rejected")
+
+    def test_gate_guardrail_enforced_when_spec_omits_it(self):
+        r = evaluate.judge(self.spec, {"samples": 5, "x": 10, "failure_signal_recall": 1.0},
+                           {"samples": 5, "x": 1, "failure_signal_recall": 0.9}, self.gate, True)
+        self.assertEqual(r["verdict"], "Rejected")
+
+    def test_no_guardrail_cannot_accept(self):
+        r = evaluate.judge(self.spec, {"samples": 5, "x": 10}, {"samples": 5, "x": 1}, self.gate, True)
+        self.assertEqual(r["verdict"], "Conditional")
+
+    def test_unverified_provenance_cannot_accept(self):
+        spec = dict(self.spec, guardrails=[{"metric": "x", "max": 5}])
+        r = evaluate.judge(spec, {"samples": 5, "x": 10}, {"samples": 5, "x": 1}, self.gate, True, False, "not on main")
+        self.assertEqual(r["verdict"], "Conditional")
+
+    def test_guard_cannot_be_disabled_by_the_candidate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            (root / "scripts" / "collab").mkdir(parents=True)
+            (root / "scripts" / "collab" / "evaluate.py").write_text("v1\n", encoding="utf-8")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "base")
+            git(root, "checkout", "-q", "-b", "improve/IP-0009")
+            g = C.load_json(root / ".ai-collab" / "improve" / "gate.json")
+            g["protected_paths"] = []
+            C.write_json(root / ".ai-collab" / "improve" / "gate.json", g)
+            (root / "scripts" / "collab" / "evaluate.py").write_text("always accept\n", encoding="utf-8")
+            (root / ".ai-collab" / "improve" / "budgets.json").write_text("{}\n", encoding="utf-8")
+            git(root, "commit", "-q", "-am", "loosen")
+            self.assertEqual(evaluate.guard(root, "main", "HEAD", None), 1)
+            self.assertEqual(evaluate.guard(root, "does-not-exist", "HEAD", None), 2)  # fail closed
+
+    def test_approval_row_must_be_exact(self):
+        hits = [".ai-collab/improve/gate.json"]
+        weak = "| D-0009 | 2026-12-10 | ORCHESTRATOR | accepted | HUMAN_OWNER approval pending for .ai-collab/improve/gate.json | x |"
+        self.assertFalse(evaluate.approval_row(weak, "D-0009", hits)[0])
+        other = "| D-0009 | 2026-12-10 | HUMAN_OWNER | accepted | unrelated decision | x |"
+        self.assertFalse(evaluate.approval_row(other, "D-0009", hits)[0])
+        good = "| D-0009 | 2026-12-10 | HUMAN_OWNER | accepted | Approve protected change .ai-collab/improve/gate.json | x |"
+        self.assertTrue(evaluate.approval_row(good, "D-0009", hits)[0])
+
+    def test_forged_result_json_does_not_allow_accepted(self):
+        import improve
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            ex = root / ".ai-collab" / "improve" / "experiments" / "IP-0001" / "attempt-1"
+            ex.mkdir(parents=True)
+            (root / ".ai-collab" / "improve" / "proposals").mkdir()
+            (root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md").write_text("# IP-0001 x\n- Status: `EVALUATED`\n- Updated: 2026-12-10\n", encoding="utf-8")
+            C.write_json(ex.parent / "spec.json", dict(self.spec, guardrails=[{"metric": "x", "max": 5}]))
+            C.write_json(ex / "baseline.json", {"samples": 5, "x": 10})
+            C.write_json(ex / "candidate.json", {"samples": 5, "x": 9})   # misses the target
+            C.write_json(ex.parent / "result.json", {"verdict": "Accepted"})  # forged
+            self.assertEqual(improve.cmd_set(root, "IP-0001", "ACCEPTED", None), 1)
+
+
+class ReleaseRouteTests(unittest.TestCase):
+    """FD-0001 human release route, hardened after the review of 14b354a: everything that justifies a
+    release must be committed on the trusted ref (main); directions come from gate.json."""
+
+    spec = {"min_samples": 1, "data_kind": "estimated",
+            "targets": [{"metric": "x", "direction": "decrease", "min_change": 10}],
+            "guardrails": [{"metric": "test_pass_rate", "min": 1.0}]}
+    good_evidence = {"proposal": "IP-0001", "data_kind": "measured", "sources": ["trial.md"],
+                     "guardrails": [{"metric": "test_pass_rate", "baseline": 1.0, "candidate": 1.0}],
+                     "monitoring_detectors": ["DET-CTX-01"]}
+    HUMAN = "| D-0009 | 2026-12-10 | HUMAN_OWNER | accepted | Release IP-0001 on trial evidence | x |\n"
+
+    def setup_repo(self, td, evidence=None, decision_row=None, status="CONDITIONAL", commit_decision=True):
+        import improve
+        root = make_repo(Path(td))
+        ex = root / ".ai-collab" / "improve" / "experiments" / "IP-0001"
+        (ex / "attempt-1").mkdir(parents=True)
+        (root / ".ai-collab" / "improve" / "proposals").mkdir()
+        prop = root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md"
+        prop.write_text(f"# IP-0001 x\n- Status: `{status}`\n- Updated: 2026-12-10\n", encoding="utf-8")
+        C.write_json(ex / "spec.json", self.spec)
+        C.write_json(ex / "attempt-1" / "baseline.json", {"samples": 5, "x": 10, "test_pass_rate": 1.0})
+        C.write_json(ex / "attempt-1" / "candidate.json", {"samples": 5, "x": 1, "test_pass_rate": 1.0})
+        evaluate.freeze(root, "IP-0001")
+        (root / "trial.md").write_text("evidence\n", encoding="utf-8")
+        if evidence is not None:
+            C.write_json(ex / "release-evidence.json", evidence)
+        header = "| ID | Date | Decider | Status | Summary | Consequence |\n| --- | --- | --- | --- | --- | --- |\n"
+        dec = root / ".ai-collab" / "DECISIONS.md"
+        dec.write_text(header + (decision_row if commit_decision and decision_row else ""), encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "state on main")
+        if decision_row and not commit_decision:
+            dec.write_text(header + decision_row, encoding="utf-8")  # only in the working tree
+        return root, improve
+
+    def refuse(self, **kw):
+        dec = kw.pop("decision", "D-0009")
+        with tempfile.TemporaryDirectory() as td:
+            root, improve = self.setup_repo(td, **kw)
+            return improve.cmd_set(root, "IP-0001", "RELEASED", None, dec)
+
+    def test_refusals(self):
+        ev = self.good_evidence
+        cases = {
+            "no decision": dict(evidence=ev, decision_row=self.HUMAN, decision=None),
+            "orchestrator decision": dict(evidence=ev, decision_row=self.HUMAN.replace("HUMAN_OWNER", "ORCHESTRATOR")),
+            "decision only in the working tree": dict(evidence=ev, decision_row=self.HUMAN, commit_decision=False),
+            "row names IP-00010, not IP-0001": dict(evidence=ev, decision_row=self.HUMAN.replace("IP-0001", "IP-00010")),
+            "row does not say release": dict(evidence=ev, decision_row=self.HUMAN.replace("Release", "Keep")),
+            "direction chosen by the evidence": dict(evidence=dict(ev, guardrails=ev["guardrails"] + [
+                {"metric": "safety_rule_violations", "baseline": 0, "candidate": 100, "higher_is_better": True}]), decision_row=self.HUMAN),
+            "metric without a gate direction": dict(evidence=dict(ev, guardrails=ev["guardrails"] + [
+                {"metric": "made_up", "baseline": 0, "candidate": 1}]), decision_row=self.HUMAN),
+            "spec guardrail omitted": dict(evidence=dict(ev, guardrails=[{"metric": "rounds_per_task", "baseline": 2, "candidate": 1}]), decision_row=self.HUMAN),
+            "estimated evidence": dict(evidence=dict(ev, data_kind="estimated"), decision_row=self.HUMAN),
+            "unknown detector": dict(evidence=dict(ev, monitoring_detectors=["DET-NOPE"]), decision_row=self.HUMAN),
+            "absolute source path": dict(evidence=dict(ev, sources=["C:/Windows/win.ini"]), decision_row=self.HUMAN),
+            "evidence for another proposal": dict(evidence=dict(ev, proposal="IP-0002"), decision_row=self.HUMAN),
+            "no evidence file": dict(evidence=None, decision_row=self.HUMAN),
+        }
+        for name, kw in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.refuse(**kw), 1, name)
+
+    def test_human_route_releases_and_is_recorded(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, improve = self.setup_repo(td, self.good_evidence, self.HUMAN)
+            self.assertEqual(improve.cmd_set(root, "IP-0001", "RELEASED", "trial 1", "D-0009"), 0)
+            hist = improve.load_state(root)["history"][-1]
+            self.assertEqual((hist["release_route"], hist["decision"]), ("human_on_evidence", "D-0009"))
+
+    def test_evaluated_route_recomputes_the_verdict(self):
+        with tempfile.TemporaryDirectory() as td:
+            # Status says ACCEPTED, but the recomputed verdict is Conditional (estimated data): refuse.
+            root, improve = self.setup_repo(td, None, self.HUMAN, status="ACCEPTED")
+            self.assertEqual(improve.cmd_set(root, "IP-0001", "RELEASED", None, "D-0009"), 1)
+
+    def test_dummy_detector_added_on_the_branch_does_not_count(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, improve = self.setup_repo(td, dict(self.good_evidence, monitoring_detectors=["DET-DUMMY"]), self.HUMAN)
+            cfg = C.load_json(root / ".ai-collab" / "improve" / "detectors.json")
+            cfg["detectors"].append(dict(cfg["detectors"][0], id="DET-DUMMY"))
+            C.write_json(root / ".ai-collab" / "improve" / "detectors.json", cfg)  # working tree only
+            self.assertEqual(improve.cmd_set(root, "IP-0001", "RELEASED", None, "D-0009"), 1)
+
+
+class DetectTests(unittest.TestCase):
+    def test_value_expressions(self):
+        snap = {"a": {"b": 3, "l": [1, 2], "d": {"x": 5, "y": 9}}, "n": {"c": 6}}
+        self.assertEqual(detect.value_of(snap, "a.b"), 3)
+        self.assertEqual(detect.value_of(snap, "len:a.l"), 2)
+        self.assertEqual(detect.value_of(snap, "max:a.d"), 9)
+        self.assertEqual(detect.value_of(snap, "ratio:n.c/a.b"), 2)
+        self.assertIsNone(detect.value_of(snap, "a.missing"))
+
+    def test_dedup_and_caps(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            snap = {"repo": "demo", "framework": {"version": "x"},
+                    "claude": {"main_call_weighted_mean_context": 400000, "question_recommendation_rate": 0.1},
+                    "events": {"multi_round_task_rate": 0.9, "needs_clarification": 50, "tasks_with_rounds": 10,
+                               "event_types_alias_used": ["a"], "failure_keywords": {"usage_limit": 3}},
+                    "git": {"collab_to_code_ratio": 5}, "codex": {}, "ledgers": {"bytes": {"x": 200000}}}
+            sp = root / "snap.json"
+            C.write_json(sp, snap)
+            cwd = os.getcwd()
+            os.chdir(root)
+            try:
+                detect.main([str(sp)])
+                props = list((root / ".ai-collab" / "improve" / "proposals").glob("IP-*.md"))
+                self.assertEqual(len(props), 3)  # max_new_proposals_per_detect_run
+                detect.main([str(sp)])
+                props = list((root / ".ai-collab" / "improve" / "proposals").glob("IP-*.md"))
+                self.assertEqual(len(props), 5)  # max_open_proposals, no duplicates
+                sigs = [detect.read_proposals(root / ".ai-collab" / "improve" / "proposals")[p.stem]["signature"] for p in props]
+                self.assertEqual(len(sigs), len(set(sigs)))
+                detect.main([str(sp)])
+                self.assertEqual(len(list((root / ".ai-collab" / "improve" / "proposals").glob("IP-*.md"))), 5)
+            finally:
+                os.chdir(cwd)
+
+
+class ContextGuardTests(unittest.TestCase):
+    def test_soft_once_at_boundary_hard_every_ten(self):
+        st = {}
+        commit = {"session_id": "s", "tool_input": {"command": "git commit -m 'collab: enter REVIEW'"}}
+        other = {"session_id": "s", "tool_input": {"command": "ls"}}
+        msg, st = context_guard.decide(other, 200000, 150000, 300000, st)
+        self.assertIsNone(msg)
+        msg, st = context_guard.decide(commit, 200000, 150000, 300000, st)
+        self.assertIn("Phase boundary", msg)
+        msg, st = context_guard.decide(commit, 200000, 150000, 300000, st)
+        self.assertIsNone(msg)  # soft reminder only once
+        msg, st = context_guard.decide(other, 400000, 150000, 300000, st)
+        self.assertIn("hard limit", msg)
+        for _ in range(9):  # reminders at most every 10 tool calls
+            msg, st = context_guard.decide(other, 400000, 150000, 300000, st)
+            self.assertIsNone(msg)
+        msg, st = context_guard.decide(other, 400000, 150000, 300000, st)
+        self.assertIn("hard limit", msg)
+
+    def test_hook_never_fails(self):
+        p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input="not json", text=True, capture_output=True)
+        self.assertEqual(p.returncode, 0)
+
+
+class MemoryTests(unittest.TestCase):
+    def test_lint_flags_validated_without_enforcement(self):
+        text = ("## Lessons\n\n### M-001 Thing breaks\n\n- Status: validated-project\n- Symptom: a\n- Root cause: b\n- Solution: c\n- Source: d\n\n"
+                "### M-002 Thing breaks again\n\n- Status: obsolete\n- Symptom: a\n- Root cause: b\n- Solution: c\n- Source: d\n")
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "MEMORY.md"
+            f.write_text(text, encoding="utf-8")
+            self.assertEqual(memory.main(["lint", "--file", str(f)]), 1)
+            entries = memory.parse(text)
+            self.assertEqual([e["status"] for e in entries], ["validated-project", "obsolete"])
+
+    def test_framework_memory_is_clean(self):
+        self.assertEqual(memory.main(["lint", "--file", str(FRAMEWORK / ".ai-collab" / "MEMORY.md")]), 0)
+        self.assertEqual(memory.main(["lint", "--file", str(FRAMEWORK / ".ai-collab" / "improve" / "LESSONS.md")]), 0)
+
+
+class FwVersionTests(unittest.TestCase):
+    def test_classify(self):
+        with tempfile.TemporaryDirectory() as td:
+            t, p = Path(td) / "t", Path(td) / "p"
+            for d in (t, p):
+                (d / ".ai-collab").mkdir(parents=True)
+                for name in ("ROLES.md", "README.md", "INTAKE.md"):
+                    (d / ".ai-collab" / name).write_text("v1\n", encoding="utf-8")
+            C.write_json(p / fwversion.MANIFEST, fwversion.build_manifest(p))
+            (t / ".ai-collab" / "ROLES.md").write_text("v2\n", encoding="utf-8")       # template moved on
+            (p / ".ai-collab" / "README.md").write_text("local\n", encoding="utf-8")  # project changed
+            (t / ".ai-collab" / "INTAKE.md").write_text("v2\n", encoding="utf-8")
+            (p / ".ai-collab" / "INTAKE.md").write_text("mine\n", encoding="utf-8")   # both changed
+            (t / ".ai-collab" / "ONBOARDING.md").write_text("new\n", encoding="utf-8")
+            _, rows = fwversion.classify(p, t)
+            st = {r: s for r, _, s in rows}
+            self.assertEqual(st[".ai-collab/ROLES.md"], "outdated")
+            self.assertEqual(st[".ai-collab/README.md"], "local")
+            self.assertEqual(st[".ai-collab/INTAKE.md"], "conflict")
+            self.assertEqual(st[".ai-collab/ONBOARDING.md"], "missing")
+
+
+class AttributionTests(unittest.TestCase):
+    """IP-0006: joining tool usage with job / task / stage / model."""
+
+    def build(self, td: Path):
+        root = make_repo(td / "repo")
+        ev = [
+            {"ts": "2026-12-01T10:00:00+08:00", "type": "job.started", "actor": "ORCHESTRATOR", "summary": "j", "job": "JOB-1"},
+            {"ts": "2026-12-01T10:05:00+08:00", "type": "agent.dispatched", "actor": "ORCHESTRATOR", "summary": "Codex CLI gpt-9.9-test high",
+             "job": "JOB-1", "task": "TASK-001", "round": 1, "run": "r1", "agent": "Codex CLI gpt-9.9-test high"},
+            {"ts": "2026-12-01T10:35:00+08:00", "type": "agent.exited", "actor": "ORCHESTRATOR", "summary": "x", "job": "JOB-1", "task": "TASK-001", "round": 1, "run": "r1"},
+            {"ts": "2026-12-01T11:00:00+08:00", "type": "task.done", "actor": "ORCHESTRATOR", "summary": "d", "job": "JOB-1", "task": "TASK-001", "round": 1},
+            {"ts": "2026-12-01T12:00:00+08:00", "type": "job.done", "actor": "ORCHESTRATOR", "summary": "j", "job": "JOB-1"},
+        ]
+        (root / ".ai-collab" / "events.ndjson").write_text("\n".join(json.dumps(e) for e in ev) + "\n", encoding="utf-8")
+        logs = root / ".ai-collab" / "logs"
+        logs.mkdir()
+        (logs / "TASK-001-R1-executor.jsonl").write_text(
+            json.dumps({"type": "thread.started", "thread_id": "00000000-0000-0000-0000-000000000000"}) + "\n"
+            + json.dumps({"type": "turn.completed", "usage": {"input_tokens": 100, "cached_input_tokens": 50, "output_tokens": 7}}) + "\n",
+            encoding="utf-8")
+        cl = td / "claude"
+        (cl / "s1" / "subagents").mkdir(parents=True)
+
+        def asst(mid, ts, n):
+            return {"type": "assistant", "timestamp": ts, "message": {"id": mid, "model": "claude-test",
+                    "usage": {"input_tokens": n, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "output_tokens": 0}}}
+        main = [asst("m1", "2026-12-01T02:10:00Z", 10),  # 10:10 +08: inside JOB-1 and TASK-001
+                asst("m1", "2026-12-01T02:10:00Z", 10),  # duplicate usage block of the same message
+                asst("m2", "2026-12-01T05:00:00Z", 5)]   # 13:00 +08: after the job
+        (cl / "s1.jsonl").write_text("\n".join(json.dumps(x) for x in main) + "\n", encoding="utf-8")
+        sub = [{"type": "user", "timestamp": "2026-12-01T02:20:00Z", "message": {"role": "user", "content": "You are the REVIEWER for TASK-001, round 1."}},
+               asst("s1", "2026-12-01T02:21:00Z", 20)]
+        (cl / "s1" / "subagents" / "agent-a1.jsonl").write_text("\n".join(json.dumps(x) for x in sub) + "\n", encoding="utf-8")
+        return root, cl, logs
+
+    def test_collect_attributes_and_conserves(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, cl, logs = self.build(Path(td))
+            r = attribution.collect(root, [cl], logs)
+            self.assertEqual(r["claude_main"]["tokens_total"], 15)  # deduplicated
+            self.assertEqual(r["claude_main"]["job_buckets"], {"time-window": 10, "none": 5})
+            self.assertEqual(r["claude_main"]["by_job"], {"JOB-1": 10})
+            self.assertEqual(r["per_task"]["TASK-001"]["subagent_by_stage"], {"review": 20})
+            self.assertEqual(r["per_task"]["TASK-001"]["run_seconds"], 1800)
+            self.assertEqual(r["rates"]["subagent_tokens_attributed_rate"], 1.0)
+            self.assertEqual(r["rates"]["tasks_with_run_duration_rate"], 1.0)
+            self.assertEqual(r["codex_models"], {"gpt-9.9-test": {"runs": 1, "input": 100, "output": 7}})
+            self.assertEqual(r["codex_model_sources"], {"dispatch-event": 1})
+
+    def test_codex_price_tiers_and_methods(self):
+        p = {"input": 2.0, "cached_input": 0.1, "cache_write": 2.5, "output": 10.0,
+             "long_context": {"input": 4.0, "cached_input": 0.2, "cache_write": 5.0, "output": 15.0}}
+        short = {"input_tokens": 100_000, "cached_input_tokens": 60_000, "cache_write_input_tokens": 0, "output_tokens": 1_000, "reasoning_output_tokens": 400}
+        # 40k uncached * 2 + 60k cached * 0.1 + 1k output * 10 (reasoning is inside output, not added again)
+        self.assertAlmostEqual(attribution.price_usage(short, p, 272_000), (40_000 * 2 + 60_000 * 0.1 + 1_000 * 10) / 1e6)
+        long = dict(short, input_tokens=300_000, cached_input_tokens=200_000)
+        self.assertAlmostEqual(attribution.price_usage(long, p, 272_000), (100_000 * 4 + 200_000 * 0.2 + 1_000 * 15) / 1e6)
+        pricing = {"codex": {"long_context_threshold_input_tokens": 272_000, "models": {"m": p}}}
+        self.assertEqual(attribution.codex_cost("m", short, None, pricing)[1], "lower-bound")
+        self.assertEqual(attribution.codex_cost("other", short, None, pricing), (None, "unpriced"))
+
+    def test_subagent_without_task_counts_for_its_job(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, cl, logs = self.build(Path(td))
+            sub = [{"type": "user", "timestamp": "2026-12-01T02:40:00Z", "message": {"role": "user", "content": "You are the VERIFIER for the overall T2 verification."}},
+                   {"type": "assistant", "timestamp": "2026-12-01T02:41:00Z", "message": {"id": "v1", "model": "claude-test",
+                    "usage": {"input_tokens": 30, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "output_tokens": 0}}}]
+            (cl / "s1" / "subagents" / "agent-a2.jsonl").write_text("\n".join(json.dumps(x) for x in sub) + "\n", encoding="utf-8")
+            r = attribution.collect(root, [cl], logs)
+            self.assertEqual(r["rates"]["subagent_tokens_attributed_rate"], round(20 / 50, 4))   # task only
+            self.assertEqual(r["rates"]["subagent_tokens_attributed_task_or_job_rate"], 1.0)    # job window covers it
+            self.assertEqual(r["claude_subagents"]["by_job"], {"JOB-1": 50})
+
+    def test_overlapping_windows_are_shared_not_split(self):
+        w = attribution.Windows({"A": (C.parse_ts("2026-12-01T10:00:00Z"), C.parse_ts("2026-12-01T12:00:00Z")),
+                                 "B": (C.parse_ts("2026-12-01T11:00:00Z"), C.parse_ts("2026-12-01T13:00:00Z"))})
+        self.assertEqual(sorted(w.containing(C.parse_ts("2026-12-01T11:30:00Z"))), ["A", "B"])
+        self.assertEqual(w.containing(C.parse_ts("2026-12-01T10:30:00Z")), ["A"])
+        self.assertEqual(w.containing(C.parse_ts("2026-12-01T14:00:00Z")), [])
+
+
+def git_bash():
+    """The bash that ships with Git. On Windows a bare `bash` may resolve to WSL, which cannot read
+    Windows worktree paths; the protocol's scripts run under Git Bash."""
+    if sys.platform.startswith("win"):
+        try:
+            exec_path = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        root = Path(exec_path).parents[2]  # <Git>/mingw64/libexec/git-core -> <Git>
+        cand = root / "bin" / "bash.exe"
+        return str(cand) if cand.exists() else None
+    return shutil.which("bash")
+
+
+@unittest.skipUnless(git_bash(), "Git Bash not available")
+class PreflightControlCheckoutTests(unittest.TestCase):
+    """codex-preflight.sh must accept a trial control worktree and refuse a task worktree (framework trial 1)."""
+
+    def run_preflight(self, cwd: Path, task_wt: Path) -> str:
+        p = subprocess.run([git_bash(), "scripts/codex-preflight.sh", "TASK-001", "executor", str(task_wt),
+                            str(cwd / ".ai-collab" / "logs" / "TASK-001-R1-executor.last.md")],
+                           cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return p.stdout + p.stderr
+
+    def test_control_checkout_rules(self):
+        with tempfile.TemporaryDirectory() as td:
+            main = make_repo(Path(td) / "main")
+            (main / "scripts").mkdir()
+            shutil.copy(FRAMEWORK / "scripts" / "codex-preflight.sh", main / "scripts" / "codex-preflight.sh")
+            (main / ".ai-collab" / "STATE.md").write_text("# STATE\n", encoding="utf-8")
+            # Real projects carry the template's .gitattributes; without it Git for Windows checks shell scripts out with CRLF.
+            shutil.copy(FRAMEWORK / ".gitattributes", main / ".gitattributes")
+            git(main, "add", "-A")
+            git(main, "commit", "-q", "-m", "base")
+            pilot = Path(td) / "main.fw-pilot"
+            task = Path(td) / "task"
+            git(main, "worktree", "add", "-q", "-b", "trial/fw-x", str(pilot))
+            git(main, "worktree", "add", "-q", "-b", "agent/TASK-001", str(task))
+            msg = "run this from the"
+            self.assertNotIn(msg, self.run_preflight(pilot, task))
+            self.assertIn("note: control checkout is a linked worktree", self.run_preflight(pilot, task))
+            self.assertIn("not from a task worktree", self.run_preflight(task, task))
+            self.assertNotIn(msg, self.run_preflight(main, task))
+
+
+class MetricsTests(unittest.TestCase):
+    def test_events_and_question_protocol(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            lines = []
+            for i in range(31):
+                lines.append({"ts": f"2026-12-01T10:{i:02d}:00+08:00", "type": "question.asked", "actor": "ORCHESTRATOR", "summary": f"Q{i}", "q": i, "class": "A3", "recommended": "A"})
+                lines.append({"ts": f"2026-12-01T11:{i:02d}:00+08:00", "type": "human.answered", "actor": "HUMAN_OWNER", "summary": f"Q{i}", "q": i, "choice": "A"})
+            lines.append({"ts": "2026-12-01T12:00:00+08:00", "type": "agent.dispatched", "actor": "ORCHESTRATOR", "summary": "d", "task": "TASK-001", "round": 1})
+            lines.append({"ts": "2026-12-01T13:00:00+08:00", "type": "agent.dispatched", "actor": "ORCHESTRATOR", "summary": "d", "task": "TASK-001", "round": 2})
+            (root / ".ai-collab" / "events.ndjson").write_text("\n".join(json.dumps(l) for l in lines) + "\n", encoding="utf-8")
+            ev = metrics.collect_events(root, None, None)
+            self.assertEqual(ev["question_protocol"]["delegation_candidates"], ["A3"])
+            self.assertEqual(ev["rounds_hist"], {2: 1})
+            self.assertEqual(ev["per_lane"], {"unrecorded": {"tasks": 1, "mean_rounds": 2.0, "mean_dispatch": 2.0}})
+
+
+if __name__ == "__main__":
+    unittest.main()

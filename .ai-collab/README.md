@@ -58,6 +58,22 @@ worktrees inside one job), not at the job level.
 | `verification/` | Verification plans, evidence, and results. |
 | `handoff/` | Final handoff notes and release-ready summaries. |
 | `logs/` | Local run logs that support reports or verification. |
+| [WORKFLOW_ROUTING.md](WORKFLOW_ROUTING.md) | Task lanes (QUICK, Standard, UI, HIGH_RISK), pre-dispatch checks, deterministic-first list. |
+| [improve/](improve/README.md) | Self-improvement loop: metrics, detectors, proposals, frozen-spec experiments, acceptance gate, budgets. |
+| `FRAMEWORK.json`, `framework-manifest.json` | Framework version and per-file hashes, for upgrades, drift checks and rollback (`scripts/collab/fwversion.py`). |
+
+## Self-Improvement
+
+The system measures its own work and improves the framework from that
+evidence; see [improve/README.md](improve/README.md). In short: at job close
+`scripts/collab/improve.py cycle` collects metrics (events, git, tool logs,
+token usage) and runs rule-based detectors, which draft improvement
+proposals. A model analyses a proposal, a spec is frozen, a candidate is
+built on its own branch and measured, and `scripts/collab/evaluate.py`
+decides by rules in `improve/gate.json` that the improver cannot edit.
+Releases need the human owner. Validated framework lessons go to
+`improve/LESSONS.md` (shipped with upgrades), project lessons to `MEMORY.md`,
+each with the tool that enforces it.
 
 ## Standard Flow
 

@@ -1,0 +1,47 @@
+{
+  "verdict": "Conditional",
+  "reasons": [
+    "target collab_fix_commit_rate has no value",
+    "1/2 targets met"
+  ],
+  "checks": [
+    {
+      "kind": "guardrail",
+      "metric": "events_lost",
+      "baseline": 0,
+      "candidate": 0,
+      "rule": {
+        "metric": "events_lost",
+        "max": 0
+      },
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "event_anomalies_per_100",
+      "baseline": 3.318,
+      "candidate": 0.591,
+      "change": 82.188,
+      "min_change": 70,
+      "mode": "rel",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "collab_fix_commit_rate",
+      "pass": false,
+      "note": "missing value"
+    }
+  ],
+  "samples": 2200,
+  "min_samples": 500,
+  "data_kind": "replay-measured",
+  "proposal": "IP-0005",
+  "attempt": 1,
+  "evaluated_at": "2026-12-10T15:18:02+08:00",
+  "evaluator": "scripts/collab/evaluate.py",
+  "spec_sha256": "47de478b2525c3f4eb3a11905366c7708b4d4d14af806482f98d909737afb6a4",
+  "spec_frozen": true,
+  "trusted_ref": "main",
+  "provenance_verified": false
+}

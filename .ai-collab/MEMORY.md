@@ -1,4 +1,4 @@
-﻿# MEMORY
+# MEMORY
 
 This file records recurring cross-project lessons and proven solutions.
 Machine-specific details belong in `RUNBOOK.md`; job-specific history belongs in git history, reports, reviews, verification files, and handoff documents.
@@ -6,10 +6,13 @@ Machine-specific details belong in `RUNBOOK.md`; job-specific history belongs in
 ## Usage Rules
 
 - One entry = one recurring problem.
-- Use the shape: Symptom -> Root cause -> Solution -> Source.
-- Point solutions at executable assets when possible, such as a skill, script, runbook section, or protocol clause.
-- Fold new lessons in when writing a retrospective at job close.
-- Delete entries that become obsolete.
+- Use the shape: Symptom -> Root cause -> Solution -> Source, plus the lifecycle fields in the Entry Template.
+- Point solutions at executable assets when possible, such as a skill, script, runbook section, or protocol clause, and name it under `Enforced by`. A prose-only lesson does not stop recurrence (framework lesson F-002).
+- This file is project-owned after installation: framework upgrades never overwrite it. Lessons validated for the framework itself live in [improve/LESSONS.md](improve/LESSONS.md) (IDs `F-###`), which upgrades replace; `memory.py` searches both.
+- Status: `unverified` (observed once or inferred), `validated-project` (fixed and checked in this project), `validated-framework` (only in LESSONS.md), `obsolete` (keep the entry, say what replaced it). Entries without a Status are `unverified`.
+- Do not read this file whole: `python scripts/collab/memory.py list`, then `memory.py search <words>`. `memory.py lint` checks fields, duplicates and staleness.
+- Fold new lessons in when writing a retrospective at job close. Project-specific product knowledge stays in the project; only framework lessons go upstream.
+- Mark entries `obsolete` instead of deleting them when they were ever cited.
 
 ## Lessons
 
@@ -52,7 +55,13 @@ Machine-specific details belong in `RUNBOOK.md`; job-specific history belongs in
 
 ### M-001 [Short Title]
 
+- Status: unverified
+- Scope: framework | project
 - Symptom:
 - Root cause:
 - Solution:
+- Applies when / Not when:
+- Evidence:
+- Enforced by:
 - Source:
+- Last validated: YYYY-MM-DD

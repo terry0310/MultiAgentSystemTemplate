@@ -1,0 +1,54 @@
+{
+  "summary": "Attribution computed on the trial job in production.",
+  "measured_effect": {
+    "subagent_tokens_attributed_rate": 1.0,
+    "subagent_tokens_attributed_task_or_job_rate": 1.0,
+    "main_tokens_attributed_to_job_rate": 0.9378,
+    "main_tokens_attributed_to_task_rate": 0.091,
+    "tasks_with_run_duration_rate": 0.9677,
+    "codex_runs_with_model_rate": 1.0
+  },
+  "guardrails": [
+    {
+      "metric": "token_conservation_error",
+      "baseline": 0,
+      "candidate": 0
+    },
+    {
+      "metric": "subagent_attribution_agreement",
+      "baseline": 0.95,
+      "candidate": 1.0,
+      "note": "baseline = frozen spec minimum"
+    },
+    {
+      "metric": "main_task_attribution_agreement",
+      "baseline": 0.8,
+      "candidate": 0.6667,
+      "note": "baseline = frozen spec minimum"
+    },
+    {
+      "metric": "existing_tests_pass_rate",
+      "baseline": 1.0,
+      "candidate": 1.0
+    },
+    {
+      "metric": "subagent_tokens_attributed_task_or_job_rate",
+      "baseline": 0.9,
+      "candidate": 1.0,
+      "note": "baseline = DET-ATTR-01 threshold"
+    }
+  ],
+  "monitoring_detectors": [
+    "DET-ATTR-01",
+    "DET-ATTR-02"
+  ],
+  "proposal": "IP-0006",
+  "data_kind": "measured",
+  "sources": [
+    "framework/TRIAL-1.md",
+    "framework/improvements/evidence/trial1_evidence.py",
+    "framework/improvements/evidence/trial1-measurements.json"
+  ],
+  "generated_by": "framework/improvements/evidence/trial1_evidence.py",
+  "generated_at": "2026-12-10T21:52:23+08:00"
+}
