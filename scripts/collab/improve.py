@@ -8,8 +8,13 @@ Usage:
   python scripts/collab/improve.py propose DETECTOR_ID [--snapshot FILE]
       Manual trigger: draft a proposal for one detector even when the per-run
       cap was reached (max_open_proposals still applies).
-  python scripts/collab/improve.py set IP-0001 STATUS [--note TEXT]
+  python scripts/collab/improve.py set IP-0001 STATUS [--note TEXT] [--decision ID]
       Move a proposal through its lifecycle (transitions are checked).
+      RELEASED runs the release checks (gate.json release_routes, release_mode).
+  python scripts/collab/improve.py verify [--base REF]
+      Re-check every RELEASED proposal against what is committed at HEAD
+      (CI on pull requests and on the trusted ref; job close check). With
+      --base, also list the HUMAN_OWNER decisions and releases this change adds.
   python scripts/collab/improve.py next
       Print the next action for every open proposal (for a new session).
   python scripts/collab/improve.py pause|resume [--note TEXT]
@@ -140,31 +145,22 @@ def cmd_set(root: Path, ip: str, status: str, note, decision=None) -> int:
     if status not in TRANSITIONS.get(cur, set()):
         print(f"{ip}: {cur} -> {status} is not allowed (allowed: {sorted(TRANSITIONS.get(cur, set()))})", file=sys.stderr)
         return 1
-    route = None
+    route = mode = None
     if status == "RELEASED":
         import evaluate as E  # noqa: E402
         if not decision:
             print(f"{ip}: RELEASED needs --decision <HUMAN_OWNER decision ID that names {ip}>", file=sys.stderr)
             return 1
-        if cur == "CONDITIONAL":
-            ok, reasons = E.check_release_evidence(root, ip, decision)
-            if not ok:
-                print(f"{ip}: human release route refused:\n  - " + "\n  - ".join(reasons), file=sys.stderr)
-                return 1
-            route = "human_on_evidence"
-        else:
-            # Evaluated route: the verdict must still be Accepted now, not only when it was set (review finding 6).
-            res, msg = E.compute(root, ip, E.latest_attempt(root, ip))
-            if res is None or res.get("verdict") != "Accepted":
-                print(f"{ip}: release needs a recomputed verdict of Accepted (got {res.get('verdict') if res else msg})", file=sys.stderr)
-                return 1
-            text, where = E.decision_text(root)
-            ok, why = E.approval_row(text, decision, [ip], require_word="release")
-            if not ok:
-                print(f"{ip}: {why} ({where})", file=sys.stderr)
-                return 1
-            route = "evaluated"
-        ok, out = E.release_guard(root, decision)
+        # two_step: decision and evidence already merged to the trusted ref. on_merge: committed on this
+        # branch, released by the HUMAN_OWNER's merge and verified again on the trusted ref (FD-0006).
+        mode, src = E.release_mode(root), E.release_source_ref(root)
+        route = "human_on_evidence" if cur == "CONDITIONAL" else "evaluated"
+        ok, reasons = E.check_release(root, ip, decision, route, src)
+        if not ok:
+            print(f"{ip}: {route} release route refused (release_mode {mode}, read from {src or 'disk'}):\n  - "
+                  + "\n  - ".join(reasons), file=sys.stderr)
+            return 1
+        ok, out = E.release_guard(root, decision, src)
         if not ok:
             print(f"{ip}: release refused by the protected-path guard: {out}", file=sys.stderr)
             return 1
@@ -184,11 +180,68 @@ def cmd_set(root: Path, ip: str, status: str, note, decision=None) -> int:
     st = load_state(root)
     entry = {"ts": C.iso_now(), "proposal": ip, "from": cur, "to": status, "note": note}
     if route:
-        entry.update({"release_route": route, "decision": decision})
+        entry.update({"release_route": route, "decision": decision, "release_mode": mode})
     st.setdefault("history", []).append(entry)
     save_state(root, st)
     print(f"{ip}: {cur} -> {status}")
     return 0
+
+
+def released_entries(history) -> dict:
+    """{IP: the last history entry that moved it to RELEASED}."""
+    out = {}
+    for h in history or []:
+        if h.get("proposal") and h.get("to") == "RELEASED":
+            out[h["proposal"]] = h
+    return out
+
+
+def cmd_verify(root: Path, base=None) -> int:
+    """Re-check every RELEASED proposal against HEAD: on a pull request HEAD is what the merge will bring onto
+    the trusted ref, on the trusted ref it is the released state. A failure here means a release that does
+    not hold (forged, edited after the decision, or broken by a later change): fix it or roll it back."""
+    import evaluate as E  # noqa: E402
+    st = load_state(root)
+    entries = released_entries(st.get("history"))
+    failures = 0
+    if base:
+        added = E.new_decisions(root, base, "HEAD")
+        print(f"HUMAN_OWNER decisions added since {base}: {len(added)}")
+        for did, line in added.items():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            summary = cells[4] if len(cells) > 4 else ""
+            print(f"  - {did} ({cells[2] if len(cells) > 2 else '?'}): {summary[:300]}")
+        if added:
+            print("  Confirm that each row above is a decision you made; merging the change makes it effective.")
+        altered = E.altered_decisions(root, base, "HEAD")
+        if altered:
+            print(f"FAIL decision rows changed or removed since {base} (the log is append-only): {', '.join(altered)}")
+            failures += 1
+        base_state = E.ref_text(root, base, state_path(root))
+        try:
+            before = released_entries(json.loads(base_state).get("history")) if base_state else {}
+        except json.JSONDecodeError:
+            before = {}
+        new = sorted(set(entries) - set(before))
+        print(f"Releases added since {base}: {', '.join(new) if new else 'none'}")
+    for ip, prop in sorted(proposals(root).items()):
+        if prop["status"] != "RELEASED":
+            continue
+        h = entries.get(ip)
+        if not h or not h.get("decision") or not h.get("release_route"):
+            print(f"FAIL {ip}: RELEASED without a recorded decision and release route in loop-state.json")
+            failures += 1
+            continue
+        ok, reasons = E.check_release(root, ip, h["decision"], h["release_route"], "HEAD")
+        print(f"{'OK  ' if ok else 'FAIL'} {ip}: {h['release_route']} on {h['decision']}")
+        for r in reasons:
+            print(f"       - {r}")
+        failures += 0 if ok else 1
+    for ip in sorted(set(entries) - {i for i, p in proposals(root).items() if p["status"] in ("RELEASED", "ROLLED_BACK")}):
+        print(f"FAIL {ip}: loop-state.json records a release but the proposal status is not RELEASED")
+        failures += 1
+    print(f"verify: {'OK' if not failures else f'{failures} release(s) do not hold'}")
+    return 1 if failures else 0
 
 
 def cmd_next(root: Path) -> int:
@@ -223,6 +276,8 @@ def main(argv=None) -> int:
     s.add_argument("status")
     s.add_argument("--note")
     s.add_argument("--decision", help="HUMAN_OWNER decision ID; required for RELEASED")
+    v = sub.add_parser("verify")
+    v.add_argument("--base", help="also list the decisions and releases added since this ref (pull request base)")
     for name in ("pause", "resume"):
         q = sub.add_parser(name)
         q.add_argument("--note")
@@ -236,6 +291,8 @@ def main(argv=None) -> int:
         return cmd_cycle(root, args)
     if args.cmd == "set":
         return cmd_set(root, args.proposal, args.status, args.note, args.decision)
+    if args.cmd == "verify":
+        return cmd_verify(root, args.base)
     if args.cmd == "propose":
         snap = Path(args.snapshot) if args.snapshot else latest_snapshot(root)
         cfg = C.load_json(C.config_dir(root) / "detectors.json", default={"detectors": []})

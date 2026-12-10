@@ -438,6 +438,9 @@ Before closing, verify:
   detectors, no model call). Mention new drafted proposals in the handoff;
   analysing them is IMPROVER work in a separate session
   (`improve/IMPROVER_PROMPT.md`), never part of closing the product job.
+- Release check: `python scripts/collab/improve.py verify` passes (every
+  RELEASED improvement still holds on what is committed). A failure goes to
+  the HUMAN_OWNER: fix it or roll the release back.
 
 ## Contract Writing Rules
 

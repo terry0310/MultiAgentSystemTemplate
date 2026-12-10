@@ -32,9 +32,18 @@ Every release needs a HUMAN_OWNER decision row that names the proposal (Decider 
 1. **Evaluated**: the evaluator's recomputed verdict is Accepted.
 2. **Human release on evidence** (FD-0001): the verdict is Conditional and the HUMAN_OWNER decides to release it on measured evidence from real development work. `experiments/<IP>/release-evidence.json` must name its source files, use `data_kind: measured`, show no guardrail regression (recomputed from the numbers, not from a `pass` field) and name at least one monitoring detector that stays active after release.
 
-Only what is committed on the trusted ref (`gate.json` `trusted_ref`, default `main`) counts: the decision row, the evidence file, its source files and the named detectors. Merging to that ref is the HUMAN_OWNER's act, so a row or file the IMPROVER writes on its own branch never releases anything. Guardrail directions and tolerances come from `gate.json` `metric_directions` / `metric_tolerances`; the evidence must cover every guardrail of the frozen spec. A HUMAN_OWNER decision does not override a regressed guardrail.
+Only committed files count, never the working tree. Merging to the trusted ref (`gate.json` `trusted_ref`, default `main`) is the HUMAN_OWNER's act, so a row or file the IMPROVER writes on its own branch releases nothing until the HUMAN_OWNER merges it. `gate.json` `release_mode` (FD-0006) says where the decision row, the evidence file and its sources are read:
+
+- `on_merge` (default): from the commit being merged. The decision, the evidence and the `RELEASED` status travel in one change; `improve.py set RELEASED` checks them at `HEAD`. Before merging, the HUMAN_OWNER confirms that every decision row the change adds is theirs (CI lists them). After the merge `improve.py verify` re-checks every release on the trusted ref; a failure is fixed or rolled back.
+- `two_step`: from the trusted ref; the decision and evidence are merged first, the release commit follows.
+
+In both modes the frozen spec's provenance and the monitoring detectors are read from the trusted ref, and a protected path changed by the same change needs a HUMAN_OWNER row that names it. Guardrail directions and tolerances come from `gate.json` `metric_directions` / `metric_tolerances`; the evidence must cover every guardrail of the frozen spec. A HUMAN_OWNER decision does not override a regressed guardrail.
 
 The IMPROVER may prepare the evidence file and ask; it may never write or imply the decision row. A route-2 release is recorded as such in `loop-state.json` and stays distinguishable from an evaluated release. If a monitoring detector later fires for it, the next step is a rollback proposal, not a new release.
+
+## Continuous checks
+
+On GitHub, `.github/workflows/collab-checks.yml` (protected) runs on every pull request to the trusted ref and on every push to it: the unit tests, `evaluate.py guard --approved auto` (a protected change passes only with a HUMAN_OWNER row added by the same change that names every changed protected path; an older row cannot approve a new change) and `improve.py verify --base <base>`, which lists the decision rows and releases the change adds. Make the check required in the repository's branch protection so a red check blocks the merge. Projects without CI run `improve.py verify` in the job close check.
 
 ## Stop rules
 

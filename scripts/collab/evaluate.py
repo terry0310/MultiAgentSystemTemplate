@@ -11,9 +11,13 @@ Usage:
       With a trusted ref (gate.json rules.trusted_ref) the verdict is at most
       Conditional unless the frozen spec reached that ref before the candidate
       file was committed (FD-0005).
-  python scripts/collab/evaluate.py guard [--base main] [--head HEAD] [--approved D-0000]
+  python scripts/collab/evaluate.py guard [--base main] [--head HEAD] [--approved D-0000|auto] [--decisions-ref REF]
       Fail when the diff base..head touches a protected path from gate.json
-      without a recorded HUMAN_OWNER approval.
+      without a recorded HUMAN_OWNER approval. `--approved auto` (used by CI)
+      accepts only a decision row ADDED between base and the decisions ref.
+  python scripts/collab/evaluate.py release-check IP-0001 --decision D-0000 [--source-ref REF]
+      Check the human release route; REF defaults to the release source ref
+      (gate.json rules.release_mode).
 
 The evaluator only applies rules. It never edits the spec, the gate or the
 data, and the IMPROVER may not edit this file (it is a protected path).
@@ -340,26 +344,48 @@ def ref_text(root: Path, ref: str, path: Path):
     return p.stdout.decode("utf-8-sig", errors="replace") if p.returncode == 0 else None
 
 
-def decision_text(root: Path) -> tuple:
-    """(text, where). With a trusted ref, only decisions committed there count (review finding 1 on 14b354a)."""
-    dp = decisions_path(root)
+def release_mode(root: Path) -> str:
+    """gate.json rules.release_mode: 'two_step' (decision merged to the trusted ref first, then a release
+    commit) or 'on_merge' (decision, evidence and release in one change that the HUMAN_OWNER merges;
+    verified again on the trusted ref after the merge, FD-0006). Unknown or missing: 'two_step'."""
+    mode = _gate(root).get("rules", {}).get("release_mode", "two_step")
+    return mode if mode in ("two_step", "on_merge") else "two_step"
+
+
+def release_source_ref(root: Path):
+    """Where a release reads its decision row, evidence file and evidence sources.
+
+    two_step: the trusted ref. on_merge: HEAD, i.e. what the HUMAN_OWNER's merge will bring onto the
+    trusted ref; working-tree edits never count. The frozen spec's provenance and the monitoring
+    detectors are always read from the trusted ref.
+    """
     ref = trusted_ref_of(root)
+    return "HEAD" if ref and release_mode(root) == "on_merge" else ref
+
+
+def decision_text(root: Path, ref=None) -> tuple:
+    """(text, where). With a trusted ref, only decisions committed there count (review finding 1 on 14b354a).
+    `ref` reads another commit instead (the release source ref in on_merge mode)."""
+    dp = decisions_path(root)
+    ref = ref or trusted_ref_of(root)
     if ref:
         return ref_text(root, ref, dp) or "", f"{ref}:{dp.relative_to(root).as_posix()}"
     return (C.read_text(dp) if dp.exists() else ""), dp.relative_to(root).as_posix()
 
 
-def check_release_evidence(root: Path, ip: str, decision: str) -> tuple:
+def check_release_evidence(root: Path, ip: str, decision: str, source_ref=None) -> tuple:
     """Human release route for a Conditional proposal (gate.json release_routes.human_on_evidence).
 
-    Everything that justifies the release must be committed on the trusted ref (merging there is the
-    HUMAN_OWNER's act): the decision row, the evidence file, its sources and the monitoring detectors.
-    Guardrail directions and tolerances come from gate.json, not from the evidence. Returns (ok, [reasons]).
+    Everything that justifies the release must be committed: the decision row, the evidence file and its
+    sources on `source_ref` (default: the trusted ref; in on_merge mode HEAD, which only the HUMAN_OWNER's
+    merge brings onto the trusted ref), the monitoring detectors on the trusted ref. Guardrail directions
+    and tolerances come from gate.json, not from the evidence. Returns (ok, [reasons]).
     """
     reasons = []
     gate = _gate(root)
-    ref = trusted_ref_of(root)
-    text, where = decision_text(root)
+    ref = source_ref or trusted_ref_of(root)
+    trusted = trusted_ref_of(root)
+    text, where = decision_text(root, ref)
     ok, why = approval_row(text, decision or "", [ip], require_word="release")
     if not ok:
         reasons.append(f"{why} ({where})")
@@ -412,7 +438,7 @@ def check_release_evidence(root: Path, ip: str, decision: str) -> tuple:
         good = c >= b - tol if directions[m] == "higher" else c <= b + tol
         if not good:
             reasons.append(f"guardrail {m} regressed (baseline {b}, candidate {c}, {directions[m]} is better)")
-    det_raw = ref_text(root, ref, C.config_dir(root) / "detectors.json") if ref else None
+    det_raw = ref_text(root, trusted, C.config_dir(root) / "detectors.json") if trusted else None
     det_cfg = json.loads(det_raw) if det_raw else (C.load_json(C.config_dir(root) / "detectors.json", default={}) or {})
     known = {d["id"] for d in det_cfg.get("detectors", [])}
     mons = ev.get("monitoring_detectors") or []
@@ -420,11 +446,53 @@ def check_release_evidence(root: Path, ip: str, decision: str) -> tuple:
         reasons.append("evidence names no monitoring detector")
     for m in mons:
         if m not in known:
-            reasons.append(f"monitoring detector {m} is not in detectors.json on {ref or 'disk'}")
+            reasons.append(f"monitoring detector {m} is not in detectors.json on {trusted or 'disk'}")
     return not reasons, reasons
 
 
-def release_guard(root: Path, decision: str) -> tuple:
+def check_release(root: Path, ip: str, decision: str, route: str, source_ref=None) -> tuple:
+    """Both release routes. route: 'human_on_evidence' (Conditional) or 'evaluated' (Accepted). (ok, [reasons])."""
+    if route == "human_on_evidence":
+        return check_release_evidence(root, ip, decision, source_ref)
+    if route != "evaluated":
+        return False, [f"unknown release route {route!r}"]
+    reasons = []
+    # The verdict must still be Accepted now, not only when it was set (review finding 6 on 839d0b2).
+    res, msg = compute(root, ip, latest_attempt(root, ip))
+    if res is None or res.get("verdict") != "Accepted":
+        reasons.append(f"release needs a recomputed verdict of Accepted (got {res.get('verdict') if res else msg})")
+    text, where = decision_text(root, source_ref)
+    ok, why = approval_row(text, decision or "", [ip], require_word="release")
+    if not ok:
+        reasons.append(f"{why} ({where})")
+    return not reasons, reasons
+
+
+def decision_rows(text: str) -> dict:
+    """{ID: line} for the data rows of a decision-log table."""
+    rows = {}
+    for line in (text or "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.strip().startswith("|") and len(cells) >= 4 and cells[0] and cells[0] != "ID" and not set(cells[0]) <= set("-: "):
+            rows.setdefault(cells[0], line)
+    return rows
+
+
+def altered_decisions(root: Path, base: str, head: str) -> list:
+    """IDs of decision rows on `base` that `head` changed or removed (the decision log is append-only)."""
+    dp = decisions_path(root)
+    before, after = decision_rows(ref_text(root, base, dp)), decision_rows(ref_text(root, head, dp))
+    return sorted(k for k, v in before.items() if after.get(k, "").strip() != v.strip())
+
+
+def new_decisions(root: Path, base: str, head: str) -> dict:
+    """Decision rows present on `head` and absent on `base`: what a merge of head would add."""
+    dp = decisions_path(root)
+    return {k: v for k, v in decision_rows(ref_text(root, head, dp)).items()
+            if k not in decision_rows(ref_text(root, base, dp))}
+
+
+def release_guard(root: Path, decision: str, decisions_ref=None) -> tuple:
     """Protected paths changed on this branch (vs the trusted ref) must be approved by the release decision."""
     ref = trusted_ref_of(root)
     if not ref:
@@ -433,11 +501,11 @@ def release_guard(root: Path, decision: str) -> tuple:
     import contextlib
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-        rc = guard(root, ref, "HEAD", decision)
+        rc = guard(root, ref, "HEAD", decision, decisions_ref)
     return rc == 0, buf.getvalue().strip()
 
 
-def guard(root: Path, base: str, head: str, approved) -> int:
+def guard(root: Path, base: str, head: str, approved, decisions_ref=None) -> int:
     diff = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{base}...{head}"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if diff.returncode != 0:
@@ -449,8 +517,19 @@ def guard(root: Path, base: str, head: str, approved) -> int:
     if not hits:
         print(f"guard: OK ({len(changed)} changed files, none protected)")
         return 0
-    if approved:
-        text, where = decision_text(root)
+    if approved == "auto":
+        # CI: only a decision added by this change can approve it; an old row naming the same file cannot.
+        dref = decisions_ref or head
+        added = new_decisions(root, base, dref)
+        text = "\n".join(added.values())
+        for did in added:
+            if approval_row(text, did, hits)[0]:
+                print(f"guard: protected paths {hits} changed with HUMAN_OWNER approval {did} (added on {dref})")
+                return 0
+        print(f"guard: no HUMAN_OWNER decision added between {base} and {dref} names all of {hits} "
+              f"(added: {sorted(added) or 'none'})", file=sys.stderr)
+    elif approved:
+        text, where = decision_text(root, decisions_ref)
         ok, why = approval_row(text, approved, hits)
         if ok:
             print(f"guard: protected paths {hits} changed with HUMAN_OWNER approval {approved}")
@@ -473,10 +552,12 @@ def main(argv=None) -> int:
     g = sub.add_parser("guard")
     g.add_argument("--base", default="main")
     g.add_argument("--head", default="HEAD")
-    g.add_argument("--approved")
+    g.add_argument("--approved", help="decision ID, or 'auto': a HUMAN_OWNER row added between --base and --decisions-ref")
+    g.add_argument("--decisions-ref", help="read the decision log from this ref (default: the trusted ref; for auto: --head)")
     rc = sub.add_parser("release-check", help="check the human release route for a Conditional proposal")
     rc.add_argument("proposal")
     rc.add_argument("--decision", required=True, help="HUMAN_OWNER decision ID that names the proposal")
+    rc.add_argument("--source-ref", help="ref holding the decision and evidence (default: gate.json rules.release_mode)")
     args = ap.parse_args(argv)
     root = C.repo_root()
     if args.cmd == "freeze":
@@ -484,12 +565,12 @@ def main(argv=None) -> int:
     if args.cmd == "run":
         return run(root, args.proposal, args.attempt, args.trusted_ref)
     if args.cmd == "release-check":
-        ok, reasons = check_release_evidence(root, args.proposal, args.decision)
+        ok, reasons = check_release_evidence(root, args.proposal, args.decision, args.source_ref or release_source_ref(root))
         print(f"{args.proposal}: human release route {'OK' if ok else 'REFUSED'}")
         for r in reasons:
             print(f"  - {r}")
         return 0 if ok else 1
-    return guard(root, args.base, args.head, args.approved)
+    return guard(root, args.base, args.head, args.approved, args.decisions_ref)
 
 
 if __name__ == "__main__":

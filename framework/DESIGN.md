@@ -57,6 +57,7 @@ Persistent state: `loop-state.json` (cycle checkpoints, status history), proposa
 | Versioning | `FRAMEWORK.json`, `framework-manifest.json`, `fwversion.py`, `framework/CHANGELOG.md` | framework vs seed ownership; status/upgrade/drift; git-history fallback for projects without a manifest. |
 | Safety | `improve/SAFETY.md`, `gate.json` protected paths, `budgets.json` | What the improver may and may not change; approval levels; stop rules. |
 | Release routes | `gate.json` `release_routes`, `evaluate.py release-check`, `improve.py set RELEASED --decision` | Evaluated (verdict Accepted) or human release on measured evidence for a Conditional proposal (FD-0001); both need a HUMAN_OWNER decision row naming the proposal. |
+| Release on merge, CI | `gate.json` `release_mode`, `improve.py verify`, `evaluate.py guard --approved auto`, `.github/workflows/collab-checks.yml` | FD-0006: decision, evidence and `RELEASED` in one change read from `HEAD`; the HUMAN_OWNER's merge is the release; `verify` re-checks every release on the trusted ref and refuses edited decision rows; CI runs tests, the guard (a protected change needs a HUMAN_OWNER row added by the same change) and `verify` on pull requests and pushes to `main`. `two_step` keeps the old order. |
 
 ## Multi-objective acceptance
 

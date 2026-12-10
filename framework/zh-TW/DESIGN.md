@@ -59,6 +59,7 @@
 | 版本管理 | `FRAMEWORK.json`、`framework-manifest.json`、`fwversion.py`、`framework/CHANGELOG.md` | 區分框架所有與 seed（專案所有）的檔案；status／upgrade／差異檢查；沒有 manifest 的專案改用 git 歷史判斷。 |
 | 安全 | `improve/SAFETY.md`、`gate.json` 的受保護路徑、`budgets.json` | 改善者可以改與不可以改的範圍；核准層級；停止規則。 |
 | 發布路徑 | `gate.json` `release_routes`、`evaluate.py release-check`、`improve.py set RELEASED --decision` | 兩條路：評估器判定 Accepted；或 Conditional 的提案由 HUMAN_OWNER 依真實開發的實測證據核准發布（FD-0001）。兩條路都需要一列明確寫出提案編號的 HUMAN_OWNER 決定紀錄。 |
+| 合併即發布、CI | `gate.json` `release_mode`、`improve.py verify`、`evaluate.py guard --approved auto`、`.github/workflows/collab-checks.yml` | FD-0006：決定紀錄、證據與 `RELEASED` 放在同一次變更，從 `HEAD` 讀取；HUMAN_OWNER 合併即為發布；`verify` 在受信任的 ref 上重新檢查每一個已發布的提案，並拒絕被改動的決定紀錄；CI 在 pull request 與推送到 `main` 時執行測試、guard（受保護檔案的變更需要同一次變更新增、且寫出該檔案的 HUMAN_OWNER 紀錄）與 `verify`。`two_step` 保留舊的順序。 |
 
 ## 多目標驗收
 
