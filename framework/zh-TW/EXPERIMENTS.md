@@ -13,7 +13,7 @@
 | IP-0001 | DET-CTX-01 orchestrator context | Conditional（估算） |
 | IP-0002 | DET-REWORK-01 多輪任務 | Deferred（原因由 IP-0003 與派工前檢查處理） |
 | IP-0003 | DET-Q-01 提問未附建議 | Proposed；政策部分需要 HUMAN_OWNER 決定 |
-| IP-0004 | DET-OUT-01 命令輸出量 | 第 2 次嘗試 Accepted（第 1 次 Rejected）；評估器強化後因來源問題改為 **Conditional** |
+| IP-0004 | DET-OUT-01 命令輸出量 | 第 2 次嘗試 Accepted（第 1 次 Rejected）；評估器強化後因來源問題改為 **Conditional**；依 framework trial 1 的證據 **Released**（FD-0003） |
 | IP-0005 | DET-BOOK-01 帳務 | Conditional（重播通過；缺 pilot 指標） |
 | IP-0006 | 手動（使用者回饋）歸屬 | Conditional（4 個目標達成 2 個，護欄全過；第 1 次 Rejected） |
 

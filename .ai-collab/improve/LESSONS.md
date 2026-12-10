@@ -6,13 +6,13 @@ Lessons about the collaboration framework itself, each backed by an improvement 
 
 ### F-001 Test and build output floods the agent's context and can hide failures
 
-- Status: validated-project
+- Status: validated-framework
 - Scope: framework
 - Symptom: executor runs carry hundreds of KB of passing-test lines and stack traces; long outputs get truncated by the agent tool, sometimes in the middle where a failure line was.
 - Root cause: noisy commands print straight into the conversation; nothing separates the evidence a developer needs from the rest.
 - Solution: run tests, analyzers and builds through `scripts/collab/summarize.py run --log <file> -- <command>`; read the full log only when the summary is not enough.
 - Applies when: any command whose output can exceed a few KB. Not when: interactive commands, or output that is itself the deliverable.
-- Evidence: improvement IP-0004, replay of 835 recorded test/analyze/build outputs plus 345 unseen verifier logs: emitted bytes -66 % / -92 %, failure-line recall 100 % on both (attempt 1 was rejected at 97.6 % / 70.6 % recall; the fix was to never cap failure-header lines). Verdict Conditional only because the bootstrap cycle could not commit the frozen spec to the trusted ref first; becomes validated-framework when the HUMAN_OWNER accepts the release.
+- Evidence: improvement IP-0004, replay of 835 recorded test/analyze/build outputs plus 345 unseen verifier logs: emitted bytes -66 % / -92 %, failure-line recall 100 % on both (attempt 1 was rejected at 97.6 % / 70.6 % recall; the fix was to never cap failure-header lines). Verdict Conditional only because the bootstrap cycle could not commit the frozen spec to the trusted ref first. Then measured in framework trial 1: 24 measured runs by all three executors, full logs 1.77 MB, printed 0.10 MB (-94 %), no failure signal lost (`framework/TRIAL-1.md`). Released 2026-12-10 through the human release route (FD-0003), after framework 1.1.2 (FD-0005) made the evaluator check that the spec preceded the candidate.
 - Enforced by: `scripts/collab/summarize.py`; EXECUTOR_PROMPT "Working Rules"; VERIFIER_PROMPT "Rules".
 - Source: pilot project codex logs, 2026-11-14..12-10.
 - Last validated: 2026-12-10

@@ -179,6 +179,15 @@
       "note": "human release route on framework trial 1 evidence",
       "release_route": "human_on_evidence",
       "decision": "FD-0003"
+    },
+    {
+      "ts": "2026-12-10T23:55:22+08:00",
+      "proposal": "IP-0004",
+      "from": "CONDITIONAL",
+      "to": "RELEASED",
+      "note": null,
+      "release_route": "human_on_evidence",
+      "decision": "FD-0003"
     }
   ]
 }
