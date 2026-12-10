@@ -1,0 +1,42 @@
+{
+  "proposal": "IP-0007",
+  "hypothesis": "Attributing main-session calls by the task IDs in their own tool inputs, and extending a task to neighbouring calls of the same session only when both neighbours name it, resolves at least half of the main-session tokens that time windows leave shared, raises masked recall by at least 10 points, and keeps masked precision >= 0.9 overall and >= 0.8 on the parallel trial job, without changing any IP-0006 rate.",
+  "data_kind": "measured",
+  "datasets": {
+    "pilot": "pilot project: .ai-collab/events.ndjson and the Claude Code main transcripts of its main checkout and its worktrees (full history, including the framework trial job)",
+    "trial": "subset of pilot: the framework trial job (three parallel tasks); used for the trial_ guardrail only"
+  },
+  "validation": "A validation call is a main-session call whose own tool inputs name exactly one TASK id. For each one, its own mention is hidden and its attribution is recomputed from everything else (other calls keep their mentions). The hidden task is the ground truth. Baseline and candidate are computed by the same bench on the same calls; the baseline is the IP-0006 time-window method.",
+  "metric_definitions": {
+    "masked_task_recall": "share of validation calls whose masked attribution is exactly their hidden task",
+    "masked_task_precision": "among validation calls whose masked attribution is a single task, share where it is the hidden task",
+    "parallel_masked_task_recall": "masked_task_recall restricted to validation calls that fall inside two or more task windows",
+    "parallel_tokens_resolved_rate": "share of main-session tokens of calls inside two or more task windows that are attributed to a single task (any method, own mentions not hidden)",
+    "trial_masked_task_precision": "masked_task_precision restricted to the trial job",
+    "token_conservation_error": "absolute difference between total main-session tokens and the sum over task attribution buckets",
+    "existing_tests_pass_rate": "share of scripts/collab unit tests passing (includes the Claude and Codex adapter fixtures)",
+    "main_tokens_attributed_to_job_rate": "as in IP-0006",
+    "subagent_tokens_attributed_task_or_job_rate": "as in IP-0006",
+    "tasks_with_run_duration_rate": "as in IP-0006",
+    "codex_runs_with_model_rate": "as in IP-0006"
+  },
+  "min_samples": 200,
+  "samples": "number of validation calls in the pilot dataset",
+  "targets": [
+    {"metric": "masked_task_recall", "direction": "increase", "min_change": 0.1, "mode": "abs"},
+    {"metric": "parallel_masked_task_recall", "direction": "increase", "min_change": 0.5, "mode": "abs"},
+    {"metric": "parallel_tokens_resolved_rate", "direction": "increase", "min_change": 0.5, "mode": "abs"}
+  ],
+  "guardrails": [
+    {"metric": "masked_task_precision", "min": 0.9},
+    {"metric": "trial_masked_task_precision", "min": 0.8},
+    {"metric": "token_conservation_error", "max": 0},
+    {"metric": "existing_tests_pass_rate", "min": 1.0},
+    {"metric": "main_tokens_attributed_to_job_rate", "no_worse_than_baseline": true, "tolerance": 0.0},
+    {"metric": "subagent_tokens_attributed_task_or_job_rate", "no_worse_than_baseline": true, "tolerance": 0.0},
+    {"metric": "tasks_with_run_duration_rate", "no_worse_than_baseline": true, "tolerance": 0.0},
+    {"metric": "codex_runs_with_model_rate", "no_worse_than_baseline": true, "tolerance": 0.0}
+  ],
+  "max_attempts": 2,
+  "note": "The pilot has no Codex-orchestrated job; the Codex main-session adapter is covered by unit-test fixtures only (existing_tests_pass_rate) and is not a target. Seen before this spec: validation-call coverage (pilot 2061 of 7234 main calls, 32.1 % of tokens; trial 50 of 221, 21.4 %), the trial job's task buckets (time-window 8.8 %, shared 33.1 %, none 58.1 %) and IP-0006's time-window agreement (pilot 0.887, trial 0.667 on 6 calls). The candidate's numbers were not computed."
+}
