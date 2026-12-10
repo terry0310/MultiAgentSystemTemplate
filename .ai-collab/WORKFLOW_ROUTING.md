@@ -21,7 +21,9 @@ From the pilot's rework analysis (`framework/improvements/proposals/IP-0002.md`)
 2. Tool quota: if the executor tool reported a usage limit in the last day, check it is reset or pick the fallback executor recorded in ASSIGNMENT.md before dispatch.
 3. Environment: no running build or app process holds files in the target worktree (Windows file locks); a clean worktree.
 4. Noisy commands named in the contract run through `scripts/collab/summarize.py`.
+5. Local data: a new checkout has the git-ignored data its task needs (`scripts/collab/ignored_diff.py --target <worktree>`).
+6. Parallel runs: executor runs that may overlap carry focused checks only; the full test suite is the verifier's, after merge (ORCHESTRATOR_PROMPT.md "Contract Writing Rules").
 
 ## Deterministic first
 
-Use a script, not a model, for: event writing (`event.py`), metrics, cost and token counts, test/build output triage (`summarize.py`), memory lookup (`memory.py search`), framework drift (`fwversion.py`), protected-path and acceptance checks (`evaluate.py`). Use a model for diagnosis, design, review judgement, arbitration and writing contracts.
+Use a script, not a model, for: event writing (`event.py`), metrics, cost and token counts, test/build output triage (`summarize.py`), memory lookup (`memory.py search`), framework drift (`fwversion.py`), missing local data in a new checkout (`ignored_diff.py`), protected-path and acceptance checks (`evaluate.py`). Use a model for diagnosis, design, review judgement, arbitration and writing contracts.

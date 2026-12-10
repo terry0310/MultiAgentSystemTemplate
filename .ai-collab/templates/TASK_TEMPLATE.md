@@ -115,6 +115,10 @@ agent/TASK-XXX
 
 ## Required Verification
 
+<!-- If this task's executor run may overlap with another, list focused checks
+     only and write "Full suite: verifier, after merge" (ORCHESTRATOR_PROMPT.md
+     "Contract Writing Rules"). -->
+
 ```bash
 [command 1]
 [command 2]

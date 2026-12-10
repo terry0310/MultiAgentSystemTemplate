@@ -525,6 +525,18 @@ TASK-002 uses database app_test_task_002
 
 New worktrees may not have local untracked files such as `.env`.
 
+Git-ignored local data does not follow a new worktree either: generated data
+packs, machine-specific configs, downloaded assets. List what the main
+worktree has and the new one lacks before the first dispatch:
+
+```bash
+python scripts/collab/ignored_diff.py --target ../project.TASK-001
+```
+
+It skips regenerable output (dependencies, build output, caches, run logs;
+`--all` lists them too), adds sizes with `--sizes`, and exits 1 when something
+is missing. It only lists; copying is a decision per file.
+
 Options:
 
 ```bash
