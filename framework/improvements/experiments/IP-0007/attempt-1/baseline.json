@@ -1,0 +1,13 @@
+{
+  "samples": 2192,
+  "masked_task_recall": 0.5415,
+  "masked_task_precision": 0.8911,
+  "parallel_masked_task_recall": 0.0,
+  "parallel_tokens_resolved_rate": 0.0,
+  "trial_masked_task_precision": 0.3333,
+  "token_conservation_error": 0,
+  "main_tokens_attributed_to_job_rate": 0.9594,
+  "subagent_tokens_attributed_task_or_job_rate": 0.9999,
+  "tasks_with_run_duration_rate": 0.9677,
+  "codex_runs_with_model_rate": 0.8881
+}
