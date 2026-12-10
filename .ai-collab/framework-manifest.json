@@ -1,5 +1,5 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -115,7 +115,7 @@
     },
     ".ai-collab/improve/detectors.json": {
       "owner": "framework",
-      "sha256": "f30500e318e80d6e0a7093041fd03ff7f4fe9dafa6aa33318c4b94fb64988f65"
+      "sha256": "b83e70c42a7d57f7db12d9976aae1a91f413e91b1b1e5a59d269993d104ff51d"
     },
     ".ai-collab/improve/event-types.json": {
       "owner": "framework",
@@ -327,7 +327,7 @@
     },
     "scripts/collab/attribution.py": {
       "owner": "framework",
-      "sha256": "31f59a89621edecdf171953670846447b9627bc423b0777e32e173dc338151e7"
+      "sha256": "646b4f0830af59c9616ad8bd8d58327a1705689d25ca18492dd001ea5cf0c189"
     },
     "scripts/collab/bench/attribution_bench.py": {
       "owner": "framework",
@@ -391,7 +391,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "1915aa015784fcbf77dd3609455cf0ed7f55b36a53404782fb2c6b9b436f02ad"
+      "sha256": "197b53774cb48b47fc6be312fcfe8b0ecc35e1edf02ed0e452c5ffd78008bc8f"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

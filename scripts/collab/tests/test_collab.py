@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree 
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 COLLAB = HERE.parent
@@ -748,7 +749,7 @@ class MainSessionAttributionTests(unittest.TestCase):
         ev = [  # TASK-001 10:00-11:00 and TASK-002 10:10-11:00 overlap (parallel tasks); job 10:00-12:00 (+08)
             {"ts": "2026-12-01T10:00:00+08:00", "type": "job.started", "actor": "ORCHESTRATOR", "summary": "j", "job": "JOB-1"},
             {"ts": "2026-12-01T10:00:00+08:00", "type": "task.created", "actor": "ORCHESTRATOR", "summary": "t", "job": "JOB-1", "task": "TASK-001"},
-            {"ts": "2026-12-01T10:10:00+08:00", "type": "task.created", "actor": "ORCHESTRATOR", "summary": "t", "job": "JOB-1", "task": "TASK-002"},
+            {"ts": "2026-12-01T10:10:00+08:00", "type": "task.created", "actor": "ORCHESTRATOR", "summary": "t", "job": "JOB-1", "task": "TASK-002", "round": 1},
             {"ts": "2026-12-01T11:00:00+08:00", "type": "task.merged", "actor": "ORCHESTRATOR", "summary": "m", "job": "JOB-1", "task": "TASK-001"},
             {"ts": "2026-12-01T11:00:00+08:00", "type": "task.merged", "actor": "ORCHESTRATOR", "summary": "m", "job": "JOB-1", "task": "TASK-002"},
             {"ts": "2026-12-01T12:00:00+08:00", "type": "job.closed", "actor": "ORCHESTRATOR", "summary": "j", "job": "JOB-1"},
@@ -826,6 +827,40 @@ class MainSessionAttributionTests(unittest.TestCase):
             self.assertEqual(got["b"][1], "shared")       # a TASK-001 mention sits between the anchors
             self.assertEqual(got["x"], (None, "shared"))  # names two tasks, windows overlap
             self.assertEqual(got["d"][1], "shared")       # anchors 41 minutes apart > PROPAGATE_MAX_GAP_S
+
+    def test_monitoring_rates_need_enough_data(self):
+        """DET-ATTR-03/04 inputs: reported only above the minimum sample, counted like the bench."""
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            root = self.repo(td)
+            cl = self.claude_dir(td, [
+                self.claude_call("a", "02:20", 10, "TASK-002"), self.claude_call("b", "02:25", 20),
+                self.claude_call("c", "02:30", 30, "TASK-002"), self.claude_call("d", "02:40", 40, "TASK-001"),
+                self.claude_call("e", "02:45", 50)])
+            logs = root / ".ai-collab" / "logs"
+            r = attribution.collect(root, [cl], logs, codex_home=td / "nocodex")
+            self.assertIsNone(r["rates"]["main_tokens_task_exact_in_jobs_rate"])  # 5 calls < MONITOR_MIN_CALLS
+            self.assertIsNone(r["rates"]["main_task_masked_precision"])
+            # a, c, d name one task; hidden one at a time none can be recovered (windows overlap, neighbours disagree).
+            self.assertEqual({k: r["main_sessions"]["masked_validation"][k] for k in ("calls", "predicted", "correct")},
+                             {"calls": 3, "predicted": 0, "correct": 0})
+            self.assertEqual(r["main_sessions"]["in_job"], {"calls": 5, "tokens": 150, "exact": 80})
+            with mock.patch.object(attribution, "MONITOR_MIN_CALLS", 1):
+                r = attribution.collect(root, [cl], logs, codex_home=td / "nocodex")
+            self.assertEqual(r["rates"]["main_tokens_task_exact_in_jobs_rate"], round(80 / 150, 4))
+
+    def test_attribution_detectors_point_at_reported_rates(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            root = self.repo(td)
+            cl = self.claude_dir(td, [self.claude_call("a", "02:20", 1, "TASK-002")])
+            r = attribution.collect(root, [cl], root / ".ai-collab" / "logs", codex_home=td / "nocodex")
+        dets = json.loads((COLLAB.parents[1] / ".ai-collab" / "improve" / "detectors.json").read_text(encoding="utf-8"))["detectors"]
+        attr = [d for d in dets if d["id"].startswith("DET-ATTR-")]
+        self.assertEqual(len(attr), 4)
+        for d in attr:
+            self.assertTrue(d["metric"].startswith("attribution.rates."), d["id"])
+            self.assertIn(d["metric"].split(".")[-1], r["rates"], d["id"])
 
     def test_codex_main_session_adapter(self):
         with tempfile.TemporaryDirectory() as td:

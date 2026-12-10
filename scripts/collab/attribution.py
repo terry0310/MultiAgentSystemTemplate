@@ -232,6 +232,25 @@ def decide_task(calls: list, i: int, anchors: list, hide_self: bool = False, max
     return None, ("shared" if windows else "none")
 
 
+MONITOR_MIN_CALLS = 50       # main calls inside job windows before the exact rate is reported
+MONITOR_MIN_PREDICTED = 50   # masked predictions before the masked precision is reported
+
+
+def masked_validation(sessions: dict, max_gap: int = PROPAGATE_MAX_GAP_S) -> dict:
+    """IP-0007 validation in production: hide each single-task mention, recompute, compare.
+    Same rule as bench/main_attribution_bench.py; only counts are returned."""
+    n = predicted = correct = 0
+    for calls in sessions.values():
+        anchors = [j for j, c in enumerate(calls) if len(c["named"]) == 1]
+        for i in anchors:
+            n += 1
+            task, _ = decide_task(calls, i, anchors, hide_self=True, max_gap=max_gap)
+            if task:
+                predicted += 1
+                correct += task == _anchor_task(calls[i])
+    return {"calls": n, "predicted": predicted, "correct": correct}
+
+
 def attribute_sessions(sessions: dict, max_gap: int = PROPAGATE_MAX_GAP_S) -> None:
     """Set task / task_method on every call (calls already carry jobs/tasks windows)."""
     for calls in sessions.values():
@@ -405,7 +424,9 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         for c in calls_:
             c["jobs"], c["tasks"] = jw.containing(c["ts"]), tw.containing(c["ts"])
     attribute_sessions(sessions)
+    validation = masked_validation(sessions)
     main_total = 0
+    in_job = collections.Counter()  # main calls inside exactly one job window (monitoring, DET-ATTR-03)
     by_job = collections.Counter()
     job_bucket = collections.Counter()
     by_task_main = collections.Counter()      # IP-0006 time-window attribution (Claude only, kept for comparison)
@@ -426,6 +447,9 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
             if len(js) == 1:
                 by_job[js[0]] += tok
                 job_bucket["time-window"] += tok
+                in_job["calls"] += 1
+                in_job["tokens"] += tok
+                in_job["exact"] += tok if c["task_method"] == "exact" else 0
             else:
                 job_bucket["shared" if js else "none"] += tok
             task_methods[c["task_method"]] += tok
@@ -517,7 +541,9 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         "main_sessions": {"tokens_total": main_total, "sessions": len(sessions), "by_agent": dict(by_agent),
                           "job_buckets": dict(job_bucket), "task_buckets": dict(task_methods),
                           "by_job": dict(sorted(by_job.items())),
-                          "propagate_max_gap_s": PROPAGATE_MAX_GAP_S},
+                          "propagate_max_gap_s": PROPAGATE_MAX_GAP_S,
+                          "in_job": dict(in_job),
+                          "masked_validation": dict(validation, min_predicted_for_rate=MONITOR_MIN_PREDICTED)},
         "claude_subagents": {"tokens_total": sub_total, "transcripts": len(sub_records), "unattributed_tokens": sub_unattr,
                              "by_stage": dict(sub_by_stage), "transcripts_with_task": sum(1 for r in sub_records if r["task"]),
                              "by_job": dict(sorted(sub_by_job.items())),
@@ -552,6 +578,11 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         "main_tokens_attributed_to_task_content_rate": (round(sum(task_methods[m] for m in SINGLE_TASK_METHODS) / main_total, 4)
                                                         if main_total else None),
         "main_tokens_task_exact_rate": round(task_methods["exact"] / main_total, 4) if main_total else None,
+        # Monitoring for IP-0007 (DET-ATTR-03/04); None when the window holds too little task work to judge.
+        "main_tokens_task_exact_in_jobs_rate": (round(in_job["exact"] / in_job["tokens"], 4)
+                                                if in_job["calls"] >= MONITOR_MIN_CALLS and with_rounds and in_job["tokens"] else None),
+        "main_task_masked_precision": (round(validation["correct"] / validation["predicted"], 4)
+                                       if validation["predicted"] >= MONITOR_MIN_PREDICTED else None),
         "tasks_with_run_duration_rate": round(out["tasks_with_run_duration"] / len(task_ids), 4) if task_ids else None,
         "codex_runs_with_model_rate": round(out["codex_runs_with_model"] / len(cx), 4) if cx else None,
     }

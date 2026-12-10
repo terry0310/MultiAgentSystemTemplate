@@ -1,5 +1,18 @@
 # Framework changelog
 
+## 1.2.2 (2026-12-11)
+
+Monitoring detectors for IP-0007, so a regression in production is noticed (agreed with the HUMAN_OWNER after the 1.2.1 merge). No protected path changed and no improvement proposal released.
+
+Added
+- `scripts/collab/attribution.py`: masked validation in every snapshot (`attribution.main_sessions.masked_validation`, same rule as the IP-0007 bench) and calls inside job windows (`main_sessions.in_job`); rates `main_task_masked_precision` (reported from 50 masked predictions) and `main_tokens_task_exact_in_jobs_rate` (reported from 50 main calls inside job windows, with at least one task with rounds).
+- `.ai-collab/improve/detectors.json`: DET-ATTR-03 (exact rate inside jobs < 0.1: transcript format changed or task files no longer named) and DET-ATTR-04 (masked precision < 0.8: propagation rule went wrong; next step a rollback proposal). Calibrated on the pilot history: exact 0.21-0.41 per job, 0.32 overall; precision 0.95 overall, lowest job with >= 50 predictions 0.83.
+- Regression tests: minimum samples, validation counts, and every DET-ATTR detector points at a rate the snapshot reports.
+
+Rollback of a Conditional proposal after it ships: revert its merge in the template (new patch version) and set it REJECTED with what was learned; a project reverts its upgrade commit.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.2.1 (2026-12-11)
 
 Agent-neutral main-session attribution (IP-0007). No protected path changed and no improvement proposal released: IP-0007 is Conditional (attempt 1: 1 of 3 targets, every guardrail passed; kept by the HUMAN_OWNER), and IP-0006 stays Conditional (its release evidence fails the main-call agreement guardrail on the parallel trial job).
