@@ -572,7 +572,8 @@ def show(snap: dict) -> str:
         r = at["rates"]
         lines.append(f"attribution: subagent->task {fmt(r.get('subagent_tokens_attributed_rate'))} "
                      f"subagent->task-or-job {fmt(r.get('subagent_tokens_attributed_task_or_job_rate'))} main->job {fmt(r.get('main_tokens_attributed_to_job_rate'))} "
-                     f"main->task {fmt(r.get('main_tokens_attributed_to_task_rate'))} tasks timed {fmt(r.get('tasks_with_run_duration_rate'))} "
+                     f"main->task window {fmt(r.get('main_tokens_attributed_to_task_rate'))} "
+                     f"main->task content {fmt(r.get('main_tokens_attributed_to_task_content_rate'))} tasks timed {fmt(r.get('tasks_with_run_duration_rate'))} "
                      f"codex model known {fmt(r.get('codex_runs_with_model_rate'))} models={list(at.get('codex_models', {}))}")
         cc = at.get("codex_reference_cost") or {}
         if cc:
