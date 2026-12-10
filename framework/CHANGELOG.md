@@ -1,5 +1,19 @@
 # Framework changelog
 
+## 1.1.1 (2026-12-10)
+
+Fixes for framework trial 1 findings 2 and 3 (`framework/TRIAL-1.md`). No protected path changes and no improvement proposal released; the release is the HUMAN_OWNER's merge.
+
+Added
+- `scripts/collab/ignored_diff.py`: lists git-ignored local data (generated data, machine configs, `.env`) present in the main worktree and missing in a new checkout; skips regenerable output, never copies. Regression test `IgnoredDiffTests`. (Finding 3.)
+
+Changed
+- ORCHESTRATOR_PROMPT "Contract Writing Rules": executor runs that may overlap list focused checks only; the verifier runs the full test suite once in the main worktree after merge, and a failure there goes back through the Fix Loop. Policy chosen by the HUMAN_OWNER. (Finding 2.)
+- ORCHESTRATOR_PROMPT "Dispatch Rules" and WORKFLOW_ROUTING pre-dispatch checks: run `ignored_diff.py` before the first dispatch into a new checkout.
+- EXECUTOR_PROMPT: no full-suite run the contract leaves to the verifier. VERIFIER_PROMPT: run the deferred full suite after merge and name the tasks it covers. TASK_TEMPLATE: note under Required Verification. WORKTREES "Environment Files": ignored local data.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.1.0 (2026-12-10)
 
 Self-improvement loop and framework versioning. Released on HUMAN_OWNER decisions FD-0002 (protected files) and FD-0003 (IP-0001, IP-0004), after framework trial 1 on the pilot project (`framework/TRIAL-1.md`); 1.1.0-rc.1 was the trial candidate.

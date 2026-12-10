@@ -246,6 +246,12 @@ These rules keep every run recorded, bounded, and impossible to start twice.
   passes: the task file exists, the worktree is registered and is not the main
   worktree, the branch matches, no other run is active in that worktree, and
   the output path is an allowed one that does not exist yet.
+- Before the first dispatch into a new checkout (a task worktree, a trial
+  checkout), list the git-ignored local data it lacks: `python
+  scripts/collab/ignored_diff.py --target <worktree>` (source: the main
+  worktree). Copy what the task needs, such as generated data or a machine
+  config; never commit it, and ask the human owner before copying secrets.
+  Do not assume an ignored file is unneeded; check what the task runs.
 - Write ahead: add the run to `Active Runs` in `STATE.md` and append an
   `agent.dispatched` event (run id, role, task, round, sandbox, worktree, log
   path) BEFORE starting the process.
@@ -444,3 +450,4 @@ Before closing, verify:
 - Final handoff must use `.ai-collab/templates/FINAL_HANDOFF_TEMPLATE.md`.
 - If a template field is not applicable, write `N/A` with a reason instead of deleting the field.
 - Do not move required contract details into chat only.
+- Parallel executor runs: when two or more executor runs of a job may overlap, their Required Verification lists only focused checks (the tests of changed and new files, the analyzer or linter, the type check). The full test suite moves to the verifier, run once in the main worktree after the overlapping tasks are merged (`VERIFIER_PROMPT.md`; `WORKTREES.md` "Verifier Responsibilities", Option B); a failure there goes back through the Fix Loop to the task that caused it. A wait limit in a contract covers one focused check, never a full suite under parallel load. A task that runs alone keeps its full suite. (Framework trial 1, finding 2: three executors ran the full suite at once and two reported BLOCKED after a 10-minute wait although every test passed. HUMAN_OWNER decision, 2026-12-10.)

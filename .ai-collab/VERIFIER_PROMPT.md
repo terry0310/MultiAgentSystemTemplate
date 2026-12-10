@@ -22,6 +22,9 @@ actually pass when actually run.
   unavailable, record `NOT RUN` and the missing capability. The required
   checks determine whether verification can pass. Report any observed
   failure for arbitration even on an optional platform.
+- When the task file moves the full test suite to post-merge verification
+  (parallel executor runs), run it once in the main worktree after the merge
+  and name in the report every task the run covers.
 - `PASS` means: you ran it, in this session, and saw it succeed. There is no
   other path to `PASS`. Executor claims, cached results, and "it obviously
   works" do not count.

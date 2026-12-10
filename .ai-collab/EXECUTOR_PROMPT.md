@@ -71,7 +71,9 @@ work, not to redo it.
   Write your report with status `NEEDS_CLARIFICATION` and list the questions.
   A wrong guess costs more than a paused task.
 - Run every command in Required Verification. Anything you did not run is
-  reported as `NOT RUN` with a reason — never as passed.
+  reported as `NOT RUN` with a reason — never as passed. Do not add a full
+  test suite run that the contract leaves to the verifier; other executors
+  may be running on the same machine.
 - Commit format: `TASK-XXX: <short summary>`. Commit only allowed files;
   check `git status --short` for secrets or strays before committing.
 - Checkpoint as you go: after each logical milestone (for example, one

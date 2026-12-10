@@ -29,6 +29,7 @@ import detect  # noqa: E402
 import evaluate  # noqa: E402
 import event  # noqa: E402
 import fwversion  # noqa: E402
+import ignored_diff  # noqa: E402
 import memory  # noqa: E402
 import metrics  # noqa: E402
 import summarize  # noqa: E402
@@ -594,6 +595,44 @@ class TemplateLedgerTests(unittest.TestCase):
             s = subprocess.run([sys.executable, str(proj / "scripts" / "collab" / "improve.py"), "status"],
                                cwd=proj, capture_output=True, text=True, env=env)
             self.assertEqual(s.returncode, 0, s.stderr)
+
+
+class IgnoredDiffTests(unittest.TestCase):
+    """Git-ignored local data that a new checkout lacks is listed before dispatch (framework trial 1, finding 3)."""
+
+    def test_lists_missing_local_data(self):
+        with tempfile.TemporaryDirectory() as td:
+            main = Path(td) / "main"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(main)], check=True)
+            (main / ".gitignore").write_text("secret.env\ndata/\nnode_modules/\n.worktrees/\n*.log\n", encoding="utf-8")
+            git(main, "add", "-A")
+            git(main, "commit", "-q", "-m", "base")
+            (main / "secret.env").write_text("K=1\n", encoding="utf-8")
+            (main / "data").mkdir()
+            (main / "data" / "pack.bin").write_bytes(b"x" * 10)
+            (main / "node_modules" / "lib").mkdir(parents=True)
+            (main / "node_modules" / "lib" / "index.js").write_text("x\n", encoding="utf-8")
+            (main / "run.log").write_text("log\n", encoding="utf-8")
+            target = Path(td) / "main.trial"
+            git(main, "worktree", "add", "-q", "-b", "trial/x", str(target))
+            git(main, "worktree", "add", "-q", "-b", "agent/TASK-001", str(main / ".worktrees" / "TASK-001"))
+            (main / ".worktrees" / "TASK-001" / "secret.env").write_text("K=2\n", encoding="utf-8")
+
+            res = ignored_diff.compare(main, target)
+            self.assertEqual(sorted(e["path"] for e in res["missing"]), ["data/", "secret.env"])
+            self.assertEqual(res["present"], [])
+            self.assertEqual(res["skipped_regenerable"], 3)  # node_modules/, run.log, .worktrees/
+
+            everything = ignored_diff.compare(main, target, include_all=True, sizes=True)
+            self.assertIn("node_modules/", [e["path"] for e in everything["missing"]])
+            self.assertNotIn(".worktrees/", [e["path"] for e in everything["missing"]])
+            self.assertEqual({e["path"]: e["bytes"] for e in everything["missing"]}["data/"], 10)
+
+            (target / "secret.env").write_text("K=1\n", encoding="utf-8")
+            self.assertEqual(ignored_diff.main(["--target", str(target), "--json"]), 1)  # default source: main worktree
+            (target / "data").mkdir()
+            self.assertEqual(ignored_diff.main(["--source", str(main), "--target", str(target)]), 0)
+            self.assertEqual(ignored_diff.main(["--source", str(main), "--target", str(main)]), 2)
 
 
 class MetricsTests(unittest.TestCase):
