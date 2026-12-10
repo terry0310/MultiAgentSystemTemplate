@@ -209,6 +209,20 @@
       "from": "APPROVED_FOR_EXPERIMENT",
       "to": "EXPERIMENTING",
       "note": null
+    },
+    {
+      "ts": "2026-12-11T01:28:43+08:00",
+      "proposal": "IP-0007",
+      "from": "EXPERIMENTING",
+      "to": "EVALUATED",
+      "note": null
+    },
+    {
+      "ts": "2026-12-11T01:28:43+08:00",
+      "proposal": "IP-0007",
+      "from": "EVALUATED",
+      "to": "CONDITIONAL",
+      "note": "HUMAN_OWNER kept attempt 1 (2026-12-11): 1/3 targets, all guardrails pass; attempt 2 not spent"
     }
   ]
 }
