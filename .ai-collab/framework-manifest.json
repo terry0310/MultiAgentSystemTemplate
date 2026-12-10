@@ -1,5 +1,5 @@
 {
-  "version": "1.2.3",
+  "version": "1.2.4",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -123,7 +123,7 @@
     },
     ".ai-collab/improve/gate.json": {
       "owner": "framework",
-      "sha256": "fd1d1fc3e196057c2bcff43168ff5f335bf853dbcc597cf29a1324247c816b57"
+      "sha256": "2aa8d9b0d62ae785dd995ebb0f7dba5c99d8bf2819d35fba3f32203bf781677e"
     },
     ".ai-collab/improve/pricing.json": {
       "owner": "framework",

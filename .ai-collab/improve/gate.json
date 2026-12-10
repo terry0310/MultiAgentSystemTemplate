@@ -65,9 +65,14 @@
       "rounds_per_task": "lower",
       "questions_per_task": "lower",
       "state_reconciled_per_session": "lower",
-      "events_lost": "lower"
+      "events_lost": "lower",
+      "masked_task_precision": "higher",
+      "trial_masked_task_precision": "higher",
+      "main_tokens_attributed_to_job_rate": "higher",
+      "tasks_with_run_duration_rate": "higher",
+      "codex_runs_with_model_rate": "higher"
     },
-    "metric_directions_note": "Used by the human release route; evidence files cannot choose a direction or a tolerance. Add a metric here (protected) before using it as release evidence.",
+    "metric_directions_note": "Used by the human release route; evidence files cannot choose a direction or a tolerance. Add a metric here (protected) before using it as release evidence. The five IP-0007 guardrails from masked_task_precision on were added by HUMAN_OWNER decision FD-0007.",
     "metric_tolerances": {}
   },
   "protected_paths": [

@@ -1,5 +1,15 @@
 # Framework changelog
 
+## 1.2.4 (2026-12-11)
+
+Release-route directions for IP-0007 and a recorded decision for IP-0006. One protected path changed (HUMAN_OWNER decision FD-0007); no proposal released.
+
+Changed
+- `.ai-collab/improve/gate.json` (protected, FD-0007): `rules.metric_directions` adds the five IP-0007 guardrails that had none (`masked_task_precision`, `trial_masked_task_precision`, `main_tokens_attributed_to_job_rate`, `tasks_with_run_duration_rate`, `codex_runs_with_model_rate`), all `higher`. Before, the human release route rejected any IP-0007 evidence for missing directions.
+- `framework/improvements/proposals/IP-0006.md`: HUMAN_OWNER decision to keep the frozen main-session guardrail and decide between a masked-validator revision and moving main-session attribution to IP-0007 only if it still fails after 100 comparable calls.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.2.3 (2026-12-11)
 
 Measurement tools for the Conditional proposals IP-0005, IP-0006 and IP-0007, which need data from real work before a release can be judged. No protected path changed and no proposal released.
