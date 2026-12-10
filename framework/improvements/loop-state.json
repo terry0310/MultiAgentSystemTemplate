@@ -188,6 +188,20 @@
       "note": null,
       "release_route": "human_on_evidence",
       "decision": "FD-0003"
+    },
+    {
+      "ts": "2026-12-11T00:59:30+08:00",
+      "proposal": "IP-0007",
+      "from": "DRAFT",
+      "to": "PROPOSED",
+      "note": "manual proposal from HUMAN_OWNER feedback; agent-neutral method requested"
+    },
+    {
+      "ts": "2026-12-11T00:59:30+08:00",
+      "proposal": "IP-0007",
+      "from": "PROPOSED",
+      "to": "APPROVED_FOR_EXPERIMENT",
+      "note": "HUMAN_OWNER asked to run IP-0007 (2026-12-11); additive metrics, no protected path"
     }
   ]
 }
