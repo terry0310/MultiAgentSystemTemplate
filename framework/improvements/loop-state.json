@@ -170,6 +170,15 @@
       "from": "EVALUATED",
       "to": "CONDITIONAL",
       "note": "2/4 targets; all guardrails pass; attempts exhausted"
+    },
+    {
+      "ts": "2026-12-10T22:36:36+08:00",
+      "proposal": "IP-0001",
+      "from": "CONDITIONAL",
+      "to": "RELEASED",
+      "note": "human release route on framework trial 1 evidence",
+      "release_route": "human_on_evidence",
+      "decision": "FD-0003"
     }
   ]
 }

@@ -31,12 +31,12 @@ Lessons about the collaboration framework itself, each backed by an improvement 
 
 ### F-003 One long orchestrator session costs more than several short ones
 
-- Status: unverified
+- Status: validated-framework
 - Scope: framework
 - Symptom: the orchestrator's context grows to 300-900 K tokens; every later call re-reads it.
 - Root cause: the rule "end the session at a phase boundary" existed but the model cannot see its own context size, so it never acted on it.
 - Solution: `scripts/collab/context_guard.py` (Claude Code PostToolUse hook) reminds the orchestrator at a `collab` commit once context passes the limits in `improve/budgets.json`; recover in a new session from STATE.md + CONTEXT.md.
-- Evidence: improvement IP-0001: counterfactual on 24 sessions / 7,225 calls estimates -57 % context tokens (-46 % to -60 % for limits 250 K to 100 K). Estimated, verdict Conditional until a pilot job measures it.
+- Evidence: improvement IP-0001: counterfactual on 24 sessions / 7,225 calls estimates -57 % context tokens (-46 % to -60 % for limits 250 K to 100 K). Then measured in framework trial 1: the guard fired once in each of 3 orchestrator sessions, mean context 134 K vs a 422 K median in comparable jobs, no recovery mistakes (`framework/TRIAL-1.md`). Released 2026-12-10 through the human release route (FD-0003).
 - Enforced by: `scripts/collab/context_guard.py`, `.claude/settings.json`.
 - Source: pilot project Claude Code transcripts, 2026-10-28..12-10.
 - Last validated: 2026-12-10
