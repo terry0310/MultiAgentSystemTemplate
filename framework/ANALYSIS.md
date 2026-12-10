@@ -57,11 +57,11 @@ Ranking is ordinal: severity first, then breadth of impact and strength of evide
 
 | ID | Problem | Kind | Evidence | Impact | Fix status |
 | --- | --- | --- | --- | --- | --- |
-| P1 | Orchestrator sessions run long; context re-read every call | Framework, workflow + cost | Section 3/4 (measured) | Largest cost item; slower turns | IP-0001: hook built, -57 % estimated, Conditional |
+| P1 | Orchestrator sessions run long; context re-read every call | Framework, workflow + cost | Section 3/4 (measured) | Largest cost item; slower turns | IP-0001: hook built; released on trial-1 evidence (FD-0003) |
 | P2 | No measurement of the process at all, so P1/P3/P4 were invisible and rules drifted from practice | Framework, self-improvement | Section 2 | Root cause of most others | Fixed: metrics, detectors, loop |
 | P3 | Many human questions without recommendation or class; delegable choices asked | Framework protocol + project standing rule | Section 3 (measured), sample of 29: ~52 % delegable (judged) | Human time, stalls | IP-0003: question protocol and logging built; delegation level is the owner's decision |
 | P4 | Rework driven by tool/environment failures and spec gaps, not code quality | Framework workflow | Section 3 (measured, attribution approximate) | 52 % of tasks multi-round | IP-0002 deferred into IP-0003 + pre-dispatch checks in WORKFLOW_ROUTING.md |
-| P5 | Noisy command output in executor context; truncation can hide failure lines | Framework, cost + quality | 54.6 MB emitted; head/tail truncation would drop 9 of 1,456 failure lines (measured on replay) | Tokens; missed evidence | IP-0004: summarize.py, Accepted |
+| P5 | Noisy command output in executor context; truncation can hide failure lines | Framework, cost + quality | 54.6 MB emitted; head/tail truncation would drop 9 of 1,456 failure lines (measured on replay) | Tokens; missed evidence | IP-0004: summarize.py; released on trial-1 evidence (FD-0003) |
 | P6 | Hand-written bookkeeping (events, timestamps); prose lessons do not stop recurrence | Framework | 73 anomalies; 6 correction commits after the lesson existed (measured) | Correction commits, unreliable metrics | IP-0005: event.py, Conditional |
 | P7 | No framework version; project improvements never flow back; framework lessons cannot reach existing projects | Framework release process | Drift check found 4 locally improved files + 2 project-only scripts (measured) | Lost improvements, duplicated fixes | Fixed: FRAMEWORK.json, manifest, fwversion.py, LESSONS.md |
 | P8 | Ledgers grow without bound and are read whole | Framework, cost | 617/234/216 KB files (measured) | Context cost on every read | Partly: memory.py search; DET-LEDGER-01 open |

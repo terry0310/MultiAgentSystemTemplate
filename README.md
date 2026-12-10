@@ -103,6 +103,8 @@ The protocol measures its own development process and improves itself from
 that evidence, with an acceptance gate the improver cannot change and
 human-approved releases. See [`.ai-collab/improve/README.md`](.ai-collab/improve/README.md)
 and, for the analysis that motivated it, [`framework/ANALYSIS.md`](framework/ANALYSIS.md).
+Traditional Chinese translations of the analysis, design, experiment report and loop manual are in
+[`framework/zh-TW/`](framework/zh-TW/) (the English files are authoritative).
 
 Start with [`.ai-collab/README.md`](.ai-collab/README.md) for the complete
 workflow.
