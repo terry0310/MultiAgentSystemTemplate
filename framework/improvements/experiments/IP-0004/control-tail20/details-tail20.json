@@ -1,0 +1,41 @@
+{
+  "provenance": "replay-measured on recorded codex exec logs",
+  "variant": "tail20",
+  "families": {
+    "analyze": {
+      "samples": 163,
+      "base_bytes": 65263,
+      "cand_bytes": 57435,
+      "truth": 31,
+      "kept": 31,
+      "trunc_kept": 31
+    },
+    "test": {
+      "samples": 670,
+      "base_bytes": 4451584,
+      "cand_bytes": 780057,
+      "truth": 1425,
+      "kept": 681,
+      "trunc_kept": 1416
+    },
+    "build": {
+      "samples": 2,
+      "base_bytes": 852,
+      "cand_bytes": 836,
+      "truth": 0,
+      "kept": 0,
+      "trunc_kept": 0
+    }
+  },
+  "failure_truth_lines": 1456,
+  "head_tail_truncation_model": {
+    "budget_bytes": 40000,
+    "failure_signal_recall": 0.9938,
+    "note": "generic keep-head-and-tail model, not the agent's exact truncation policy"
+  },
+  "holdout": {
+    "samples": 345,
+    "truth_lines": 275,
+    "kept": 62
+  }
+}

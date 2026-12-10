@@ -1,0 +1,46 @@
+{
+  "summary": "Context guard fired once in each of 3 orchestrator sessions; sessions ended and recovered from files.",
+  "measured_effect": {
+    "orch_mean_ctx_k": [
+      422.0,
+      134
+    ],
+    "orch_max_ctx_k": [
+      728.5,
+      211
+    ],
+    "orch_tokens_per_task_m": [
+      26.45,
+      8.6
+    ]
+  },
+  "guardrails": [
+    {
+      "metric": "state_reconciled_per_session",
+      "baseline": 0.0,
+      "candidate": 0.0
+    },
+    {
+      "metric": "rounds_per_task",
+      "baseline": 1.8,
+      "candidate": 1.0
+    },
+    {
+      "metric": "questions_per_task",
+      "baseline": 8.655,
+      "candidate": 2.0
+    }
+  ],
+  "monitoring_detectors": [
+    "DET-CTX-01"
+  ],
+  "proposal": "IP-0001",
+  "data_kind": "measured",
+  "sources": [
+    "framework/TRIAL-1.md",
+    "framework/improvements/evidence/trial1_evidence.py",
+    "framework/improvements/evidence/trial1-measurements.json"
+  ],
+  "generated_by": "framework/improvements/evidence/trial1_evidence.py",
+  "generated_at": "2026-12-10T21:52:23+08:00"
+}

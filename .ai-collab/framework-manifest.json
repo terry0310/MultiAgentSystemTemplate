@@ -1,0 +1,421 @@
+{
+  "version": "1.1.0",
+  "files": {
+    ".ai-collab/AGENT_REGISTRY.md": {
+      "owner": "framework",
+      "sha256": "74b73f75bc096295ac5117833afeae1022f2fe03320efef5474a5da3eac36ac6"
+    },
+    ".ai-collab/ASSIGNMENT.md": {
+      "owner": "seed",
+      "sha256": "7946b056214480f6aa5ed2b16f36b466827933b56b7ed7accf7224de5d7e8c69"
+    },
+    ".ai-collab/BOARD.md": {
+      "owner": "seed",
+      "sha256": "34622772e000e9226d65a5c298c75db7470f2f11f42ab9be184271ca850bdbc8"
+    },
+    ".ai-collab/CONTEXT.md": {
+      "owner": "seed",
+      "sha256": "3fdbc4d86d108f47abb635b6ae83dae434a76b895d300509f6f02d0ef7eb125f"
+    },
+    ".ai-collab/DECISIONS.md": {
+      "owner": "seed",
+      "sha256": "66b6436330c641ef4b6f1b910d7207b86537297c378b98913c7b4ec982da53e1"
+    },
+    ".ai-collab/EXECUTOR_PROMPT.md": {
+      "owner": "framework",
+      "sha256": "f01456deb0d718f6acc0c4ed7a5be95178ab8e5441b07b0b88924a10f0d9d197"
+    },
+    ".ai-collab/INTAKE.md": {
+      "owner": "framework",
+      "sha256": "f75e7a0a20256b8f8b165631e9fea4fb1c6691b72e4a80d81853177c88a0ac9a"
+    },
+    ".ai-collab/JOB.md": {
+      "owner": "seed",
+      "sha256": "1ad5c98a7403c691ef448804bfa40bbbcec4356f4f678ac636f18ea01f525ee3"
+    },
+    ".ai-collab/MEMORY.md": {
+      "owner": "seed",
+      "sha256": "c34b4f6951a18906793cf49241a8e047e61af42cc4a95b54f4691f616d772d5b"
+    },
+    ".ai-collab/MODELS.md": {
+      "owner": "framework",
+      "sha256": "03a5b6e04ebafbe93558f8f98c64cd21ea586ab792c97878ebae07a5825cc5e0"
+    },
+    ".ai-collab/ONBOARDING.md": {
+      "owner": "framework",
+      "sha256": "0913edda49ced6044ef3075359b97065742495ab1995f8cf2183184a7503b9aa"
+    },
+    ".ai-collab/ORCHESTRATOR_PROMPT.md": {
+      "owner": "framework",
+      "sha256": "ae2d38f8797a59d542244b5977b8e72dd61f7718b058b3faa3f13362365f2732"
+    },
+    ".ai-collab/README.md": {
+      "owner": "framework",
+      "sha256": "4e355d918ede020bcadd69f47ec933165683104a42bcdd77768e7d1ca14f081e"
+    },
+    ".ai-collab/REVIEWER_PROMPT.md": {
+      "owner": "framework",
+      "sha256": "6e38e3d9f6d0aeb1d4fa074b5faa810ca585b745b6785ddb393a41efe9988986"
+    },
+    ".ai-collab/ROLES.md": {
+      "owner": "framework",
+      "sha256": "b23ea2da19df50e457869e26dddf7c154442a84eff9351d13fa35254e8b7a9ab"
+    },
+    ".ai-collab/RUNBOOK.md": {
+      "owner": "seed",
+      "sha256": "dd1fa99b6ebfeeabe5bdc4ffced2432fddd1bfde0fa0e6044a0557d7cde5a710"
+    },
+    ".ai-collab/STATE.md": {
+      "owner": "seed",
+      "sha256": "7aee6006cfbd079f6e7c764800387dea44c894ba8a0774b91b8b777df491d696"
+    },
+    ".ai-collab/UI-DECISIONS.md": {
+      "owner": "seed",
+      "sha256": "4e97f0c5c7128fda0982b2ca76536bf2dda95c3f2238ae7416b3f25692deb33c"
+    },
+    ".ai-collab/UI-POLICY.md": {
+      "owner": "framework",
+      "sha256": "5acaac871e103d3416cf0143c06ff652e55faf1991ce224cdb526da25814af9c"
+    },
+    ".ai-collab/VERIFIER_PROMPT.md": {
+      "owner": "framework",
+      "sha256": "e0731f075dae4dc136aae8547dd4f7b43ef0e0d183d178490984e7b4a7fe2344"
+    },
+    ".ai-collab/WORKFLOW_ROUTING.md": {
+      "owner": "framework",
+      "sha256": "e3c79ef8442b69f9d3366a30a6725354d079d77223359412ab80d94aca3336e3"
+    },
+    ".ai-collab/WORKTREES.md": {
+      "owner": "seed",
+      "sha256": "306e46efdbb73f6a8bb0aee0a73d1fa41032ca2b0a90dfb3a7dc72ee8e9b7564"
+    },
+    ".ai-collab/events.ndjson": {
+      "owner": "seed",
+      "sha256": "4e4f964e718b3a3a68e50d292d13004094dc1db7fbc8ddc2f45edddca7464795"
+    },
+    ".ai-collab/improve/IMPROVER_PROMPT.md": {
+      "owner": "framework",
+      "sha256": "69d44bf6637bb8955f1bb309c24afbf7ce57e08f1824a71f5c17c885d6e5f89d"
+    },
+    ".ai-collab/improve/LESSONS.md": {
+      "owner": "framework",
+      "sha256": "dc7e3d371277d27745b1e0cf18e316ec22e2d9eeb4dda1dbcdd3ee2db90c2395"
+    },
+    ".ai-collab/improve/README.md": {
+      "owner": "framework",
+      "sha256": "7fc9ef8d7c0bd89fea090a3cad50f4f9091ae7b55120c9f940d41f9827a64b21"
+    },
+    ".ai-collab/improve/SAFETY.md": {
+      "owner": "framework",
+      "sha256": "4455166f2686a5bfe941839db858b764045736d7462c03f0bb161c5da797371c"
+    },
+    ".ai-collab/improve/budgets.json": {
+      "owner": "framework",
+      "sha256": "4d0d8775a675922923c8bf3e272b3b01077eb27df0692514e550db46b5127deb"
+    },
+    ".ai-collab/improve/detectors.json": {
+      "owner": "framework",
+      "sha256": "f30500e318e80d6e0a7093041fd03ff7f4fe9dafa6aa33318c4b94fb64988f65"
+    },
+    ".ai-collab/improve/event-types.json": {
+      "owner": "framework",
+      "sha256": "80874d542432299746c767c66773901ffc70b485e3a8d0d2b086f79d394dad31"
+    },
+    ".ai-collab/improve/gate.json": {
+      "owner": "framework",
+      "sha256": "68c46255d97ea524de5f16b6eadbf7d7672708e92ed805c98b9a3a92c26b4f94"
+    },
+    ".ai-collab/improve/pricing.json": {
+      "owner": "framework",
+      "sha256": "6f574e08bd54ef718a5aa5c71d34b5c6cbda4402ca1eb071c5f2ac518247823f"
+    },
+    ".ai-collab/improve/templates/PROPOSAL_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "2c85478e25d5120a3325c59082498bf7378706e9b7a2acdc6388bfff2d4eefdf"
+    },
+    ".ai-collab/skills/README.md": {
+      "owner": "framework",
+      "sha256": "e30a9191cf449e547a80d0462fdcb55335e73f3cdd79c499f24f8d071bfd7da2"
+    },
+    ".ai-collab/skills/design-critique/LICENSE": {
+      "owner": "framework",
+      "sha256": "b4b0fe5655750eb3462c499526d7452e0c28e6ae591870f0f282475e0ebf10b1"
+    },
+    ".ai-collab/skills/design-critique/SKILL.md": {
+      "owner": "framework",
+      "sha256": "b3e07c4c8a8c02dac3eb24afebd1fb0321151a6665cbff9ee851cf725298bada"
+    },
+    ".ai-collab/skills/design-critique/examples/common-design-problems.md": {
+      "owner": "framework",
+      "sha256": "b6f3a9d5913e1a33ad89f03f53ffbea28e4373ff5f14a4196e80a32faac43a76"
+    },
+    ".ai-collab/skills/design-critique/examples/critique-walkthrough.md": {
+      "owner": "framework",
+      "sha256": "85b7b520d6ab5e8b6a20c7a9103ba7ba065bd5b131dff6d99da418e4d2e2fae2"
+    },
+    ".ai-collab/skills/design-critique/examples/pattern-selection-walkthrough.md": {
+      "owner": "framework",
+      "sha256": "f82fc2f6a3d920963e2b311ad6515285305197cbfb3bc4260ecc86adf571a00a"
+    },
+    ".ai-collab/skills/design-critique/references/design-patterns-catalog.md": {
+      "owner": "framework",
+      "sha256": "33c7fc2e0c65c5f500bf64c5fe7dfd957da6588c78f587179a6e3d2314f43fb6"
+    },
+    ".ai-collab/skills/design-critique/references/heuristics-and-laws.md": {
+      "owner": "framework",
+      "sha256": "c67eb8367d4e3f76d0f3fbdc99b49a962f2e24229cf1b3647b6bc6da238f05aa"
+    },
+    ".ai-collab/skills/design-critique/references/interaction-design-principles.md": {
+      "owner": "framework",
+      "sha256": "7b665bfaff68d3deaa51ce82889c8d364cc896911e0a6b3447a6eb4187879510"
+    },
+    ".ai-collab/skills/design-critique/references/visual-design-principles.md": {
+      "owner": "framework",
+      "sha256": "0cf2bc6acd9735c65a110683bfa4a4daef9661c937ffa58e0e95e2e6d0094c3b"
+    },
+    ".ai-collab/skills/design-critique/templates/design-critique-template.md": {
+      "owner": "framework",
+      "sha256": "5f25d2876d1fe128f262b516ff9c7f703c1d1df1e0bf43f03321b230a2a07ff2"
+    },
+    ".ai-collab/skills/design-critique/templates/heuristic-evaluation-template.md": {
+      "owner": "framework",
+      "sha256": "272a1f764c28d6eb944a4e2f015fa2b6fa7f9c32beef4e306c522d9a9b958b0c"
+    },
+    ".ai-collab/skills/git-smart-commit/SKILL.md": {
+      "owner": "framework",
+      "sha256": "76e2da6c77249098aa91280cb57c54fbc2ac028b28c7bbdae05a2da370729600"
+    },
+    ".ai-collab/skills/git-worktree-design/SKILL.md": {
+      "owner": "framework",
+      "sha256": "59e5de2662627eb5e6924b6141124b9b563da763a2042649427369f3297d6d35"
+    },
+    ".ai-collab/skills/interaction-design/LICENSE": {
+      "owner": "framework",
+      "sha256": "b4b0fe5655750eb3462c499526d7452e0c28e6ae591870f0f282475e0ebf10b1"
+    },
+    ".ai-collab/skills/interaction-design/SKILL.md": {
+      "owner": "framework",
+      "sha256": "4fcfd67b45e4bf6c1a8e877b51a7da06c0d5a5fd2f83459cc76e2e1f3d6fe315"
+    },
+    ".ai-collab/skills/interaction-design/examples/interaction-audit-walkthrough.md": {
+      "owner": "framework",
+      "sha256": "f655b005ec0b18045f411d973c0b276229181e120817dea7b77ad5902a083802"
+    },
+    ".ai-collab/skills/interaction-design/examples/microinteraction-walkthrough.md": {
+      "owner": "framework",
+      "sha256": "6adfe99c39a9ae8912739ccdea1263b992ca4e69315068bec336e2a48cdf1d24"
+    },
+    ".ai-collab/skills/interaction-design/references/error-prevention.md": {
+      "owner": "framework",
+      "sha256": "5e860c6e4a110f7a3928b605bc1d2c5a3b6262fa23578bafd621305bab7549c9"
+    },
+    ".ai-collab/skills/interaction-design/references/microinteractions.md": {
+      "owner": "framework",
+      "sha256": "a876319411fda8a5a31f1b958a6244712520a2942894b427541b405c8f7cd2e3"
+    },
+    ".ai-collab/skills/interaction-design/references/motion-principles.md": {
+      "owner": "framework",
+      "sha256": "03f3416f8a60bc4a54b7adc80a54dac408187366d417d2fbeb2d62a8d38cc798"
+    },
+    ".ai-collab/skills/interaction-design/references/product-behavior.md": {
+      "owner": "framework",
+      "sha256": "48b0d8e1be49ce7e709c8cd925d8e35809ae5d0e7fa231d86b36ce2111ef506c"
+    },
+    ".ai-collab/skills/interaction-design/references/state-and-transitions.md": {
+      "owner": "framework",
+      "sha256": "b25c77dea7c6cdcbebdab5221ec967f990219b53ad11d62fd031eaec65e1d3bf"
+    },
+    ".ai-collab/skills/interaction-design/templates/microinteraction-spec-template.md": {
+      "owner": "framework",
+      "sha256": "8fefec275f0cdf40bfcc94678b5f24d55fd6f5bd2095c343e554d3af7ca14429"
+    },
+    ".ai-collab/skills/interaction-design/templates/state-inventory-template.md": {
+      "owner": "framework",
+      "sha256": "f543ff58aae390c1a7cfa80c79eafbd1a66e8626d665b033d6eb7130ddf79202"
+    },
+    ".ai-collab/skills/ux-autopilot/SKILL.md": {
+      "owner": "framework",
+      "sha256": "4045caff6eee9c8ab1be8fab68c9c0c822abe494cf4c18c47b1c62f15cd6b0b8"
+    },
+    ".ai-collab/skills/ux-autopilot/references/interaction-patterns.md": {
+      "owner": "framework",
+      "sha256": "f9c203409e86121e44cd6a9b81a4ff43c288b666a4afb1918450d190abc7a367"
+    },
+    ".ai-collab/skills/ux-autopilot/references/interaction-testing.md": {
+      "owner": "framework",
+      "sha256": "dd81528f26ca6da3573cee58c6d6c48a759049ec1ea9865ac5d1ce174ddec872"
+    },
+    ".ai-collab/skills/ux-autopilot/references/qa-review.md": {
+      "owner": "framework",
+      "sha256": "a26e468f8fa40fccd3a089951b4ff5b1c84d6c0083f61cf4276347a19a709390"
+    },
+    ".ai-collab/skills/ux-autopilot/references/research.md": {
+      "owner": "framework",
+      "sha256": "b8ceac404016ad2371c12ebec80452fa53f56599bed9abce90ee436d31a34fb2"
+    },
+    ".ai-collab/skills/ux-autopilot/testing.md": {
+      "owner": "framework",
+      "sha256": "8cb037aa283701de288782f126ee94e7a2bd83db6250a241f4178ee9a6170d4f"
+    },
+    ".ai-collab/skills/windows-safe-text-write/SKILL.md": {
+      "owner": "framework",
+      "sha256": "064b997cf9e226a280a1be370ec1db99bc576b767adf1515bd159bb11c966cf6"
+    },
+    ".ai-collab/templates/EXECUTOR_REPORT_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "7e0748b5cc9bde1bf478d5e81b37812a03b54a865e62335a90e6fe7e22aab7d5"
+    },
+    ".ai-collab/templates/FINAL_HANDOFF_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "197f901c690854adc0587ec53336a790c10a7ba30ae21e36c9232a01b463a1a7"
+    },
+    ".ai-collab/templates/JOB_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "3f155c3c23490fc3dc28fc33c395e555992b136b13787343b8a72508bb0974a8"
+    },
+    ".ai-collab/templates/REVIEW_REQUEST_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "3d03c14ea5b6cebc7e67aae86047f2d4c114d9232df8ad782392fe1a270ad4bd"
+    },
+    ".ai-collab/templates/REVIEW_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "d86f7fd718fa70634d704e4d485040165f3276b91cf0774a7247c6582bc8af9b"
+    },
+    ".ai-collab/templates/TASK_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "ff41c23c12462a5b8e80c25743440eaadcd8d97068c162ac25b193f607daccb0"
+    },
+    ".ai-collab/templates/UI_CHECK_REQUEST_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "0bbf7e5d1fa0094c876a9b8a8a7a9ff79ff508eeb66bb2978a46a6841b1d1c4a"
+    },
+    ".ai-collab/templates/VERIFY_TEMPLATE.md": {
+      "owner": "framework",
+      "sha256": "78c36c2761b411670b5694ab2f5b4e8c8450eeea218dfa31f7ec54cd820f5d84"
+    },
+    ".claude/settings.json": {
+      "owner": "seed",
+      "sha256": "f00ede5fcd31b107637a5fc5a5e5e89d72560e3f79bc814f79a98bf287ddf820"
+    },
+    ".gitattributes": {
+      "owner": "framework",
+      "sha256": "88d152bd1a2b000a397dbe152ccd6bba7bc7dd5e8d493e06f6aeed212e918f55"
+    },
+    "AGENTS.md": {
+      "owner": "seed",
+      "sha256": "45b6ea8fe76e45ed027a39213ea6b12faecb5aa3d1eef5ad66c08972e2ab399d"
+    },
+    "CLAUDE.md": {
+      "owner": "seed",
+      "sha256": "09f997b7c74d2517907fa088726b67e9d340c3fdaf760adc6ea070bb13ef2949"
+    },
+    "GEMINI.md": {
+      "owner": "seed",
+      "sha256": "45b6ea8fe76e45ed027a39213ea6b12faecb5aa3d1eef5ad66c08972e2ab399d"
+    },
+    "scripts/codex-preflight.sh": {
+      "owner": "framework",
+      "sha256": "40ec8b07fe35f10c82a2b5c3f0bd52898bf5f468c7fc950bd3e2fa3f2b51f6d1"
+    },
+    "scripts/collab-lint.sh": {
+      "owner": "framework",
+      "sha256": "3f5517587b2d70af8f6a160c173454155b09149c770b8730e2f9ab0a143628d2"
+    },
+    "scripts/collab/_collab.py": {
+      "owner": "framework",
+      "sha256": "5b90d1b09f59f2bb1961b1bd5715c4dd35241c8b0e78ecc4f198dab51eeb320e"
+    },
+    "scripts/collab/attribution.py": {
+      "owner": "framework",
+      "sha256": "7e0e40932606304ad927345c0b5cf18f44da5e61242967adbc1baba579d44a29"
+    },
+    "scripts/collab/bench/attribution_bench.py": {
+      "owner": "framework",
+      "sha256": "4af3929b2b8ab116fd4a528b72b2d80bb873272f3bcf56f98a856f36d1025eff"
+    },
+    "scripts/collab/bench/events.py": {
+      "owner": "framework",
+      "sha256": "b478dbd5ccb576e9bec98a93c00b43dc264dc47d217d5ed949b6090a953f4802"
+    },
+    "scripts/collab/bench/sessions.py": {
+      "owner": "framework",
+      "sha256": "70d398c66978bd7152587522b872c42c69d432f34963e574a702148717b72a89"
+    },
+    "scripts/collab/bench/tool_output.py": {
+      "owner": "framework",
+      "sha256": "c1eaa5aa0cab3c03dc8a6913e5a488f18c571dd7c2057ccf0d9560c08d7b143b"
+    },
+    "scripts/collab/context_guard.py": {
+      "owner": "framework",
+      "sha256": "5a0c68e8c615a2f009281b7898056b030a2f04a9153804a6ace0c0b45e6ad02d"
+    },
+    "scripts/collab/detect.py": {
+      "owner": "framework",
+      "sha256": "af513f811d13862d59d4ec8150fa0c65aa14fe0b2a8b4d6d86d5d54433ddec94"
+    },
+    "scripts/collab/evaluate.py": {
+      "owner": "framework",
+      "sha256": "7c753970149b7ecf653b098b405a8726a98197ef464038b2f9bba243f2d910bf"
+    },
+    "scripts/collab/event.py": {
+      "owner": "framework",
+      "sha256": "26368d4904b4d5cc3c6dbfb9cbc57e738a088be4ec9e2cde262ea9d63dfeb8c2"
+    },
+    "scripts/collab/fwversion.py": {
+      "owner": "framework",
+      "sha256": "f5f04a987145fe0814a5a6dff9b3bbcde4f8aa29a97bf1fcd4256b83ba990d82"
+    },
+    "scripts/collab/improve.py": {
+      "owner": "framework",
+      "sha256": "b37563987b1c6ea430be33c14155b6af5bc11aaea144a9c5f43bc58804401131"
+    },
+    "scripts/collab/memory.py": {
+      "owner": "framework",
+      "sha256": "410180e580ad51d6cf35a3c84b6e8d7caa98f762f8d212a751e10908196a9fe2"
+    },
+    "scripts/collab/metrics.py": {
+      "owner": "framework",
+      "sha256": "7441e99c6bf720fcb7a8d23263edfd5a8a2913f3c3e415b88a50948892486b24"
+    },
+    "scripts/collab/summarize.py": {
+      "owner": "framework",
+      "sha256": "33c342917665d410affd06cd9a2a84c45679207f60d2e83650d829a5af14d3f6"
+    },
+    "scripts/collab/tests/test_collab.py": {
+      "owner": "framework",
+      "sha256": "268dd81c49e3ec634f2213f792a3a416a806930ef10f1cb455c69e4ea8d8ebde"
+    },
+    "scripts/hooks/log-permission-denied.sh": {
+      "owner": "framework",
+      "sha256": "e670252fbc1e866b2988dd54539383c2cf62a9a351ecf2d37462fc37aed3ae1d"
+    },
+    "scripts/ollama-review.sh": {
+      "owner": "framework",
+      "sha256": "8559b6878a4ebedcfa718a334fe660e23bc012ce48ddf51ae7625b72ed124763"
+    },
+    "scripts/ui-input-windows.ps1": {
+      "owner": "framework",
+      "sha256": "754e946fddf495cadd4d4dcd094e6610162e2806ac47b3b2740a80114b9afc0d"
+    },
+    "scripts/vm/guest/guest-agent.ps1": {
+      "owner": "framework",
+      "sha256": "1cf5fde9f2b8ba7c6fc4c348ea39b33a6abfcf713af95caa9b9c6d90463473b6"
+    },
+    "scripts/vm/guest/sync-tools.cmd": {
+      "owner": "framework",
+      "sha256": "feb1d95311e919f2ed7d63c17ac1db480656cdc997717618aa065ed0d4ef4b13"
+    },
+    "scripts/vm/guest/vm-agent.cmd": {
+      "owner": "framework",
+      "sha256": "443733153f8bf6907af782ff3a3a956dc016f88fd9af29477eed0c7f062d13d0"
+    },
+    "scripts/vm/vm-ui.config.example.json": {
+      "owner": "framework",
+      "sha256": "0c67d3652ab29af6f55df7165f262d6df3290c22e9152cc0d827c9e49a0e33fa"
+    },
+    "scripts/vm/vm-ui.ps1": {
+      "owner": "framework",
+      "sha256": "bfe254f76c0f9330a14326d3c6034f1ceb125ec4bc0844d1853314603103c1bf"
+    }
+  }
+}

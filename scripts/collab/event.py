@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Append or check events in .ai-collab/events.ndjson without hand-written JSON.
+
+Usage:
+  python scripts/collab/event.py add TYPE "summary" [--task T] [--job J] [--round N]
+         [--actor ROLE] [--set key=value ...] [--allow-new] [--file PATH]
+  python scripts/collab/event.py check [--file PATH] [--strict]
+
+`add` stamps the CURRENT local time itself (never an estimate), rewrites known
+aliases to the canonical type from .ai-collab/improve/event-types.json, refuses
+unknown types unless --allow-new, and appends one line atomically. Write the
+event when the action has happened; to record a plan, use STATE.md instead.
+
+`check` reports parse errors, unparseable timestamps, unknown or alias types and
+missing required fields. Exit code 1 with --strict when anything is found.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _collab as C  # noqa: E402
+
+REQUIRED = ("ts", "type", "actor", "summary")
+ACTORS = {"ORCHESTRATOR", "EXECUTOR", "REVIEWER", "VERIFIER", "SCRIBE", "HUMAN_OWNER", "IMPROVER", "EVALUATOR", "SYSTEM"}
+
+
+def vocabulary(root: Path):
+    cfg = C.load_json(C.config_file(root, "event-types.json"), default={}) or {}
+    return set(cfg.get("types", [])), dict(cfg.get("aliases", {}))
+
+
+def coerce(value: str):
+    if value.isdigit():
+        return int(value)
+    if value in ("true", "false"):
+        return value == "true"
+    return value
+
+
+def build_event(root: Path, etype: str, summary: str, actor: str, task=None, job=None, rnd=None,
+                extra=None, allow_new=False, ts=None) -> dict:
+    types, aliases = vocabulary(root)
+    original = etype
+    etype = aliases.get(etype, etype)
+    if types and etype not in types and not allow_new:
+        raise ValueError(f"unknown event type '{original}'. Use one of event-types.json or pass --allow-new (and propose adding it).")
+    if actor not in ACTORS:
+        raise ValueError(f"unknown actor '{actor}' (expected one of {sorted(ACTORS)})")
+    if not summary.strip():
+        raise ValueError("summary must not be empty")
+    ev = {"ts": ts or C.iso_now(), "type": etype, "actor": actor, "summary": summary.strip()}
+    if job:
+        ev["job"] = job
+    if task:
+        ev["task"] = task
+    if rnd is not None:
+        ev["round"] = rnd
+    for k, v in (extra or {}).items():
+        if k in REQUIRED:
+            raise ValueError(f"--set may not override '{k}'")
+        ev[k] = v
+    if original != etype:
+        ev["alias_of"] = original
+    return ev
+
+
+def append(path: Path, event: dict) -> None:
+    line = json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Make sure we start on a fresh line even if the last writer left none.
+    needs_nl = path.exists() and path.stat().st_size > 0 and not path.read_bytes().endswith(b"\n")
+    fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    try:
+        os.write(fd, (("\n" if needs_nl else "") + line).encode("utf-8"))
+    finally:
+        os.close(fd)
+
+
+def check(root: Path, path: Path) -> dict:
+    types, aliases = vocabulary(root)
+    res = {"lines": 0, "parse_errors": [], "bad_ts": [], "unknown_types": {}, "alias_types": {}, "missing_fields": []}
+    for n, ev in C.iter_jsonl(path):
+        res["lines"] += 1
+        if ev is None:
+            res["parse_errors"].append(n)
+            continue
+        if C.parse_ts(ev.get("ts")) is None and ev.get("type") != "template.initialized":
+            res["bad_ts"].append(n)
+        missing = [f for f in REQUIRED if f not in ev]
+        if missing:
+            res["missing_fields"].append((n, missing))
+        t = str(ev.get("type", ""))
+        if t in aliases:
+            res["alias_types"][t] = res["alias_types"].get(t, 0) + 1
+        elif types and t not in types and t != "template.initialized":
+            res["unknown_types"][t] = res["unknown_types"].get(t, 0) + 1
+    res["anomalies"] = (len(res["parse_errors"]) + len(res["bad_ts"]) + sum(res["unknown_types"].values())
+                        + sum(res["alias_types"].values()) + len(res["missing_fields"]))
+    return res
+
+
+def main(argv=None) -> int:
+    C.force_utf8_stdout()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("add")
+    a.add_argument("type")
+    a.add_argument("summary")
+    a.add_argument("--actor", default="ORCHESTRATOR")
+    a.add_argument("--task")
+    a.add_argument("--job")
+    a.add_argument("--round", type=int)
+    a.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    a.add_argument("--allow-new", action="store_true")
+    a.add_argument("--file")
+    k = sub.add_parser("check")
+    k.add_argument("--file")
+    k.add_argument("--strict", action="store_true")
+    k.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    root = C.repo_root()
+    path = Path(args.file) if args.file else C.collab_dir(root) / "events.ndjson"
+    if args.cmd == "add":
+        extra = {}
+        for kv in args.set:
+            if "=" not in kv:
+                ap.error(f"--set expects KEY=VALUE, got {kv!r}")
+            key, val = kv.split("=", 1)
+            extra[key] = coerce(val)
+        try:
+            ev = build_event(root, args.type, args.summary, args.actor, args.task, args.job, args.round, extra, args.allow_new)
+        except ValueError as exc:
+            print(f"event.py: {exc}", file=sys.stderr)
+            return 2
+        append(path, ev)
+        print(json.dumps(ev, ensure_ascii=False))
+        return 0
+    res = check(root, path)
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        print(f"{path}: lines={res['lines']} anomalies={res['anomalies']} parse_errors={len(res['parse_errors'])} "
+              f"bad_ts={len(res['bad_ts'])} unknown={res['unknown_types']} aliases={res['alias_types']} missing={len(res['missing_fields'])}")
+    return 1 if (args.strict and res["anomalies"]) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

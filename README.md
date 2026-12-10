@@ -47,9 +47,15 @@ step lost.
 
 ## Quick Start
 
-1. Copy `.ai-collab/`, the entry files (`CLAUDE.md`, `AGENTS.md`,
-   `GEMINI.md`), `.gitattributes`, and `scripts/` into your repository
-   (or use this repo as a template).
+1. Install the framework into your repository from a checkout of this
+   template (Python 3.8+):
+   `python <template>/scripts/collab/fwversion.py upgrade --template <template> --project <your repo> --apply`,
+   then commit. It copies `.ai-collab/`, the entry files (`CLAUDE.md`,
+   `AGENTS.md`, `GEMINI.md`), `.gitattributes`, `.claude/settings.json` and
+   `scripts/`, and records the framework version. Copying those by hand also
+   works. If you create the repository with GitHub's "Use this template",
+   remove `framework/` afterwards: it is this template's own history, and the
+   improvement scripts stop until it is gone (or `COLLAB_IMPROVE_DIR` is set).
 2. Open your preferred agentic CLI at the repo root and state your request.
    The entry file routes the agent into the protocol: intake → confirmed job
    → narrow tasks → isolated worktrees → verify → review → arbitrate → close.
@@ -85,10 +91,26 @@ CLAUDE.md / AGENTS.md / GEMINI.md   entry files (route any agent in)
   RUNBOOK.md         environment-specific tool bindings (the only tool-aware file)
   WORKTREES.md       worktree/branch policy and commands
   STATE.md BOARD.md DECISIONS.md events.ndjson   live state
+  WORKFLOW_ROUTING.md task lanes and pre-dispatch checks
+  FRAMEWORK.json     framework version (+ framework-manifest.json hashes)
+  improve/           self-improvement loop: config, gate, budgets, templates
   templates/         job/task/report/review/verify/handoff templates
 scripts/             tier-2 adapters (e.g. ollama-review.sh) and optional UI runners
+  collab/            deterministic tools: metrics, detect, evaluate, event,
+                     summarize, memory, fwversion, context_guard (Python 3.8+, stdlib)
   vm/                VMware guest runner for UI checks (screen-off, no host mouse)
+framework/           the template's own history (not copied into projects):
+  CHANGELOG.md, improvements/ (proposals, experiments, snapshots), docs
 ```
+
+## Self-Improvement
+
+The protocol measures its own development process and improves itself from
+that evidence, with an acceptance gate the improver cannot change and
+human-approved releases. See [`.ai-collab/improve/README.md`](.ai-collab/improve/README.md)
+and, for the analysis that motivated it, [`framework/ANALYSIS.md`](framework/ANALYSIS.md).
+Traditional Chinese translations of the analysis, design, experiment report and loop manual are in
+[`framework/zh-TW/`](framework/zh-TW/) (the English files are authoritative).
 
 Start with [`.ai-collab/README.md`](.ai-collab/README.md) for the complete
 workflow.

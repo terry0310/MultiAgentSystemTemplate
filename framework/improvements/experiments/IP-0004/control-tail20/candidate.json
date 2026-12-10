@@ -1,0 +1,11 @@
+{
+  "samples": 835,
+  "samples_with_failure_signal": 212,
+  "bytes_emitted_total": 838328,
+  "bytes_emitted_large_outputs": 153907,
+  "failure_signal_recall": 0.489,
+  "failing_samples_full_recall_rate": 0.4575,
+  "holdout_samples": 345,
+  "holdout_bytes_emitted_total": 381621,
+  "holdout_failure_signal_recall": 0.2255
+}

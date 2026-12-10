@@ -1,0 +1,390 @@
+{
+  "schema": "collab-metrics/1",
+  "generated_at": "2026-12-10T14:56:41+08:00",
+  "label": "pilot-baseline",
+  "repo": "pilot",
+  "head": null,
+  "framework": {
+    "version": "unversioned",
+    "channel": "unknown"
+  },
+  "window": {
+    "since": null,
+    "until": null
+  },
+  "provenance": "MEASURED from local files; see each section's source. Derived ratios are computed from measured counts.",
+  "events": {
+    "present": true,
+    "events": 2200,
+    "parse_errors": 0,
+    "placeholder_or_bad_ts": 1,
+    "ts_backwards_over_1min": 832,
+    "event_types_distinct": 93,
+    "event_types_alias_used": [
+      "agent.completed",
+      "arbitration",
+      "branch.merged",
+      "executor.started",
+      "merge.completed",
+      "merge.done",
+      "task.dispatched"
+    ],
+    "event_types_unknown": [
+      "amendment.received",
+      "clarification.resolved",
+      "close.accepted",
+      "close.push",
+      "handoff.written",
+      "human.feedback",
+      "human.questions",
+      "human.returned",
+      "merge.started",
+      "orchestrator.decision",
+      "planning.questions",
+      "report.sent",
+      "report.written",
+      "review.failed",
+      "review.needs_arbitration",
+      "review.needs_changes",
+      "state.updated",
+      "task.committed",
+      "task.needs_clarification",
+      "template.initialized",
+      "verification.completed",
+      "worktree.moved",
+      "worktree.registered"
+    ],
+    "top_types": [
+      [
+        "agent.dispatched",
+        251
+      ],
+      [
+        "test.passed",
+        218
+      ],
+      [
+        "decision.recorded",
+        184
+      ],
+      [
+        "report.ready",
+        169
+      ],
+      [
+        "agent.exited",
+        168
+      ],
+      [
+        "files.modified",
+        152
+      ],
+      [
+        "task.started",
+        141
+      ],
+      [
+        "test.failed",
+        123
+      ],
+      [
+        "verification.passed",
+        78
+      ],
+      [
+        "review.ready",
+        61
+      ],
+      [
+        "task.done",
+        53
+      ],
+      [
+        "task.created",
+        48
+      ],
+      [
+        "human.decision",
+        39
+      ],
+      [
+        "note",
+        35
+      ],
+      [
+        "task.assigned",
+        34
+      ]
+    ],
+    "tasks_with_rounds": 59,
+    "rounds_hist": {
+      "1": 28,
+      "2": 20,
+      "3": 8,
+      "4": 2,
+      "5": 1
+    },
+    "multi_round_task_rate": 0.525,
+    "mean_rounds_per_task": 1.78,
+    "dispatch_hist": {
+      "1": 12,
+      "2": 7,
+      "3": 17,
+      "4": 9,
+      "5": 8,
+      "6": 5,
+      "7": 2,
+      "8": 2,
+      "10": 1,
+      "11": 1,
+      "12": 1
+    },
+    "mean_dispatch_per_task": 3.78,
+    "needs_clarification": 53,
+    "arbitration_mentions": 38,
+    "review_outcomes": {
+      "pass": 60,
+      "findings": 23
+    },
+    "failure_keywords": {
+      "denied": 8,
+      "locked": 6,
+      "usage_limit": 5,
+      "timeout": 1,
+      "sandbox": 1
+    },
+    "question_events": 35,
+    "human_answer_events": 56
+  },
+  "git": {
+    "present": true,
+    "commits_non_merge": 1214,
+    "merges": 82,
+    "kinds": {
+      "collab": 861,
+      "task_code": 247,
+      "collab_bookkeeping_fix": 10,
+      "design": 52,
+      "other": 44
+    },
+    "collab_to_code_ratio": 3.49
+  },
+  "ledgers": {
+    "bytes": {
+      "AGENT_REGISTRY.md": 5741,
+      "ASSIGNMENT.md": 6778,
+      "BOARD.md": 16637,
+      "CONTEXT.md": 18689,
+      "DECISIONS.md": 215825,
+      "EXECUTOR_PROMPT.md": 6022,
+      "INTAKE.md": 8279,
+      "JOB.md": 24490,
+      "MEMORY.md": 12309,
+      "MODELS.md": 3107,
+      "ONBOARDING.md": 3568,
+      "ORCHESTRATOR_PROMPT.md": 19634,
+      "README.md": 17300,
+      "REVIEWER_PROMPT.md": 3149,
+      "ROLES.md": 5429,
+      "RUNBOOK.md": 39581,
+      "STATE.md": 3161,
+      "UI-DECISIONS.md": 234240,
+      "UI-POLICY.md": 9452,
+      "VERIFIER_PROMPT.md": 2213,
+      "WORKTREES.md": 48902,
+      "events.ndjson": 616858
+    },
+    "tier0_bytes": 21850,
+    "largest": [
+      [
+        "events.ndjson",
+        616858
+      ],
+      [
+        "UI-DECISIONS.md",
+        234240
+      ],
+      [
+        "DECISIONS.md",
+        215825
+      ],
+      [
+        "WORKTREES.md",
+        48902
+      ],
+      [
+        "RUNBOOK.md",
+        39581
+      ],
+      [
+        "JOB.md",
+        24490
+      ]
+    ],
+    "question_ids_distinct": 434,
+    "question_id_max": 510,
+    "answer_letters": {
+      "A": 273,
+      "B": 99,
+      "C": 27
+    },
+    "answer_A_rate": 0.684,
+    "decisions_by_decider": {
+      "D:HUMAN_OWNER": 212,
+      "D:ORCHESTRATOR": 28,
+      "UD:HUMAN_OWNER": 118,
+      "UD:ORCHESTRATOR": 64
+    }
+  },
+  "codex": {
+    "present": true,
+    "runs": 134,
+    "failed_or_incomplete_runs": 7,
+    "input_tokens": 478361352,
+    "cached_input_tokens": 464390016,
+    "uncached_input_tokens": 13971336,
+    "output_tokens": 2636708,
+    "reasoning_output_tokens": 719641,
+    "cache_hit_rate": 0.9708,
+    "median_input_per_run": 2851838,
+    "median_uncached_per_run": 102938,
+    "p90_input_per_run": 7017316,
+    "median_commands_per_run": 33,
+    "cmd_output_bytes_total": 54592320,
+    "median_cmd_output_bytes_per_run": 372334
+  },
+  "claude": {
+    "present": true,
+    "transcript_files": 263,
+    "by_model_role": {
+      "claude-fable-5-2|main": {
+        "calls": 343,
+        "input_tokens": 794,
+        "cache_read_input_tokens": 117566905,
+        "cache_creation_input_tokens": 2805141,
+        "output_tokens": 695188
+      },
+      "claude-haiku-5-5|subagent": {
+        "calls": 24,
+        "input_tokens": 54,
+        "cache_read_input_tokens": 976520,
+        "cache_creation_input_tokens": 153061,
+        "output_tokens": 14022
+      },
+      "claude-opus-5-5|main": {
+        "calls": 7096,
+        "input_tokens": 16170,
+        "cache_read_input_tokens": 2255166480,
+        "cache_creation_input_tokens": 20890065,
+        "output_tokens": 7539142
+      },
+      "claude-sonnet-5-5|main": {
+        "calls": 52,
+        "input_tokens": 120,
+        "cache_read_input_tokens": 3525261,
+        "cache_creation_input_tokens": 359193,
+        "output_tokens": 24301
+      },
+      "claude-sonnet-5-5|subagent": {
+        "calls": 5658,
+        "input_tokens": 11510,
+        "cache_read_input_tokens": 509014335,
+        "cache_creation_input_tokens": 22267711,
+        "output_tokens": 2707521
+      }
+    },
+    "main_sessions": 28,
+    "main_calls": 7491,
+    "main_call_weighted_mean_context": 320428,
+    "main_session_mean_context_median": 215848.0,
+    "main_sessions_over_200k_mean": 15,
+    "tool_calls_top": [
+      [
+        "Bash",
+        6686
+      ],
+      [
+        "Read",
+        3197
+      ],
+      [
+        "PowerShell",
+        2257
+      ],
+      [
+        "Edit",
+        1945
+      ],
+      [
+        "Write",
+        1111
+      ],
+      [
+        "mcp__pencil__execute",
+        564
+      ],
+      [
+        "Grep",
+        289
+      ],
+      [
+        "SubagentHandback",
+        251
+      ],
+      [
+        "Agent",
+        240
+      ],
+      [
+        "mcp__pencil__get_app_state",
+        191
+      ],
+      [
+        "Monitor",
+        151
+      ],
+      [
+        "mcp__pencil__save",
+        136
+      ]
+    ],
+    "questions_seen": 474,
+    "questions_with_recommendation": 145,
+    "question_recommendation_rate": 0.306
+  },
+  "reference_cost": {
+    "kind": "reference API cost, not actual spend",
+    "source": "Anthropic model table and prompt-caching guide bundled with the claude-api skill (cached 2026-11-03), read 2026-12-10",
+    "by_model_role": {
+      "claude-fable-5-2|main": {
+        "usd": 96.21,
+        "cache_read": 23.51,
+        "cache_write": 44.88,
+        "output": 27.81
+      },
+      "claude-opus-5-5|main": {
+        "usd": 769.0,
+        "cache_read": 451.03,
+        "cache_write": 167.12,
+        "output": 150.78
+      },
+      "claude-sonnet-5-5|main": {
+        "usd": 2.03,
+        "cache_read": 0.35,
+        "cache_write": 1.44,
+        "output": 0.24
+      },
+      "claude-sonnet-5-5|subagent": {
+        "usd": 167.07,
+        "cache_read": 50.9,
+        "cache_write": 89.07,
+        "output": 27.08
+      }
+    },
+    "unpriced": [
+      "claude-haiku-5-5|subagent"
+    ],
+    "total_usd": 1034.31
+  },
+  "anonymised": "Project name, task IDs, session IDs and run log names removed before publication; aggregates unchanged."
+}

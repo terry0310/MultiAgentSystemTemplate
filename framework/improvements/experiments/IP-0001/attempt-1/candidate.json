@@ -1,0 +1,7 @@
+{
+  "samples": 7945,
+  "context_tokens_total": 999025483,
+  "mean_context_per_call": 125742,
+  "sessions": 144,
+  "reference_cost_usd": 267.17
+}

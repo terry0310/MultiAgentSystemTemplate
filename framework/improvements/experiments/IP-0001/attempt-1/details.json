@@ -1,0 +1,8 @@
+{
+  "provenance": "estimated (counterfactual on measured transcripts)",
+  "recovery_context_R": 71974,
+  "recovery_calls": 6,
+  "soft_limit": 150000,
+  "phase_boundaries_seen": 934,
+  "restarts": 120
+}

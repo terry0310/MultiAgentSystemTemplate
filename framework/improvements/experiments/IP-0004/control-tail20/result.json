@@ -1,0 +1,67 @@
+{
+  "verdict": "Rejected",
+  "reasons": [
+    "guardrail failure_signal_recall failed (candidate=0.489, baseline=1.0)",
+    "guardrail failing_samples_full_recall_rate failed (candidate=0.4575, baseline=1.0)",
+    "guardrail holdout_failure_signal_recall failed (candidate=0.2255, baseline=1.0)"
+  ],
+  "checks": [
+    {
+      "kind": "guardrail",
+      "metric": "failure_signal_recall",
+      "baseline": 1.0,
+      "candidate": 0.489,
+      "rule": {
+        "metric": "failure_signal_recall",
+        "min": 1.0
+      },
+      "pass": false
+    },
+    {
+      "kind": "guardrail",
+      "metric": "failing_samples_full_recall_rate",
+      "baseline": 1.0,
+      "candidate": 0.4575,
+      "rule": {
+        "metric": "failing_samples_full_recall_rate",
+        "min": 1.0
+      },
+      "pass": false
+    },
+    {
+      "kind": "guardrail",
+      "metric": "holdout_failure_signal_recall",
+      "baseline": 1.0,
+      "candidate": 0.2255,
+      "rule": {
+        "metric": "holdout_failure_signal_recall",
+        "min": 1.0
+      },
+      "pass": false
+    },
+    {
+      "kind": "target",
+      "metric": "bytes_emitted_total",
+      "baseline": 4517699,
+      "candidate": 838328,
+      "change": 81.443,
+      "min_change": 50,
+      "mode": "rel",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "holdout_bytes_emitted_total",
+      "baseline": 18904050,
+      "candidate": 381621,
+      "change": 97.981,
+      "min_change": 50,
+      "mode": "rel",
+      "pass": true
+    }
+  ],
+  "samples": 835,
+  "min_samples": 100,
+  "data_kind": "replay-measured",
+  "note": "Negative control (last 20 lines only), evaluated with the same frozen spec; not a candidate attempt."
+}

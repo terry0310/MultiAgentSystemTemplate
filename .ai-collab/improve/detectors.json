@@ -1,0 +1,210 @@
+{
+  "note": "Rule-based detectors run by scripts/collab/detect.py on a metrics snapshot. Thresholds are policy choices calibrated on the first pilot baseline (see docs/self-improvement/ANALYSIS.md). The IMPROVER may propose threshold changes through an improvement proposal; detectors never call a model.",
+  "version": 1,
+  "detectors": [
+    {
+      "id": "DET-CTX-01",
+      "title": "Orchestrator sessions run with very large context",
+      "category": "cost",
+      "severity": "high",
+      "scope": "framework",
+      "metric": "claude.main_call_weighted_mean_context",
+      "op": ">",
+      "threshold": 150000,
+      "evidence": [
+        "claude.main_sessions",
+        "claude.main_calls",
+        "claude.main_sessions_over_200k_mean",
+        "claude.sessions_top"
+      ],
+      "hint": "Per-call cost grows with context length; the protocol asks for short sessions but nothing measures or enforces it."
+    },
+    {
+      "id": "DET-BOOK-01",
+      "title": "Bookkeeping commits dominate code commits",
+      "category": "workflow",
+      "severity": "medium",
+      "scope": "framework",
+      "metric": "git.collab_to_code_ratio",
+      "op": ">",
+      "threshold": 2.0,
+      "evidence": [
+        "git.kinds"
+      ],
+      "hint": "State-file upkeep done by an LLM costs turns and produces correction commits; look for deterministic replacements."
+    },
+    {
+      "id": "DET-EVT-01",
+      "title": "Event log has unknown or alias event types",
+      "category": "workflow",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "len:events.event_types_alias_used",
+      "op": ">",
+      "threshold": 0,
+      "evidence": [
+        "events.event_types_distinct",
+        "events.event_types_alias_used",
+        "events.event_types_unknown"
+      ],
+      "hint": "Inconsistent event vocabulary breaks metrics and recovery; write events through scripts/collab/event.py."
+    },
+    {
+      "id": "DET-REWORK-01",
+      "title": "Most tasks need more than one round",
+      "category": "quality",
+      "severity": "high",
+      "scope": "framework",
+      "metric": "events.multi_round_task_rate",
+      "op": ">",
+      "threshold": 0.4,
+      "evidence": [
+        "events.rounds_hist",
+        "events.mean_dispatch_per_task",
+        "events.needs_clarification",
+        "events.arbitration_mentions"
+      ],
+      "hint": "Find the dominant cause of extra rounds (spec gaps, review findings, environment) before changing review depth."
+    },
+    {
+      "id": "DET-CLAR-01",
+      "title": "Executors often stop with NEEDS_CLARIFICATION",
+      "category": "quality",
+      "severity": "medium",
+      "scope": "framework",
+      "metric": "ratio:events.needs_clarification/events.tasks_with_rounds",
+      "op": ">",
+      "threshold": 0.3,
+      "evidence": [
+        "events.needs_clarification",
+        "events.tasks_with_rounds"
+      ],
+      "hint": "Contracts leave decidable gaps open; check whether the gap classes are covered by delegated choices."
+    },
+    {
+      "id": "DET-Q-01",
+      "title": "Many human questions, few carry a recommendation",
+      "category": "autonomy",
+      "severity": "high",
+      "scope": "framework",
+      "metric": "claude.question_recommendation_rate",
+      "op": "<",
+      "threshold": 0.6,
+      "evidence": [
+        "claude.questions_seen",
+        "claude.question_recommendation_rate",
+        "ledgers.question_ids_distinct",
+        "ledgers.answer_A_rate",
+        "ledgers.decisions_by_decider"
+      ],
+      "hint": "Without a stated recommendation and risk class, the human must reason every question from scratch and the system cannot learn which classes are safe to delegate."
+    },
+    {
+      "id": "DET-EXEC-01",
+      "title": "Some executor runs use very large input",
+      "category": "cost",
+      "severity": "medium",
+      "scope": "framework",
+      "metric": "codex.p90_input_per_run",
+      "op": ">",
+      "threshold": 8000000,
+      "evidence": [
+        "codex.runs",
+        "codex.median_input_per_run",
+        "codex.p90_input_per_run",
+        "codex.cmd_output_bytes_total",
+        "codex.top_runs"
+      ],
+      "hint": "Large runs correlate with many commands and large command outputs; check file-read and search habits and noisy test output."
+    },
+    {
+      "id": "DET-OUT-01",
+      "title": "Command output volume per executor run is high",
+      "category": "cost",
+      "severity": "medium",
+      "scope": "framework",
+      "metric": "codex.median_cmd_output_bytes_per_run",
+      "op": ">",
+      "threshold": 200000,
+      "evidence": [
+        "codex.median_cmd_output_bytes_per_run",
+        "codex.cmd_output_bytes_total"
+      ],
+      "hint": "Summarise test/build output and read files in ranges; keep full logs on disk."
+    },
+    {
+      "id": "DET-FAIL-01",
+      "title": "Runs aborted by tool usage limits",
+      "category": "workflow",
+      "severity": "medium",
+      "scope": "framework",
+      "metric": "events.failure_keywords.usage_limit",
+      "op": ">=",
+      "threshold": 2,
+      "evidence": [
+        "events.failure_keywords",
+        "codex.failed_or_incomplete_runs"
+      ],
+      "hint": "Quota exhaustion mid-run leaves partial work; plan dispatch against remaining quota and keep a fallback executor."
+    },
+    {
+      "id": "DET-LEDGER-01",
+      "title": "A ledger file is too large to read whole",
+      "category": "cost",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "max:ledgers.bytes",
+      "op": ">",
+      "threshold": 100000,
+      "evidence": [
+        "ledgers.largest"
+      ],
+      "hint": "Append-only ledgers grow without bound; readers need an index or search instead of whole-file reads."
+    },
+    {
+      "id": "DET-DELEG-01",
+      "title": "Human accepts the recommendation almost always for a question class",
+      "category": "autonomy",
+      "severity": "medium",
+      "scope": "project",
+      "metric": "len:events.question_protocol.delegation_candidates",
+      "op": ">",
+      "threshold": 0,
+      "evidence": [
+        "events.question_protocol"
+      ],
+      "hint": "Propose to the HUMAN_OWNER that this class be delegated (decided by the orchestrator, recorded, reported in batch). Never widen delegation without a recorded HUMAN_OWNER decision."
+    },
+    {
+      "id": "DET-ATTR-01",
+      "title": "Subagent usage cannot be attributed to a task or job",
+      "category": "workflow",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "attribution.rates.subagent_tokens_attributed_task_or_job_rate",
+      "op": "<",
+      "threshold": 0.9,
+      "evidence": [
+        "attribution.claude_subagents.job_methods",
+        "attribution.claude_subagents.unattributed_tokens",
+        "attribution.claude_subagents.tokens_total"
+      ],
+      "hint": "Production monitoring for IP-0006 (HUMAN_OWNER 2026-12-10). Usually a changed transcript layout or subagent prompts that no longer name the task or job."
+    },
+    {
+      "id": "DET-ATTR-02",
+      "title": "Codex runs without an identified model",
+      "category": "workflow",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "attribution.rates.codex_runs_with_model_rate",
+      "op": "<",
+      "threshold": 0.85,
+      "evidence": [
+        "attribution.codex_model_sources",
+        "attribution.codex_runs"
+      ],
+      "hint": "Production monitoring for IP-0006. Fill the task contract's '## Model / Effort' section and keep Codex session files until the job closes."
+    }
+  ]
+}

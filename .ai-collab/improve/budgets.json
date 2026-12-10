@@ -1,0 +1,24 @@
+{
+  "note": "Budgets and stop rules for the self-improvement loop and for orchestrator sessions. OWNED BY HUMAN_OWNER (protected). Token figures are context tokens as reported by the tools' own usage logs.",
+  "version": 1,
+  "improvement_loop": {
+    "max_open_proposals": 5,
+    "max_new_proposals_per_detect_run": 3,
+    "max_experiment_attempts_per_proposal": 2,
+    "llm_steps_need_signal": true,
+    "cooldown_days_after_rejection": 14,
+    "per_cycle_token_budget_soft": 2000000,
+    "per_cycle_token_budget_hard": 5000000,
+    "on_hard_limit": "checkpoint loop-state.json, stop, report to HUMAN_OWNER"
+  },
+  "orchestrator_session": {
+    "context_soft_limit_tokens": 150000,
+    "context_hard_limit_tokens": 300000,
+    "remind_on": "collab commit (phase boundary) once the soft limit is passed; every tool call once the hard limit is passed",
+    "action": "finish the bookkeeping batch, commit, then end the session or compact; the next session recovers from STATE.md + CONTEXT.md"
+  },
+  "executor_run": {
+    "note": "Advisory until measured per project. Used by detectors, never to cut a required check.",
+    "input_tokens_warn_per_run": 8000000
+  }
+}

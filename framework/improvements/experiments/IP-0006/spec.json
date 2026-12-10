@@ -1,0 +1,66 @@
+{
+  "proposal": "IP-0006",
+  "hypothesis": "Joining tool usage with protocol identifiers attributes >= 90% of subagent tokens to a task, >= 70% of main-session tokens to a job, gives >= 80% of tasks a measured run duration and names the model of >= 90% of Codex runs, agreeing with an independent second source and without double counting.",
+  "data_kind": "measured",
+  "datasets": {
+    "pilot": "pilot project: .ai-collab/events.ndjson, .ai-collab/logs/*.jsonl, its Claude Code transcripts (main + subagents), ~/.codex/sessions"
+  },
+  "metric_definitions": {
+    "subagent_tokens_attributed_rate": "share of subagent context+output tokens whose transcript is attributed to a TASK id",
+    "main_tokens_attributed_to_job_rate": "share of main-session context+output tokens whose call time falls inside exactly one job window",
+    "tasks_with_run_duration_rate": "share of tasks (with rounds) that have at least one dispatched/exited pair with a duration",
+    "codex_runs_with_model_rate": "share of codex exec runs whose model is identified (session file or dispatch event)",
+    "subagent_attribution_agreement": "among subagents where both the first prompt and meta.json description name a TASK id, share where they agree",
+    "main_task_attribution_agreement": "among main calls attributed to exactly one task by time window AND whose own tool inputs name TASK ids, share where the attributed task is among the named ones",
+    "token_conservation_error": "absolute difference between total tokens and the sum over attribution buckets (attributed + shared + unattributed)",
+    "existing_tests_pass_rate": "share of scripts/collab unit tests passing"
+  },
+  "min_samples": 100,
+  "targets": [
+    {
+      "metric": "subagent_tokens_attributed_rate",
+      "direction": "increase",
+      "min_change": 0.9,
+      "mode": "abs"
+    },
+    {
+      "metric": "main_tokens_attributed_to_job_rate",
+      "direction": "increase",
+      "min_change": 0.7,
+      "mode": "abs"
+    },
+    {
+      "metric": "tasks_with_run_duration_rate",
+      "direction": "increase",
+      "min_change": 0.8,
+      "mode": "abs"
+    },
+    {
+      "metric": "codex_runs_with_model_rate",
+      "direction": "increase",
+      "min_change": 0.9,
+      "mode": "abs"
+    }
+  ],
+  "guardrails": [
+    {
+      "metric": "subagent_attribution_agreement",
+      "min": 0.95
+    },
+    {
+      "metric": "main_task_attribution_agreement",
+      "min": 0.8
+    },
+    {
+      "metric": "token_conservation_error",
+      "max": 0
+    },
+    {
+      "metric": "existing_tests_pass_rate",
+      "min": 1.0
+    }
+  ],
+  "max_attempts": 2,
+  "note": "Baseline is the current metrics.py, which has no attribution (all rates 0). The Codex 68/134 session-file match was observed before this spec; other values were not.",
+  "revision": "r2 (2026-12-10): dataset description anonymised for publication (FD-0004); targets, guardrails, min_samples, data_kind and max_attempts unchanged"
+}

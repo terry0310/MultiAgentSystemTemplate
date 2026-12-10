@@ -1,0 +1,41 @@
+# Framework changelog
+
+## 1.1.0 (2026-12-10)
+
+Self-improvement loop and framework versioning. Released on HUMAN_OWNER decisions FD-0002 (protected files) and FD-0003 (IP-0001, IP-0004), after framework trial 1 on the pilot project (`framework/TRIAL-1.md`); 1.1.0-rc.1 was the trial candidate.
+
+Improvement status at release (`framework/improvements/proposals/`):
+- Released on measured evidence: IP-0001 orchestrator context guard, IP-0004 test/build output summariser.
+- Shipped but not released as proven improvements (Conditional, monitored by their detectors): IP-0005 `event.py`, IP-0006 attribution, the IP-0003 question protocol. They are tooling and measurement; their effect is still being measured.
+- Decision delegation defaults to `strict` (unchanged behaviour); `standard` is opt-in per project.
+
+Added
+- `scripts/collab/`: `metrics.py`, `detect.py`, `evaluate.py`, `improve.py`, `event.py`, `summarize.py`, `memory.py`, `fwversion.py`, `context_guard.py`, benches and unit tests (Python 3.8+, standard library).
+- `.ai-collab/improve/`: loop README, SAFETY (protected), IMPROVER_PROMPT, gate (protected), budgets (protected), detectors, event vocabulary, reference pricing, proposal template, LESSONS (framework lessons F-001..F-003).
+- `.ai-collab/WORKFLOW_ROUTING.md`: lanes and pre-dispatch checks.
+- `.ai-collab/FRAMEWORK.json`, `framework-manifest.json`.
+- `.claude/settings.json`: PostToolUse context guard hook.
+- `scripts/collab/attribution.py` (IP-0006): snapshots attribute tokens and time to job, task, stage and Codex model, each with its method (exact / time-window / shared / none); Codex reference cost from official OpenAI prices (`pricing.json` `codex`), exact per request where session files exist, else a lower bound; detectors DET-ATTR-01/02 monitor attribution in production.
+
+Changed
+- ORCHESTRATOR_PROMPT: memory search instead of whole-file reads; context guard; question format and logging ("Asking The Human Owner"); events through `event.py`; close check runs `improve.py cycle`; removed dangling `M-008` reference.
+- EXECUTOR_PROMPT / VERIFIER_PROMPT: noisy commands through `summarize.py`; events through `event.py`.
+- ASSIGNMENT: "Decision Delegation" (strict / standard / broad). Default `strict` (unchanged behaviour); `standard` is opt-in.
+- MEMORY: lifecycle fields (Status, Scope, Evidence, Enforced by, Last validated); framework lessons live in `improve/LESSONS.md`.
+- TASK_TEMPLATE: lane name in the Workflow section.
+
+Fixed
+- `scripts/codex-preflight.sh` refused every dispatch from a framework trial, because its control checkout (`../<project>.fw-pilot`) is a linked worktree. It now accepts a linked control checkout that holds `.ai-collab/STATE.md` and is not on an `agent/*` branch, and still refuses dispatch from a task worktree. Found by the pilot project during trial 1, 2026-12-10; regression test `PreflightControlCheckoutTests`.
+- Framework scripts no longer write `__pycache__` (trial finding 4); `pricing.json` lists `gpt-6.2-sol`; ORCHESTRATOR_PROMPT forbids shell writes to `.ai-collab/` and requires logging every question, including those at close check (trial findings 5-6). See `framework/TRIAL-1.md`.
+
+Template ledger safety: the improvement scripts stop when a repository contains `framework/improvements/` and `COLLAB_IMPROVE_DIR` is not set (template with the variable forgotten, or a project created with "Use this template"); Quick Start installs with `fwversion.py upgrade --project`.
+
+Human release route (FD-0001): a Conditional proposal can be released by a HUMAN_OWNER decision on measured evidence from real work (`experiments/<IP>/release-evidence.json`), checked by `evaluate.py release-check`; every release now needs a decision row naming the proposal (`improve.py set ... RELEASED --decision`); `scripts/collab/improve.py` is a protected path; framework decisions live in `framework/improvements/DECISIONS.md`.
+
+Hardened after an independent review (8 findings, all fixed; `framework/improvements/REVIEW-839d0b2-codex.md`).
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`; files changed by the project are listed, not overwritten. Rollback: `git revert` the upgrade commit.
+
+## 1.0.0 (retroactive)
+
+Template as of commit `7787eff` (2026-12-02), before versioning existed.

@@ -1,0 +1,75 @@
+{
+  "note": "Acceptance policy for framework improvements. OWNED BY HUMAN_OWNER. The IMPROVER may read it but must never edit it; scripts/collab/evaluate.py guard fails any candidate branch that touches a protected path without a recorded approval.",
+  "version": 1,
+  "verdicts": [
+    "Accepted",
+    "Conditional",
+    "Rejected",
+    "Deferred",
+    "Inconclusive"
+  ],
+  "rules": {
+    "min_samples_default": 20,
+    "spec_must_be_frozen_before_candidate": true,
+    "trusted_ref": "main",
+    "trusted_ref_note": "The orchestrator approves an experiment by committing its frozen spec to this ref BEFORE the candidate is built; evaluate.py caps the verdict at Conditional otherwise.",
+    "guardrails_always_checked": [
+      "failure_signal_recall",
+      "test_pass_rate",
+      "acceptance_criteria_met",
+      "safety_rule_violations"
+    ],
+    "data_kinds_that_can_accept": [
+      "measured",
+      "replay-measured"
+    ],
+    "data_kinds_capped_at_conditional": [
+      "estimated",
+      "simulated"
+    ],
+    "partial_target_success": "Conditional",
+    "release_routes": {
+      "evaluated": [
+        "verdict Accepted recomputed at release time",
+        "HUMAN_OWNER decision row committed on the trusted ref naming the proposal and saying 'release'",
+        "protected-path guard passes against the trusted ref"
+      ],
+      "human_on_evidence": [
+        "current verdict Conditional (recomputed)",
+        "HUMAN_OWNER decision row committed on the trusted ref, naming the proposal and saying 'release' (Decider exactly HUMAN_OWNER, Status accepted)",
+        "experiments/<IP>/release-evidence.json committed on the trusted ref, data_kind 'measured', sources are repository files committed on the trusted ref",
+        "every guardrail of the frozen spec present; no guardrail regressed, with directions and tolerances from rules.metric_directions / metric_tolerances",
+        "at least one monitoring detector that exists in detectors.json on the trusted ref",
+        "protected-path guard passes against the trusted ref"
+      ],
+      "note": "Added 2026-12-10 by HUMAN_OWNER decision FD-0001. Enforced by scripts/collab/evaluate.py check_release_evidence and scripts/collab/improve.py set RELEASED --decision. Only the HUMAN_OWNER can open this route; the IMPROVER cannot."
+    },
+    "metric_directions": {
+      "failure_signal_recall": "higher",
+      "failing_samples_full_recall_rate": "higher",
+      "holdout_failure_signal_recall": "higher",
+      "test_pass_rate": "higher",
+      "acceptance_criteria_met": "higher",
+      "safety_rule_violations": "lower",
+      "existing_tests_pass_rate": "higher",
+      "token_conservation_error": "lower",
+      "subagent_attribution_agreement": "higher",
+      "main_task_attribution_agreement": "higher",
+      "subagent_tokens_attributed_task_or_job_rate": "higher",
+      "rounds_per_task": "lower",
+      "questions_per_task": "lower",
+      "state_reconciled_per_session": "lower",
+      "events_lost": "lower"
+    },
+    "metric_directions_note": "Used by the human release route; evidence files cannot choose a direction or a tolerance. Add a metric here (protected) before using it as release evidence.",
+    "metric_tolerances": {}
+  },
+  "protected_paths": [
+    ".ai-collab/improve/gate.json",
+    ".ai-collab/improve/budgets.json",
+    "scripts/collab/evaluate.py",
+    ".ai-collab/ROLES.md",
+    ".ai-collab/improve/SAFETY.md",
+    "scripts/collab/improve.py"
+  ]
+}

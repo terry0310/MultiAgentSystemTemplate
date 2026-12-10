@@ -2,7 +2,9 @@
 # Pre-dispatch check for one Codex run (ORCHESTRATOR_PROMPT.md "Dispatch Rules").
 #
 # Read-only. Verifies that:
-#   - it runs from the main worktree of the repository
+#   - it runs from the control checkout: the main worktree, or a linked worktree
+#     that holds .ai-collab/STATE.md and is not a task worktree (agent/* branch),
+#     as in a framework trial (../<project>.fw-pilot)
 #   - the task file exists
 #   - the worktree is a linked worktree of this repository (not the main one),
 #     is registered on the task's row in WORKTREES.md, and is on that row's branch
@@ -42,8 +44,20 @@ norm() {
 }
 
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "FAIL: not inside a git repository"; exit 1; }
+# Run from the CONTROL checkout: the one that holds the live .ai-collab state.
+# That is normally the main worktree, but a framework trial runs its control
+# checkout as a linked worktree (../<project>.fw-pilot on trial/fw-<version>).
+# What must never happen is a dispatch from inside a task worktree.
 if [ "$(git rev-parse --git-dir)" != "$(git rev-parse --git-common-dir)" ]; then
-  fail "run this from the main worktree, not from a linked worktree"
+  CUR_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+  case "$CUR_BRANCH" in
+    agent/*) fail "run this from the control checkout, not from a task worktree (branch $CUR_BRANCH)" ;;
+    *) if [ -f "$TOP/.ai-collab/STATE.md" ]; then
+         echo "note: control checkout is a linked worktree ($TOP, branch $CUR_BRANCH)"
+       else
+         fail "run this from the control checkout: $TOP has no .ai-collab/STATE.md"
+       fi ;;
+  esac
 fi
 cd "$TOP" || exit 1
 TOP_N=$(norm "$TOP")

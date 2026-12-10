@@ -1,0 +1,14 @@
+{
+  "proposal": "IP-0001",
+  "hypothesis": "Ending orchestrator sessions at the first collab commit after context > 150K cuts total orchestrator context tokens by >= 30% net of recovery cost.",
+  "data_kind": "estimated",
+  "datasets": {"counterfactual": "pilot Claude Code main transcripts (24 sessions, 7,225 calls)", "pilot": "next pilot job with the hook enabled (measured)"},
+  "min_samples": 1000,
+  "targets": [
+    {"metric": "context_tokens_total", "direction": "decrease", "min_change": 30, "mode": "rel"},
+    {"metric": "reference_cost_usd", "direction": "decrease", "min_change": 20, "mode": "rel"}
+  ],
+  "guardrails": [],
+  "pilot_guardrails_for_next_attempt": ["state.reconciled events per session restart <= baseline", "human correction answers per task <= baseline", "tasks completed per job unchanged"],
+  "max_attempts": 2
+}
