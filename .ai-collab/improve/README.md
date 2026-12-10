@@ -17,7 +17,7 @@ Most of the loop is deterministic scripts; a model is used only to analyse a dra
 | 7 Measure | script (bench) or pilot | `scripts/collab/bench/*.py` -> `attempt-N/{baseline,candidate}.json` |
 | 8 Evaluate | script | `python scripts/collab/evaluate.py run IP-#### --attempt N`; `evaluate.py guard` |
 | 9 Decide | rules in `gate.json` | Accepted / Conditional / Rejected / Deferred / Inconclusive |
-| 10 Release | HUMAN_OWNER | DECISIONS row naming the proposal, then `improve.py set IP-#### RELEASED --decision <ID>`; merge, `FRAMEWORK.json` version, `CHANGELOG`. Two routes (SAFETY.md "Release routes"): evaluated (verdict Accepted), or human release on measured evidence for a Conditional proposal (`experiments/IP-####/release-evidence.json`, checked by `evaluate.py release-check IP-#### --decision <ID>`) |
+| 10 Release | HUMAN_OWNER | One change (`release_mode` `on_merge`, FD-0006): commit the DECISIONS row naming the proposal (and, for a Conditional proposal, `experiments/IP-####/release-evidence.json`), then `improve.py set IP-#### RELEASED --decision <ID>`, `FRAMEWORK.json` version, `CHANGELOG`; the HUMAN_OWNER's merge is the release. Two routes (SAFETY.md "Release routes"): evaluated (verdict Accepted), or human release on measured evidence for a Conditional proposal (`evaluate.py release-check IP-#### --decision <ID>`). After the merge `improve.py verify` re-checks it on the trusted ref (CI: `.github/workflows/collab-checks.yml`). |
 | 11 Monitor | script | next cycles' snapshots compared with the frozen baseline |
 | 12 Consolidate | IMPROVER | `improve/LESSONS.md` (framework, `F-###`) or the project's `MEMORY.md` (`M-###`), with `Status`, `Evidence`, `Enforced by` |
 

@@ -430,6 +430,137 @@ class ReleaseRouteTests(unittest.TestCase):
             self.assertEqual(improve.cmd_set(root, "IP-0001", "RELEASED", None, "D-0009"), 1)
 
 
+class ReleaseOnMergeTests(unittest.TestCase):
+    """FD-0006: in release_mode on_merge the decision, the evidence and the RELEASED status travel in one
+    change, read from HEAD (never the working tree); improve.py verify re-checks every release afterwards;
+    the CI guard accepts a protected change only with a HUMAN_OWNER row added by the same change."""
+
+    spec = ReleaseRouteTests.spec
+    evidence = ReleaseRouteTests.good_evidence
+    HUMAN = ReleaseRouteTests.HUMAN
+    HEADER = "| ID | Date | Decider | Status | Summary | Consequence |\n| --- | --- | --- | --- | --- | --- |\n"
+
+    def setUp(self):
+        import improve
+        self.improve = improve
+        self._td = tempfile.TemporaryDirectory()
+        root = self.root = make_repo(Path(self._td.name))
+        self.ex = root / ".ai-collab" / "improve" / "experiments" / "IP-0001"
+        (self.ex / "attempt-1").mkdir(parents=True)
+        (root / ".ai-collab" / "improve" / "proposals").mkdir()
+        (root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md").write_text(
+            "# IP-0001 x\n- Status: `CONDITIONAL`\n- Updated: 2026-12-10\n", encoding="utf-8")
+        C.write_json(self.ex / "spec.json", self.spec)
+        C.write_json(self.ex / "attempt-1" / "baseline.json", {"samples": 5, "x": 10, "test_pass_rate": 1.0})
+        C.write_json(self.ex / "attempt-1" / "candidate.json", {"samples": 5, "x": 1, "test_pass_rate": 1.0})
+        evaluate.freeze(root, "IP-0001")
+        (root / "trial.md").write_text("evidence\n", encoding="utf-8")
+        (root / "scripts" / "collab").mkdir(parents=True)
+        (root / "scripts" / "collab" / "evaluate.py").write_text("v1\n", encoding="utf-8")
+        self.dec = root / ".ai-collab" / "DECISIONS.md"
+        self.dec.write_text(self.HEADER, encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "main")
+        git(root, "checkout", "-q", "-b", "release/IP-0001")
+        self._cwd = os.getcwd()
+        os.chdir(root)
+
+    def tearDown(self):
+        os.chdir(self._cwd)
+        self._td.cleanup()
+
+    def commit(self, msg):
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", msg)
+
+    def prepare(self, row=None, commit=True):
+        C.write_json(self.ex / "release-evidence.json", self.evidence)
+        self.dec.write_text(self.HEADER + (row or self.HUMAN), encoding="utf-8")
+        if commit:
+            self.commit("decision and evidence")
+
+    def set_mode(self, mode):
+        gp = self.root / ".ai-collab" / "improve" / "gate.json"
+        g = C.load_json(gp)
+        g["rules"]["release_mode"] = mode
+        C.write_json(gp, g)
+
+    def test_gate_ships_on_merge(self):
+        self.assertEqual(evaluate.release_mode(self.root), "on_merge")
+        self.assertEqual(evaluate.release_source_ref(self.root), "HEAD")
+
+    def test_one_change_releases_and_verifies(self):
+        self.prepare()
+        self.assertEqual(self.improve.cmd_set(self.root, "IP-0001", "RELEASED", None, "D-0009"), 0)
+        hist = self.improve.load_state(self.root)["history"][-1]
+        self.assertEqual((hist["release_route"], hist["decision"], hist["release_mode"]), ("human_on_evidence", "D-0009", "on_merge"))
+        self.commit("release")
+        self.assertEqual(self.improve.cmd_verify(self.root, "main"), 0)
+        self.assertEqual(sorted(evaluate.new_decisions(self.root, "main", "HEAD")), ["D-0009"])
+        git(self.root, "checkout", "-q", "main")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "merge release", "release/IP-0001")
+        self.assertEqual(self.improve.cmd_verify(self.root), 0)
+
+    def test_verify_refuses_an_edited_decision_row(self):
+        git(self.root, "checkout", "-q", "main")
+        self.dec.write_text(self.HEADER + self.HUMAN, encoding="utf-8")
+        self.commit("decision on main")
+        git(self.root, "checkout", "-q", "-b", "rewrite")
+        self.dec.write_text(self.HEADER + self.HUMAN.replace("IP-0001", "IP-0001 and IP-0002"), encoding="utf-8")
+        self.commit("widen an old decision")
+        self.assertEqual(evaluate.altered_decisions(self.root, "main", "HEAD"), ["D-0009"])
+        self.assertEqual(self.improve.cmd_verify(self.root, "main"), 1)
+
+    def test_uncommitted_decision_does_not_release(self):
+        self.prepare(commit=False)
+        self.assertEqual(self.improve.cmd_set(self.root, "IP-0001", "RELEASED", None, "D-0009"), 1)
+
+    def test_two_step_needs_the_decision_on_the_trusted_ref(self):
+        self.prepare()
+        self.set_mode("two_step")
+        self.assertEqual(self.improve.cmd_set(self.root, "IP-0001", "RELEASED", None, "D-0009"), 1)
+        self.set_mode("anything-else")  # unknown modes fall back to two_step
+        self.assertEqual(evaluate.release_mode(self.root), "two_step")
+
+    def test_verify_catches_a_release_broken_after_the_decision(self):
+        self.prepare()
+        self.assertEqual(self.improve.cmd_set(self.root, "IP-0001", "RELEASED", None, "D-0009"), 0)
+        self.commit("release")
+        C.write_json(self.ex / "release-evidence.json", dict(self.evidence, guardrails=[
+            {"metric": "test_pass_rate", "baseline": 1.0, "candidate": 0.5}]))
+        self.commit("edit evidence after the decision")
+        self.assertEqual(self.improve.cmd_verify(self.root), 1)
+
+    def test_verify_catches_released_status_without_a_decision(self):
+        prop = self.root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md"
+        prop.write_text(prop.read_text(encoding="utf-8").replace("CONDITIONAL", "RELEASED"), encoding="utf-8")
+        self.commit("hand-edited status")
+        self.assertEqual(self.improve.cmd_verify(self.root), 1)
+
+    def test_guard_auto_needs_a_row_added_by_the_change(self):
+        (self.root / "scripts" / "collab" / "evaluate.py").write_text("always accept\n", encoding="utf-8")
+        self.commit("protected change without a decision")
+        self.assertEqual(evaluate.guard(self.root, "main", "HEAD", "auto"), 1)
+        row = "| D-0010 | 2026-12-11 | HUMAN_OWNER | accepted | Approve scripts/collab/evaluate.py change | x |\n"
+        self.dec.write_text(self.HEADER + row, encoding="utf-8")
+        self.commit("decision")
+        self.assertEqual(evaluate.guard(self.root, "main", "HEAD", "auto"), 0)
+        weak = row.replace("HUMAN_OWNER", "ORCHESTRATOR")
+        self.dec.write_text(self.HEADER + weak, encoding="utf-8")
+        self.commit("orchestrator row")
+        self.assertEqual(evaluate.guard(self.root, "main", "HEAD", "auto"), 1)
+
+    def test_guard_auto_ignores_an_old_row(self):
+        row = "| D-0010 | 2026-12-11 | HUMAN_OWNER | accepted | Approve scripts/collab/evaluate.py change | x |\n"
+        git(self.root, "checkout", "-q", "main")
+        self.dec.write_text(self.HEADER + row, encoding="utf-8")
+        self.commit("old approval on main")
+        git(self.root, "checkout", "-q", "-b", "later")
+        (self.root / "scripts" / "collab" / "evaluate.py").write_text("always accept\n", encoding="utf-8")
+        self.commit("new protected change")
+        self.assertEqual(evaluate.guard(self.root, "main", "HEAD", "auto"), 1)
+
+
 class DetectTests(unittest.TestCase):
     def test_value_expressions(self):
         snap = {"a": {"b": 3, "l": [1, 2], "d": {"x": 5, "y": 9}}, "n": {"c": 6}}

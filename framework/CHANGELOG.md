@@ -1,5 +1,22 @@
 # Framework changelog
 
+## 1.2.0 (2026-12-11)
+
+Release on merge and CI checks. Protected path changes approved by HUMAN_OWNER decision FD-0006. No improvement proposal released.
+
+Changed
+- Release in one change (`gate.json` `rules.release_mode`, default `on_merge`): the decision row, the release evidence and the `RELEASED` status travel in the same pull request. `improve.py set RELEASED` reads the decision, evidence and evidence sources from `HEAD` (committed, never the working tree); the HUMAN_OWNER's merge is the release. The frozen spec's provenance and the monitoring detectors are still read from the trusted ref. `two_step` keeps the 1.1 order (decision merged first, release commit after).
+- `evaluate.py`: `check_release` (both routes), `release_mode`, `release_source_ref`, `release-check --source-ref`; `guard --approved auto` accepts only a HUMAN_OWNER row added between base and head that names every changed protected path (an older row cannot approve a new change); `guard --decisions-ref`.
+- SAFETY "Release routes" and "Continuous checks"; improve README step 10; ORCHESTRATOR_PROMPT close check runs `improve.py verify`.
+- `.github/workflows/collab-checks.yml` added to `protected_paths`.
+
+Added
+- `improve.py verify [--base REF]`: re-checks every RELEASED proposal against what is committed at HEAD, fails on a release without a recorded decision and route, and on decision rows changed or removed since the base (the log is append-only); with `--base`, lists the HUMAN_OWNER decisions and releases the change adds.
+- `.github/workflows/collab-checks.yml` (template repository CI): on pull requests to `main` and pushes to `main`, runs the unit tests, the protected-path guard with `--approved auto` and `improve.py verify --base`; the job summary lists the decision rows the change adds. Make it a required status check in the branch protection of `main`.
+- Regression tests `ReleaseOnMergeTests`.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`. Projects without CI rely on the close-check `verify`; set `release_mode` to `two_step` in their `gate.json` (protected, HUMAN_OWNER decision) to keep the 1.1 order.
+
 ## 1.1.2 (2026-12-10)
 
 Evaluator fix for the experiment provenance gap that held back IP-0004. Protected path change approved by HUMAN_OWNER decision FD-0005. No improvement proposal released.

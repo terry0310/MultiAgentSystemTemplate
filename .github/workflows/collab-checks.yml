@@ -1,0 +1,70 @@
+# Protected path (.ai-collab/improve/gate.json protected_paths): changing this file needs a
+# HUMAN_OWNER decision row that names it, added in the same change (FD-0006).
+#
+# On every pull request to main and every push to main:
+#   1. unit tests of scripts/collab;
+#   2. protected-path guard: a changed protected path needs a HUMAN_OWNER row added by this change;
+#   3. release verification: every RELEASED improvement still holds on what this change commits,
+#      and the decision rows and releases the change adds are listed in the job summary.
+# Make "collab-checks / checks" a required status check in the branch protection of main.
+name: collab-checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # provenance and the guard need the full history
+
+      - name: Prepare refs and ledger
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # The trusted ref (gate.json rules.trusted_ref) must exist as a local branch.
+          if ! git show-ref --verify --quiet refs/heads/main; then
+            git branch main origin/main
+          fi
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "BASE=main" >> "$GITHUB_ENV"
+          elif [ -n "$BEFORE" ] && ! printf '%s' "$BEFORE" | grep -qE '^0+$'; then
+            echo "BASE=$BEFORE" >> "$GITHUB_ENV"
+          fi
+          # The template keeps its own improvement ledger in framework/improvements; projects use .ai-collab/improve.
+          if [ -f framework/improvements/DECISIONS.md ]; then
+            echo "COLLAB_IMPROVE_DIR=framework/improvements" >> "$GITHUB_ENV"
+          fi
+
+      - name: Unit tests
+        run: python3 -B -m unittest discover -s scripts/collab/tests
+
+      - name: Protected-path guard
+        if: env.BASE != ''
+        run: python3 -B scripts/collab/evaluate.py guard --base "$BASE" --head HEAD --approved auto
+
+      - name: Release verification
+        run: |
+          {
+            echo '## Improvement releases'
+            echo '```'
+            if [ -n "${BASE:-}" ]; then
+              python3 -B scripts/collab/improve.py verify --base "$BASE"
+            else
+              python3 -B scripts/collab/improve.py verify
+            fi
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

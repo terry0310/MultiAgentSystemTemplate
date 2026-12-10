@@ -19,7 +19,7 @@
 | 7 量測 | 腳本（基準）或 pilot | `scripts/collab/bench/*.py` -> `attempt-N/{baseline,candidate}.json` |
 | 8 評估 | 腳本 | `python scripts/collab/evaluate.py run IP-#### --attempt N`；`evaluate.py guard` |
 | 9 判定 | `gate.json` 的規則 | Accepted / Conditional / Rejected / Deferred / Inconclusive |
-| 10 發布 | HUMAN_OWNER | 一列寫出提案編號的決定紀錄，再執行 `improve.py set IP-#### RELEASED --decision <編號>`；合併、`FRAMEWORK.json` 版本、`CHANGELOG`。兩條路（SAFETY.md「Release routes」）：評估器判定 Accepted；或 Conditional 的提案依真實開發的實測證據由人核准（`experiments/IP-####/release-evidence.json`，以 `evaluate.py release-check IP-#### --decision <編號>` 檢查） |
+| 10 發布 | HUMAN_OWNER | 一次變更完成（`release_mode` `on_merge`，FD-0006）：先 commit 寫出提案編號的決定紀錄（Conditional 的提案再加上 `experiments/IP-####/release-evidence.json`），再執行 `improve.py set IP-#### RELEASED --decision <編號>`，更新 `FRAMEWORK.json` 版本與 `CHANGELOG`；HUMAN_OWNER 合併即為發布。兩條路（SAFETY.md「Release routes」）：評估器判定 Accepted；或 Conditional 的提案依真實開發的實測證據由人核准（以 `evaluate.py release-check IP-#### --decision <編號>` 檢查）。合併後由 `improve.py verify` 在受信任的 ref 上重新檢查（CI：`.github/workflows/collab-checks.yml`）。 |
 | 11 監測 | 腳本 | 之後各輪的 snapshot 與凍結的 baseline 比較 |
 | 12 整合知識 | IMPROVER | `improve/LESSONS.md`（框架，`F-###`）或專案的 `MEMORY.md`（`M-###`），附 `Status`、`Evidence`、`Enforced by` |
 

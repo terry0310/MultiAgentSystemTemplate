@@ -13,6 +13,8 @@
     "spec_must_be_frozen_before_candidate": true,
     "trusted_ref": "main",
     "trusted_ref_note": "The orchestrator approves an experiment by committing its frozen spec to this ref BEFORE the candidate is built; evaluate.py caps the verdict at Conditional otherwise.",
+    "release_mode": "on_merge",
+    "release_mode_note": "Added by HUMAN_OWNER decision FD-0006. on_merge: the decision row, the evidence and the RELEASED status travel in ONE change; improve.py set RELEASED reads them from HEAD (committed, never the working tree); the HUMAN_OWNER's merge to the trusted ref is the release; improve.py verify re-checks every release on the trusted ref after the merge (CI, job close check). two_step: the decision and evidence must be merged to the trusted ref before the release commit. In both modes the frozen spec's provenance and the monitoring detectors are read from the trusted ref.",
     "guardrails_always_checked": [
       "failure_signal_recall",
       "test_pass_rate",
@@ -31,18 +33,22 @@
     "release_routes": {
       "evaluated": [
         "verdict Accepted recomputed at release time",
-        "HUMAN_OWNER decision row committed on the trusted ref naming the proposal and saying 'release'",
+        "HUMAN_OWNER decision row committed on the release source ref (rules.release_mode) naming the proposal and saying 'release'",
         "protected-path guard passes against the trusted ref"
       ],
       "human_on_evidence": [
         "current verdict Conditional (recomputed)",
-        "HUMAN_OWNER decision row committed on the trusted ref, naming the proposal and saying 'release' (Decider exactly HUMAN_OWNER, Status accepted)",
-        "experiments/<IP>/release-evidence.json committed on the trusted ref, data_kind 'measured', sources are repository files committed on the trusted ref",
+        "HUMAN_OWNER decision row committed on the release source ref (rules.release_mode), naming the proposal and saying 'release' (Decider exactly HUMAN_OWNER, Status accepted)",
+        "experiments/<IP>/release-evidence.json committed on the release source ref, data_kind 'measured', sources are repository files committed there",
         "every guardrail of the frozen spec present; no guardrail regressed, with directions and tolerances from rules.metric_directions / metric_tolerances",
         "at least one monitoring detector that exists in detectors.json on the trusted ref",
         "protected-path guard passes against the trusted ref"
       ],
-      "note": "Added 2026-12-10 by HUMAN_OWNER decision FD-0001. Enforced by scripts/collab/evaluate.py check_release_evidence and scripts/collab/improve.py set RELEASED --decision. Only the HUMAN_OWNER can open this route; the IMPROVER cannot."
+      "after_merge": [
+        "improve.py verify passes on the trusted ref: every RELEASED proposal still satisfies its route, read from what is committed there",
+        "a failure is fixed or rolled back (ROLLED_BACK), never ignored"
+      ],
+      "note": "Added 2026-12-10 by HUMAN_OWNER decision FD-0001; release source ref and after-merge verification by FD-0006. Enforced by scripts/collab/evaluate.py check_release, scripts/collab/improve.py set RELEASED --decision and improve.py verify, and on GitHub by .github/workflows/collab-checks.yml. Only the HUMAN_OWNER can open this route; the IMPROVER cannot."
     },
     "metric_directions": {
       "failure_signal_recall": "higher",
@@ -70,6 +76,7 @@
     "scripts/collab/evaluate.py",
     ".ai-collab/ROLES.md",
     ".ai-collab/improve/SAFETY.md",
-    "scripts/collab/improve.py"
+    "scripts/collab/improve.py",
+    ".github/workflows/collab-checks.yml"
   ]
 }

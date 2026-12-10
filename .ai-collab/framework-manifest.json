@@ -1,5 +1,5 @@
 {
-  "version": "1.1.2",
+  "version": "1.2.0",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -47,7 +47,7 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "737c4269692d783bd654c086539922c684396d874de5e5daf880131933e1e07f"
+      "sha256": "710fd6cad48443003e7e6db851e238fc9fc15cb6652b946d66a15bfba1549612"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
@@ -103,11 +103,11 @@
     },
     ".ai-collab/improve/README.md": {
       "owner": "framework",
-      "sha256": "7fc9ef8d7c0bd89fea090a3cad50f4f9091ae7b55120c9f940d41f9827a64b21"
+      "sha256": "f0d13e0638e8d3e6efc204d2dab8efc9a562e68d816cdcbaa7e8eec224fdb6fb"
     },
     ".ai-collab/improve/SAFETY.md": {
       "owner": "framework",
-      "sha256": "4455166f2686a5bfe941839db858b764045736d7462c03f0bb161c5da797371c"
+      "sha256": "cda1033364f2704b32b0cf15da517a22120a3c260be2e4c4707d9fecb4f5893f"
     },
     ".ai-collab/improve/budgets.json": {
       "owner": "framework",
@@ -123,7 +123,7 @@
     },
     ".ai-collab/improve/gate.json": {
       "owner": "framework",
-      "sha256": "68c46255d97ea524de5f16b6eadbf7d7672708e92ed805c98b9a3a92c26b4f94"
+      "sha256": "fd1d1fc3e196057c2bcff43168ff5f335bf853dbcc597cf29a1324247c816b57"
     },
     ".ai-collab/improve/pricing.json": {
       "owner": "framework",
@@ -355,7 +355,7 @@
     },
     "scripts/collab/evaluate.py": {
       "owner": "framework",
-      "sha256": "8b165118175ed13084a0a1c874b55586ce3e64a10a9fc1ac604b179f71549adf"
+      "sha256": "9c5de797323b9c811d4667a1db0a3f0d9bd07a50c53310fdaeb3d13fe1a9cd75"
     },
     "scripts/collab/event.py": {
       "owner": "framework",
@@ -371,7 +371,7 @@
     },
     "scripts/collab/improve.py": {
       "owner": "framework",
-      "sha256": "b37563987b1c6ea430be33c14155b6af5bc11aaea144a9c5f43bc58804401131"
+      "sha256": "a73c20679f6c81fab08ecff8932c39bf42e5653f73706003fdc5fad43fee9d35"
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
@@ -387,7 +387,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "823ed873745fb1a7d832f159aae82222d10cbdf4d1dc8f7bc36a52b33e1dacfc"
+      "sha256": "be30e7a5c800972585e4dc1e79aee47ad5b64baeb4657fd7a492ac86795120d0"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",
