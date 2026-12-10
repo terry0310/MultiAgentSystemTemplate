@@ -3,10 +3,18 @@
 Used by metrics.py (snapshot section "attribution") and by bench/attribution.py.
 Every number keeps its method visible:
 
-  exact        the record itself names the task (subagent prompt, Codex log file name, run pairing)
+  exact        the record itself names the task (subagent prompt, Codex log file name, run pairing,
+               or for a main-session call: its own tool inputs name exactly one task)
+  propagated   a main-session call that names no task, between two calls of the same session that
+               name the same task, within PROPAGATE_MAX_GAP_S and the same job (IP-0007)
   time-window  a main-session call falls inside exactly one job/task window built from events.ndjson
+  ambiguous    the single task window disagrees with a nearby call that names another task (IP-0007)
   shared       the call falls inside several task windows at once (parallel tasks); not split
   none         no window covers the call (between jobs, onboarding, framework work)
+
+Main sessions are read through adapters, one per agent CLI (IP-0007): Claude Code transcripts
+(`*.jsonl` in the given folders) and Codex rollout files whose session ran in the project root
+and is not an `exec` run (those are dispatched runs, attributed by their log file).
 
 Tokens are context tokens (input + cache read + cache write) plus output tokens,
 deduplicated by message id like metrics.py. Nothing but IDs and counts leaves this module.
@@ -108,6 +116,128 @@ def main_calls(path: Path, since=None, until=None):
             continue
         seen.add(mid)
         yield mid, ts, _usage_tokens(u)
+
+
+def task_ids_in(obj) -> set:
+    """TASK ids named anywhere in a tool input (dict, list or string)."""
+    s = obj if isinstance(obj, str) else json.dumps(obj, ensure_ascii=False)
+    return set(TASK_ID_RE.findall(s))
+
+
+def claude_main_session(path: Path, since=None, until=None) -> list:
+    """Adapter: one Claude Code main transcript -> calls with the task IDs named in their tool inputs."""
+    named = collections.defaultdict(set)
+    for _, ev in C.iter_jsonl(path):
+        msg = (ev or {}).get("message")
+        if ev and ev.get("type") == "assistant" and isinstance(msg, dict) and isinstance(msg.get("content"), list):
+            for c in msg["content"]:
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    named[msg.get("id")] |= task_ids_in(c.get("input", {}))
+    return [{"agent": "claude", "session": path.name, "file": path.name, "id": mid, "ts": ts, "tokens": tok,
+             "named": set(named.get(mid, ()))} for mid, ts, tok in main_calls(path, since, until)]
+
+
+CODEX_TOOL_ITEMS = {"function_call": "arguments", "custom_tool_call": "input", "local_shell_call": "action"}
+
+
+def _same_dir(a, b) -> bool:
+    try:
+        return os.path.normcase(os.path.abspath(str(a))).rstrip("\\/") == os.path.normcase(os.path.abspath(str(b))).rstrip("\\/")
+    except (TypeError, ValueError):
+        return False
+
+
+def codex_main_session(path: Path, since=None, until=None) -> list:
+    """Adapter: one Codex rollout file -> one call per token_count record, with the task IDs named
+    in the tool calls since the previous record. Tokens = input (includes cached) + output."""
+    out = []
+    pending = set()
+    last_total = None
+    for n, (_, ev) in enumerate(C.iter_jsonl(path)):
+        if not ev:
+            continue
+        p = ev.get("payload") or {}
+        kind = p.get("type")
+        if ev.get("type") == "response_item" and kind in CODEX_TOOL_ITEMS:
+            pending |= task_ids_in(p.get(CODEX_TOOL_ITEMS[kind]) or "")
+        elif ev.get("type") == "event_msg" and kind == "token_count":
+            info = p.get("info") or {}
+            total = (info.get("total_token_usage") or {}).get("total_tokens")
+            if total is None or total == last_total:
+                continue  # repeated record without a new response
+            last_total = total
+            ts = C.parse_ts(ev.get("timestamp"))
+            if ts is None or (since and ts < since) or (until and ts >= until):
+                pending = set()
+                continue
+            u = info.get("last_token_usage") or {}
+            out.append({"agent": "codex", "session": path.name, "file": path.name, "id": f"{path.name}:{n}", "ts": ts,
+                        "tokens": int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0), "named": pending})
+            pending = set()
+    return out
+
+
+def codex_main_files(root: Path, codex_home=None) -> list:
+    """Codex rollout files of interactive sessions run in the project root (not `exec` runs)."""
+    base = Path(codex_home) if codex_home else Path(os.path.expanduser("~")) / ".codex"
+    out = []
+    for sub in ("sessions", "archived_sessions"):
+        for f in sorted(glob.glob(str(base / sub / "**" / "rollout-*.jsonl"), recursive=True)):
+            try:
+                with open(f, encoding="utf-8") as fh:
+                    meta = (json.loads(fh.readline() or "{}").get("payload") or {})
+            except (OSError, ValueError):
+                continue
+            if meta.get("source") != "exec" and _same_dir(meta.get("cwd", ""), root):
+                out.append(Path(f))
+    return out
+
+
+PROPAGATE_MAX_GAP_S = 30 * 60
+SINGLE_TASK_METHODS = ("exact", "propagated", "time-window")
+
+
+def _anchor_task(c):
+    return next(iter(c["named"])) if len(c["named"]) == 1 else None
+
+
+def decide_task(calls: list, i: int, anchors: list, hide_self: bool = False, max_gap: int = PROPAGATE_MAX_GAP_S):
+    """(task, method) for calls[i] of one session (sorted by time). `anchors` = indices of calls naming
+    exactly one task. hide_self ignores the call's own mention (masked validation)."""
+    c = calls[i]
+    named = set() if hide_self else c["named"]
+    windows = c["tasks"]
+    if len(named) == 1:
+        return next(iter(named)), "exact"
+    if len(named) > 1:
+        if len(windows) == 1 and windows[0] in named:
+            return windows[0], "time-window"
+        return None, "shared"
+    k = bisect.bisect_left(anchors, i)
+    prev = anchors[k - 1] if k > 0 else None
+    k2 = bisect.bisect_right(anchors, i)
+    nxt = anchors[k2] if k2 < len(anchors) else None
+    if prev is not None and nxt is not None:
+        a, b = calls[prev], calls[nxt]
+        t = _anchor_task(a)
+        if (t == _anchor_task(b) and (b["ts"] - a["ts"]).total_seconds() <= max_gap and a["jobs"] == b["jobs"]
+                and not any(calls[j]["named"] - {t} for j in range(prev + 1, nxt) if j != i)):
+            return t, "propagated"
+    if len(windows) == 1:
+        near = {_anchor_task(calls[j]) for j in (prev, nxt)
+                if j is not None and abs((calls[j]["ts"] - c["ts"]).total_seconds()) <= max_gap}
+        if near and windows[0] not in near:
+            return None, "ambiguous"
+        return windows[0], "time-window"
+    return None, ("shared" if windows else "none")
+
+
+def attribute_sessions(sessions: dict, max_gap: int = PROPAGATE_MAX_GAP_S) -> None:
+    """Set task / task_method on every call (calls already carry jobs/tasks windows)."""
+    for calls in sessions.values():
+        anchors = [j for j, c in enumerate(calls) if len(c["named"]) == 1]
+        for i, c in enumerate(calls):
+            c["task"], c["task_method"] = decide_task(calls, i, anchors, max_gap=max_gap)
 
 
 def subagent_record(path: Path, since=None, until=None) -> dict:
@@ -258,33 +388,64 @@ def codex_runs(logdir: Path, by_task_round, since=None, until=None, tasks_dir=No
 
 
 # ------------------------------------------------------------------ main entry
-def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None, detail=False) -> dict:
+def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None, detail=False,
+            codex_home=None, codex_main=True) -> dict:
     jobs, tasks, runs, by_task_round, with_rounds = event_windows(C.collab_dir(root) / "events.ndjson")
     jw, tw = Windows(jobs), Windows(tasks)
     mains, subs = transcript_files(claude_dirs)
+    # Main sessions of every agent with an adapter (IP-0007).
+    sessions = {}
+    for f in mains:
+        sessions["claude:" + f.name] = claude_main_session(f, since, until)
+    if codex_main:
+        for f in codex_main_files(root, codex_home):
+            sessions["codex:" + f.name] = codex_main_session(f, since, until)
+    for calls_ in sessions.values():
+        calls_.sort(key=lambda c: c["ts"])
+        for c in calls_:
+            c["jobs"], c["tasks"] = jw.containing(c["ts"]), tw.containing(c["ts"])
+    attribute_sessions(sessions)
     main_total = 0
     by_job = collections.Counter()
     job_bucket = collections.Counter()
-    by_task_main = collections.Counter()
+    by_task_main = collections.Counter()      # IP-0006 time-window attribution (Claude only, kept for comparison)
     task_bucket = collections.Counter()
+    claude_total = 0
+    claude_by_job = collections.Counter()
+    claude_job_bucket = collections.Counter()
+    all_total = 0
+    by_agent = collections.Counter()
+    task_methods = collections.Counter()
+    by_task_all = collections.defaultdict(collections.Counter)
     calls = []
-    for f in mains:
-        for mid, ts, tok in main_calls(f, since, until):
-            main_total += tok
-            js = jw.containing(ts)
+    for calls_ in sessions.values():
+        for c in calls_:
+            tok, js, ts_ = c["tokens"], c["jobs"], c["tasks"]
+            all_total += tok
+            by_agent[c["agent"]] += tok
             if len(js) == 1:
                 by_job[js[0]] += tok
                 job_bucket["time-window"] += tok
             else:
                 job_bucket["shared" if js else "none"] += tok
-            ts_ = tw.containing(ts)
-            if len(ts_) == 1:
-                by_task_main[ts_[0]] += tok
-                task_bucket["time-window"] += tok
-            else:
-                task_bucket["shared" if ts_ else "none"] += tok
+            task_methods[c["task_method"]] += tok
+            if c["task"]:
+                by_task_all[c["task"]][c["task_method"]] += tok
+            if c["agent"] == "claude":
+                claude_total += tok
+                if len(js) == 1:
+                    claude_by_job[js[0]] += tok
+                    claude_job_bucket["time-window"] += tok
+                else:
+                    claude_job_bucket["shared" if js else "none"] += tok
+                if len(ts_) == 1:
+                    by_task_main[ts_[0]] += tok
+                    task_bucket["time-window"] += tok
+                else:
+                    task_bucket["shared" if ts_ else "none"] += tok
             if detail:
-                calls.append({"file": f.name, "id": mid, "tokens": tok, "jobs": js, "tasks": ts_})
+                calls.append(c)
+    main_total = all_total
     sub_records = [subagent_record(f, since, until) for f in subs]
     sub_total = sub_task_or_job = 0
     sub_by_task = collections.defaultdict(collections.Counter)
@@ -328,6 +489,9 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         per_task[t]["subagent_by_stage"] = dict(stages)
     for t, tok in by_task_main.items():
         per_task[t]["main_tokens_time_window"] = tok
+    for t, methods in by_task_all.items():
+        per_task[t]["main_tokens"] = sum(methods.values())
+        per_task[t]["main_by_method"] = dict(methods)
     for r in cx:
         if r["task"]:
             d = per_task[r["task"]]
@@ -342,9 +506,18 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         cost_by_model[key]["runs_" + r["cost_method"]] += 1
     task_ids = sorted(with_rounds)  # same population as metrics.py "tasks_with_rounds"
     out = {
-        "methods": "exact = record names the task; time-window = inside exactly one job/task window from events; shared = several windows; none = no window",
-        "claude_main": {"tokens_total": main_total, "job_buckets": dict(job_bucket), "task_buckets": dict(task_bucket),
-                        "by_job": dict(sorted(by_job.items()))},
+        "methods": ("exact = record names the task (main call: its tool inputs name exactly one task); "
+                    "propagated = unnamed main call between two calls of its session naming the same task; "
+                    "time-window = inside exactly one job/task window from events; ambiguous = window disagrees with a nearby named call; "
+                    "shared = several windows; none = no window"),
+        # IP-0006 view: Claude main transcripts, task by time window only.
+        "claude_main": {"tokens_total": claude_total, "job_buckets": dict(claude_job_bucket), "task_buckets": dict(task_bucket),
+                        "by_job": dict(sorted(claude_by_job.items()))},
+        # IP-0007 view: main sessions of every agent with an adapter, task by content first.
+        "main_sessions": {"tokens_total": main_total, "sessions": len(sessions), "by_agent": dict(by_agent),
+                          "job_buckets": dict(job_bucket), "task_buckets": dict(task_methods),
+                          "by_job": dict(sorted(by_job.items())),
+                          "propagate_max_gap_s": PROPAGATE_MAX_GAP_S},
         "claude_subagents": {"tokens_total": sub_total, "transcripts": len(sub_records), "unattributed_tokens": sub_unattr,
                              "by_stage": dict(sub_by_stage), "transcripts_with_task": sum(1 for r in sub_records if r["task"]),
                              "by_job": dict(sorted(sub_by_job.items())),
@@ -373,7 +546,12 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         # Revised metric approved by HUMAN_OWNER 2026-12-10 (IP-0006): job-level work counts when no single task applies.
         "subagent_tokens_attributed_task_or_job_rate": round(sub_task_or_job / sub_total, 4) if sub_total else None,
         "main_tokens_attributed_to_job_rate": round(job_bucket["time-window"] / main_total, 4) if main_total else None,
-        "main_tokens_attributed_to_task_rate": round(task_bucket["time-window"] / main_total, 4) if main_total else None,
+        # IP-0006: Claude main tokens whose time falls in exactly one task window.
+        "main_tokens_attributed_to_task_rate": round(task_bucket["time-window"] / claude_total, 4) if claude_total else None,
+        # IP-0007: main tokens of every agent attributed to one task (exact, propagated or time-window).
+        "main_tokens_attributed_to_task_content_rate": (round(sum(task_methods[m] for m in SINGLE_TASK_METHODS) / main_total, 4)
+                                                        if main_total else None),
+        "main_tokens_task_exact_rate": round(task_methods["exact"] / main_total, 4) if main_total else None,
         "tasks_with_run_duration_rate": round(out["tasks_with_run_duration"] / len(task_ids), 4) if task_ids else None,
         "codex_runs_with_model_rate": round(out["codex_runs_with_model"] / len(cx), 4) if cx else None,
     }

@@ -1,5 +1,18 @@
 # Framework changelog
 
+## 1.2.1 (2026-12-11)
+
+Agent-neutral main-session attribution (IP-0007). No protected path changed and no improvement proposal released: IP-0007 is Conditional (attempt 1: 1 of 3 targets, every guardrail passed; kept by the HUMAN_OWNER), and IP-0006 stays Conditional (its release evidence fails the main-call agreement guardrail on the parallel trial job).
+
+Added
+- `scripts/collab/attribution.py`: main sessions are read through adapters, one per agent CLI: Claude Code transcripts, and Codex rollout files of interactive sessions run in the project root (`exec` runs stay attributed by their log file). A main-session call is attributed to a task by the task IDs in its own tool inputs (`exact`), extended to unnamed calls between two calls of the same session naming the same task (`propagated`, within 30 minutes and the same job, no conflicting mention in between), and otherwise by the IP-0006 time window (`ambiguous` when a nearby call names another task). New snapshot section `attribution.main_sessions` and rates `main_tokens_attributed_to_task_content_rate`, `main_tokens_task_exact_rate`; per task `main_tokens` and `main_by_method`. The IP-0006 view (`claude_main`, `main_tokens_attributed_to_task_rate`) is unchanged.
+- `scripts/collab/bench/main_attribution_bench.py`: masked validation (each call's own task mention hidden) against the IP-0006 method loaded from a git ref.
+- Regression tests `MainSessionAttributionTests` (Claude and Codex adapters, propagation limits, masked validation).
+
+Measured on the pilot history (2192 validation calls): masked recall 0.542 -> 0.693, precision 0.891 -> 0.950; on calls in overlapping task windows recall 0 -> 0.402 and 48.9 % of their tokens now reach one task (`framework/improvements/experiments/IP-0007/attempt-1/`).
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.2.0 (2026-12-11)
 
 Release on merge and CI checks. Protected path changes approved by HUMAN_OWNER decision FD-0006. No improvement proposal released.

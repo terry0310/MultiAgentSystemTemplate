@@ -1,0 +1,119 @@
+{
+  "provenance": "measured on the pilot's local files; counts only",
+  "baseline_ref": "28a60d7",
+  "validation": {
+    "all": {
+      "baseline": {
+        "n": 2192,
+        "predicted": 1332,
+        "correct": 1187,
+        "recall": 0.5415,
+        "precision": 0.8911
+      },
+      "candidate": {
+        "n": 2192,
+        "predicted": 1600,
+        "correct": 1520,
+        "recall": 0.6934,
+        "precision": 0.95
+      }
+    },
+    "parallel": {
+      "baseline": {
+        "n": 547,
+        "predicted": 0,
+        "correct": 0,
+        "recall": 0.0,
+        "precision": null
+      },
+      "candidate": {
+        "n": 547,
+        "predicted": 231,
+        "correct": 220,
+        "recall": 0.4022,
+        "precision": 0.9524
+      }
+    },
+    "trial": {
+      "baseline": {
+        "n": 46,
+        "predicted": 3,
+        "correct": 1,
+        "recall": 0.0217,
+        "precision": 0.3333
+      },
+      "candidate": {
+        "n": 46,
+        "predicted": 10,
+        "correct": 8,
+        "recall": 0.1739,
+        "precision": 0.8
+      }
+    }
+  },
+  "masked_methods": {
+    "time-window": 445,
+    "propagated": 1155,
+    "none": 217,
+    "shared": 316,
+    "ambiguous": 59
+  },
+  "validation_calls_unknown_to_baseline": 0,
+  "parallel_tokens": {
+    "total": 492060516,
+    "baseline_resolved": 0,
+    "candidate_resolved": 240492187
+  },
+  "main_sessions": {
+    "tokens_total": 2436807088,
+    "sessions": 37,
+    "by_agent": {
+      "claude": 2436807088
+    },
+    "job_buckets": {
+      "time-window": 2337792774,
+      "none": 39110283,
+      "shared": 59904031
+    },
+    "task_buckets": {
+      "time-window": 435660242,
+      "exact": 782245464,
+      "propagated": 372099388,
+      "shared": 356000974,
+      "none": 413177214,
+      "ambiguous": 77623806
+    },
+    "propagate_max_gap_s": 1800
+  },
+  "claude_main_baseline": {
+    "tokens_total": 2436807088,
+    "job_buckets": {
+      "time-window": 2337792774,
+      "none": 39110283,
+      "shared": 59904031
+    },
+    "task_buckets": {
+      "time-window": 1229469660,
+      "none": 715276912,
+      "shared": 492060516
+    }
+  },
+  "rates_baseline": {
+    "subagent_tokens_attributed_rate": 0.903,
+    "subagent_tokens_attributed_task_or_job_rate": 0.9999,
+    "main_tokens_attributed_to_job_rate": 0.9594,
+    "main_tokens_attributed_to_task_rate": 0.5045,
+    "tasks_with_run_duration_rate": 0.9677,
+    "codex_runs_with_model_rate": 0.8881
+  },
+  "rates_candidate": {
+    "subagent_tokens_attributed_rate": 0.903,
+    "subagent_tokens_attributed_task_or_job_rate": 0.9999,
+    "main_tokens_attributed_to_job_rate": 0.9594,
+    "main_tokens_attributed_to_task_rate": 0.5045,
+    "main_tokens_attributed_to_task_content_rate": 0.6525,
+    "main_tokens_task_exact_rate": 0.321,
+    "tasks_with_run_duration_rate": 0.9677,
+    "codex_runs_with_model_rate": 0.8881
+  }
+}

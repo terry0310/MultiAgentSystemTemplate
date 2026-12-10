@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -327,7 +327,7 @@
     },
     "scripts/collab/attribution.py": {
       "owner": "framework",
-      "sha256": "7e0e40932606304ad927345c0b5cf18f44da5e61242967adbc1baba579d44a29"
+      "sha256": "31f59a89621edecdf171953670846447b9627bc423b0777e32e173dc338151e7"
     },
     "scripts/collab/bench/attribution_bench.py": {
       "owner": "framework",
@@ -336,6 +336,10 @@
     "scripts/collab/bench/events.py": {
       "owner": "framework",
       "sha256": "b478dbd5ccb576e9bec98a93c00b43dc264dc47d217d5ed949b6090a953f4802"
+    },
+    "scripts/collab/bench/main_attribution_bench.py": {
+      "owner": "framework",
+      "sha256": "58ad22d04b9bb1b92450b48a3007a7551991be2e2e196e0096ea5c1138349957"
     },
     "scripts/collab/bench/sessions.py": {
       "owner": "framework",
@@ -379,7 +383,7 @@
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
-      "sha256": "7441e99c6bf720fcb7a8d23263edfd5a8a2913f3c3e415b88a50948892486b24"
+      "sha256": "b1d88b69d8d0ebb830cc69cd510345537fc19f961555fd5775e7d3def9b0bcad"
     },
     "scripts/collab/summarize.py": {
       "owner": "framework",
@@ -387,7 +391,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "be30e7a5c800972585e4dc1e79aee47ad5b64baeb4657fd7a492ac86795120d0"
+      "sha256": "1915aa015784fcbf77dd3609455cf0ed7f55b36a53404782fb2c6b9b436f02ad"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

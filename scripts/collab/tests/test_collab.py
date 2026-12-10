@@ -740,6 +740,126 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual(w.containing(C.parse_ts("2026-12-01T14:00:00Z")), [])
 
 
+class MainSessionAttributionTests(unittest.TestCase):
+    """IP-0007: main-session calls attributed by the task IDs in their own tool inputs, for any agent with an adapter."""
+
+    def repo(self, td: Path):
+        root = make_repo(td / "repo")
+        ev = [  # TASK-001 10:00-11:00 and TASK-002 10:10-11:00 overlap (parallel tasks); job 10:00-12:00 (+08)
+            {"ts": "2026-12-01T10:00:00+08:00", "type": "job.started", "actor": "ORCHESTRATOR", "summary": "j", "job": "JOB-1"},
+            {"ts": "2026-12-01T10:00:00+08:00", "type": "task.created", "actor": "ORCHESTRATOR", "summary": "t", "job": "JOB-1", "task": "TASK-001"},
+            {"ts": "2026-12-01T10:10:00+08:00", "type": "task.created", "actor": "ORCHESTRATOR", "summary": "t", "job": "JOB-1", "task": "TASK-002"},
+            {"ts": "2026-12-01T11:00:00+08:00", "type": "task.merged", "actor": "ORCHESTRATOR", "summary": "m", "job": "JOB-1", "task": "TASK-001"},
+            {"ts": "2026-12-01T11:00:00+08:00", "type": "task.merged", "actor": "ORCHESTRATOR", "summary": "m", "job": "JOB-1", "task": "TASK-002"},
+            {"ts": "2026-12-01T12:00:00+08:00", "type": "job.closed", "actor": "ORCHESTRATOR", "summary": "j", "job": "JOB-1"},
+        ]
+        (root / ".ai-collab" / "events.ndjson").write_text("\n".join(json.dumps(e) for e in ev) + "\n", encoding="utf-8")
+        return root
+
+    @staticmethod
+    def claude_call(mid, hhmm, n, path=None):
+        content = [{"type": "tool_use", "name": "Read", "input": {"file_path": path}}] if path else [{"type": "text", "text": "ok"}]
+        return {"type": "assistant", "timestamp": f"2026-12-01T{hhmm}:00Z", "message": {
+            "id": mid, "model": "claude-test", "content": content,
+            "usage": {"input_tokens": n, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0, "output_tokens": 0}}}
+
+    def claude_dir(self, td: Path, calls):
+        cl = td / "claude"
+        cl.mkdir()
+        (cl / "s1.jsonl").write_text("\n".join(json.dumps(x) for x in calls) + "\n", encoding="utf-8")
+        return cl
+
+    def by_id(self, r):
+        return {c["id"]: (c["task"], c["task_method"]) for c in r["_calls"]}
+
+    def test_exact_and_propagated_resolve_parallel_windows(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            root = self.repo(td)
+            cl = self.claude_dir(td, [  # UTC; +08 is 10:20..10:50, inside both task windows
+                self.claude_call("a", "02:20", 10, ".ai-collab/tasks/TASK-002.md"),
+                self.claude_call("b", "02:25", 20),
+                self.claude_call("c", "02:30", 30, ".ai-collab/reports/TASK-002-R1.md"),
+                self.claude_call("d", "02:40", 40, ".ai-collab/tasks/TASK-001.md"),
+                self.claude_call("e", "02:45", 50),
+            ])
+            r = attribution.collect(root, [cl], root / ".ai-collab" / "logs", detail=True, codex_home=td / "nocodex")
+            got = self.by_id(r)
+            self.assertEqual(got["a"], ("TASK-002", "exact"))
+            self.assertEqual(got["b"], ("TASK-002", "propagated"))   # between two TASK-002 calls
+            self.assertEqual(got["e"], (None, "shared"))             # no closing anchor: not guessed
+            ms = r["main_sessions"]
+            self.assertEqual(ms["tokens_total"], 150)
+            self.assertEqual(sum(ms["task_buckets"].values()), 150)  # conservation
+            self.assertEqual(r["per_task"]["TASK-002"]["main_by_method"], {"exact": 40, "propagated": 20})
+            self.assertEqual(r["claude_main"]["task_buckets"], {"shared": 150})  # IP-0006 view unchanged
+            self.assertEqual(r["rates"]["main_tokens_attributed_to_task_content_rate"], round(100 / 150, 4))
+
+    def test_masked_validation_hides_own_mention(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            root = self.repo(td)
+            cl = self.claude_dir(td, [
+                self.claude_call("a", "02:20", 1, "TASK-002"), self.claude_call("c", "02:30", 1, "TASK-002"),
+                self.claude_call("d", "02:40", 1, "TASK-001")])
+            r = attribution.collect(root, [cl], root / ".ai-collab" / "logs", detail=True, codex_home=td / "nocodex")
+            calls = sorted(r["_calls"], key=lambda c: c["ts"])
+            anchors = [0, 1, 2]
+            # c hidden: neighbours a (TASK-002) and d (TASK-001) disagree -> not propagated; windows are shared.
+            self.assertEqual(attribution.decide_task(calls, 1, anchors, hide_self=True), (None, "shared"))
+            # a hidden: no previous anchor -> falls back to windows.
+            self.assertEqual(attribution.decide_task(calls, 0, anchors, hide_self=True), (None, "shared"))
+
+    def test_propagation_respects_gap_and_conflicting_mentions(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            root = self.repo(td)
+            cl = self.claude_dir(td, [
+                self.claude_call("a", "02:11", 1, "TASK-002"), self.claude_call("b", "02:12", 1),
+                {"type": "assistant", "timestamp": "2026-12-01T02:13:00Z", "message": {
+                    "id": "x", "model": "claude-test", "usage": {"input_tokens": 1, "output_tokens": 0},
+                    "content": [{"type": "tool_use", "name": "Bash", "input": {"command": "diff TASK-001 TASK-002"}}]}},
+                self.claude_call("c", "02:14", 1, "TASK-002"),
+                self.claude_call("d", "02:15", 1), self.claude_call("e", "02:55", 1, "TASK-002")])
+            r = attribution.collect(root, [cl], root / ".ai-collab" / "logs", detail=True, codex_home=td / "nocodex")
+            got = self.by_id(r)
+            self.assertEqual(got["b"][1], "shared")       # a TASK-001 mention sits between the anchors
+            self.assertEqual(got["x"], (None, "shared"))  # names two tasks, windows overlap
+            self.assertEqual(got["d"][1], "shared")       # anchors 41 minutes apart > PROPAGATE_MAX_GAP_S
+
+    def test_codex_main_session_adapter(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            root = self.repo(td)
+            day = td / "codex" / "sessions" / "2026" / "12" / "01"
+            day.mkdir(parents=True)
+
+            def tc(ts, total, inp, out):
+                return {"timestamp": ts, "type": "event_msg", "payload": {"type": "token_count", "info": {
+                    "total_token_usage": {"total_tokens": total},
+                    "last_token_usage": {"input_tokens": inp, "cached_input_tokens": inp // 2, "output_tokens": out}}}}
+            main = [{"timestamp": "2026-12-01T02:15:00Z", "type": "session_meta", "payload": {"source": "cli", "cwd": str(root)}},
+                    {"timestamp": "2026-12-01T02:20:00Z", "type": "response_item", "payload": {
+                        "type": "function_call", "name": "shell", "arguments": json.dumps({"command": ["cat", ".ai-collab/tasks/TASK-001.md"]})}},
+                    tc("2026-12-01T02:20:05Z", 110, 100, 10),
+                    tc("2026-12-01T02:20:06Z", 110, 100, 10),    # repeated record: counted once
+                    {"timestamp": "2026-12-01T02:25:00Z", "type": "response_item", "payload": {
+                        "type": "custom_tool_call", "name": "apply_patch", "input": "*** Update File: .ai-collab/reports/TASK-001-R1.md"}},
+                    tc("2026-12-01T02:25:05Z", 330, 200, 20)]
+            (day / "rollout-2026-12-01T10-15-00-main.jsonl").write_text("\n".join(json.dumps(x) for x in main) + "\n", encoding="utf-8")
+            exec_run = [{"timestamp": "2026-12-01T02:15:00Z", "type": "session_meta", "payload": {"source": "exec", "cwd": str(root)}},
+                        tc("2026-12-01T02:20:05Z", 999, 999, 0)]
+            (day / "rollout-2026-12-01T10-15-00-exec.jsonl").write_text("\n".join(json.dumps(x) for x in exec_run) + "\n", encoding="utf-8")
+            cl = td / "claude"
+            cl.mkdir()
+            r = attribution.collect(root, [cl], root / ".ai-collab" / "logs", detail=True, codex_home=td / "codex")
+            ms = r["main_sessions"]
+            self.assertEqual(ms["by_agent"], {"codex": 330})  # exec run excluded, repeat skipped
+            self.assertEqual(ms["task_buckets"], {"exact": 330})
+            self.assertEqual(r["per_task"]["TASK-001"]["main_tokens"], 330)
+            self.assertEqual(r["claude_main"]["tokens_total"], 0)
+
+
 def git_bash():
     """The bash that ships with Git. On Windows a bare `bash` may resolve to WSL, which cannot read
     Windows worktree paths; the protocol's scripts run under Git Bash."""
