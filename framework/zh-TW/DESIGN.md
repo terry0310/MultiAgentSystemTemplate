@@ -50,7 +50,7 @@
 | 偵測 | `scripts/collab/detect.py`、`improve/detectors.json` | 針對 snapshot 路徑的門檻規則（`len:`、`max:`、`ratio:`）；依嚴重度排序；每輪與開放提案的數量上限；依簽章去重；被拒後的冷卻期。 |
 | 提案格式 | `improve/templates/PROPOSAL_TEMPLATE.md` | 狀態、簽章、證據（自動填入）、根因、假設、四個面向的候選方案表、影響與成本、計畫、驗收、回滾、結果。 |
 | 循環驅動 | `scripts/collab/improve.py` | `cycle`、`next`、`status`、`set`（檢查狀態轉換；ACCEPTED 需要 Accepted 的結果）、`propose`（手動觸發）、`pause/resume`。 |
-| 評估 | `scripts/collab/evaluate.py`、`improve/gate.json` | `freeze`、`run --attempt N`、`guard`。凍結的規格必須在 candidate 之前就放在受信任的 ref 上；受保護路徑取自 base ref 加上內建清單；git 錯誤時 fail closed；即使規格漏列，gate 的護欄指標也會套用；未知的資料類型直接拒絕。護欄指標可用絕對值或相對 baseline；目標指標可用相對或絕對變化；最少樣本數；資料類型上限（估算最多 Conditional）；最多嘗試次數；部分達標 -> Conditional。 |
+| 評估 | `scripts/collab/evaluate.py`、`improve/gate.json` | `freeze`、`run --attempt N`、`guard`。凍結的規格必須在 candidate 之前就放在受信任的 ref 上（每個加入 candidate 的 commit 都必須是該 ref first-parent 歷史中第一個含有規格的 commit 的嚴格後代，FD-0005）；受保護路徑取自 base ref 加上內建清單；git 錯誤時 fail closed；即使規格漏列，gate 的護欄指標也會套用；未知的資料類型直接拒絕。護欄指標可用絕對值或相對 baseline；目標指標可用相對或絕對變化；最少樣本數；資料類型上限（估算最多 Conditional）；最多嘗試次數；部分達標 -> Conditional。 |
 | 基準 | `scripts/collab/bench/` | 用真實 log 產生 baseline／candidate 檔案的重播工具。 |
 | Token 衛生 | `summarize.py`、`context_guard.py` | 工具輸出摘要器（絕不丟棄失敗標頭）；orchestrator context 的 PostToolUse hook。 |
 | 知識 | `memory.py`、`improve/LESSONS.md`、`MEMORY.md` | 狀態生命週期、`Enforced by`、以搜尋取代整份讀取、lint（缺欄位、重複、過期、已驗證卻沒有強制機制）。 |

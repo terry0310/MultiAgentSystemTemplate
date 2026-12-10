@@ -167,16 +167,21 @@ class EvaluateTests(unittest.TestCase):
             (root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md").write_text("# IP-0001 x\n- Status: `EXPERIMENTING`\n", encoding="utf-8")
             C.write_json(ex / "spec.json", self.spec)
             C.write_json(ex / "baseline.json", {"samples": 20, "bytes": 100, "recall": 1})
-            C.write_json(ex / "candidate.json", {"samples": 20, "bytes": 40, "recall": 1})
             cwd = os.getcwd()
             os.chdir(root)
             try:
                 self.assertEqual(evaluate.freeze(root, "IP-0001"), 0)
+                C.write_json(ex / "candidate.json", {"samples": 20, "bytes": 40, "recall": 1})
                 evaluate.run(root, "IP-0001")
                 # Not yet committed on the trusted ref: capped.
                 self.assertEqual(C.load_json(ex / "result.json")["verdict"], "Conditional")
                 git(root, "add", "-A")
+                git(root, "reset", "-q", "--", str(ex / "candidate.json"))
                 git(root, "commit", "-q", "-m", "approve experiment")
+                evaluate.run(root, "IP-0001")  # candidate built after the approval, not committed yet
+                self.assertEqual(C.load_json(ex / "result.json")["verdict"], "Accepted")
+                git(root, "add", "--", str(ex / "candidate.json"))
+                git(root, "commit", "-q", "-m", "candidate")
                 evaluate.run(root, "IP-0001")
                 self.assertEqual(C.load_json(ex / "result.json")["verdict"], "Accepted")
                 C.write_json(ex / "spec.json", dict(self.spec, guardrails=[]))  # loosen after the fact
@@ -185,6 +190,91 @@ class EvaluateTests(unittest.TestCase):
                 self.assertEqual(evaluate.freeze(root, "IP-0001"), 1)  # cannot re-freeze silently
             finally:
                 os.chdir(cwd)
+
+
+class ProvenanceOrderTests(unittest.TestCase):
+    """FD-0005: the frozen spec must reach the trusted ref before the candidate is committed. A spec that
+    arrives on the ref together with, or after, its results must not let the evaluator recompute Accepted."""
+
+    spec = {"min_samples": 5, "data_kind": "measured",
+            "targets": [{"metric": "bytes", "direction": "decrease", "min_change": 50}],
+            "guardrails": [{"metric": "recall", "min": 1.0}]}
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.root = make_repo(Path(self._td.name))
+        (self.root / "README.md").write_text("base\n", encoding="utf-8")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "base")
+        self.ex = self.root / ".ai-collab" / "improve" / "experiments" / "IP-0001"
+        self.ex.mkdir(parents=True)
+        (self.root / ".ai-collab" / "improve" / "proposals").mkdir()
+        (self.root / ".ai-collab" / "improve" / "proposals" / "IP-0001.md").write_text(
+            "# IP-0001 x\n- Status: `EXPERIMENTING`\n", encoding="utf-8")
+        self._cwd = os.getcwd()
+        os.chdir(self.root)
+
+    def tearDown(self):
+        os.chdir(self._cwd)
+        self._td.cleanup()
+
+    def write_spec(self):
+        C.write_json(self.ex / "spec.json", self.spec)
+        C.write_json(self.ex / "baseline.json", {"samples": 20, "bytes": 100, "recall": 1})
+        self.assertEqual(evaluate.freeze(self.root, "IP-0001"), 0)
+
+    def write_candidate(self):
+        C.write_json(self.ex / "candidate.json", {"samples": 20, "bytes": 40, "recall": 1})
+
+    def verdict(self):
+        res, _ = evaluate.compute(self.root, "IP-0001")
+        return res["verdict"], res["reasons"]
+
+    def test_spec_and_candidate_in_one_commit_is_capped(self):
+        self.write_spec()
+        self.write_candidate()
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "spec and results together (squash)")
+        verdict, reasons = self.verdict()
+        self.assertEqual(verdict, "Conditional")
+        self.assertIn("does not come after", " ".join(reasons))
+
+    def test_candidate_committed_on_branch_before_spec_merged_is_capped(self):
+        git(self.root, "checkout", "-q", "-b", "improve/IP-0001")
+        self.write_spec()
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "spec")
+        self.write_candidate()
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "candidate")
+        git(self.root, "checkout", "-q", "main")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "merge experiment", "improve/IP-0001")
+        self.assertEqual(self.verdict()[0], "Conditional")  # approval is the merge, after the candidate
+
+    def test_candidate_after_spec_merged_is_accepted(self):
+        git(self.root, "checkout", "-q", "-b", "approve/IP-0001")
+        self.write_spec()
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "spec")
+        git(self.root, "checkout", "-q", "main")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "approve experiment", "approve/IP-0001")
+        git(self.root, "checkout", "-q", "-b", "improve/IP-0001")
+        self.write_candidate()
+        self.assertEqual(self.verdict()[0], "Accepted")  # built after the approval, not committed yet
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "candidate")
+        self.assertEqual(self.verdict()[0], "Accepted")
+        git(self.root, "checkout", "-q", "main")
+        git(self.root, "merge", "-q", "--no-ff", "-m", "merge results", "improve/IP-0001")
+        self.assertEqual(self.verdict()[0], "Accepted")
+
+    def test_unknown_trusted_ref_fails_closed(self):
+        self.write_spec()
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "spec")
+        self.write_candidate()
+        res, _ = evaluate.compute(self.root, "IP-0001", trusted_ref="does-not-exist")
+        self.assertEqual(res["verdict"], "Conditional")
 
 
 class HardeningTests(unittest.TestCase):
