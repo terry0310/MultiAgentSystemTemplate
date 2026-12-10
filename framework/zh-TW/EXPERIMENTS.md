@@ -91,6 +91,8 @@ Codex CLI（不同的模型家族，唯讀沙箱）審查了 commit `839d0b2`，
 
 以強化後的評估器重新評估：IP-0004 Conditional（來源問題）、IP-0005 Conditional、IP-0001 Conditional。結果資料都沒有變動。仍存在的已知缺口：baseline／candidate 檔案由改善者可執行的基準腳本產生，有心的改善者仍可能偽造。SAFETY.md 禁止這麼做；補上這個缺口的是發布步驟，由人（或第二個評估者從乾淨的 checkout 重跑基準）把關。
 
+來源先後順序（framework 1.1.2，HUMAN_OWNER 決策 FD-0005）：上述檢查只問凍結的規格「現在」是否在受信任的 ref 上。1.1.0 發布時把開發歷史 squash 成一個 commit，使 IP-0004 的規格和它的結果在同一個 commit 進入 `main`（`d870328`，由 `09239ed` 合併），評估器因此重算出 Accepted，但規格其實從未在 candidate 建立之前被核准。評估器現在另外要求：每一個加入 candidate 檔案的 commit，都必須是受信任 ref 的 first-parent 歷史中第一個含有凍結規格的 commit 的嚴格後代（從分支合併進來的規格，以合併 commit 為準）。尚未提交的 candidate 視為在核准之後才建立，可以通過；git 錯誤時 fail closed。重新評估：IP-0004 Conditional（candidate `d870328` 不在 `09239ed` 之後）；IP-0001、IP-0005、IP-0006 不變（Conditional）。新增 4 個回歸測試（共 47 個，全部通過），其中 2 個在 1.1.1 的評估器上會失敗。
+
 ## 本輪改善的成本（實測）
 
 本 session（Opus 5.5）：117 次 API 呼叫、3,080 萬 cache read、39 萬 cache write、19 萬 output tokens；量測當下的參考成本 $12.96（訂閱方案：不是實際支出）。探測 session：13 次 Haiku 呼叫。所有基準與評估：0 個模型 token。分析用的 session 本身平均 context 為 26.7 萬，也就是說它本身就呈現了 IP-0001 要處理的問題。

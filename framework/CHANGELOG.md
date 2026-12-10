@@ -1,5 +1,16 @@
 # Framework changelog
 
+## 1.1.2 (2026-12-10)
+
+Evaluator fix for the experiment provenance gap that held back IP-0004. Protected path change approved by HUMAN_OWNER decision FD-0005. No improvement proposal released.
+
+Fixed
+- `scripts/collab/evaluate.py` (protected): with a trusted ref, a verdict can be Accepted only if the frozen spec reached that ref before the candidate was committed. Every commit that adds the candidate file must strictly descend from the first commit on the ref's first-parent history that holds the frozen spec (the merge, for a spec merged from a branch). Before, the check only asked whether the spec was on the ref at evaluation time, so a spec merged together with its results, as in the squashed 1.1.0 release, let the evaluator recompute Accepted. A candidate not yet committed passes; git errors fail closed. Regression tests `ProvenanceOrderTests`; the end-to-end freeze test now commits the spec before the candidate.
+
+Effect: IP-0004 is again Conditional (its candidate arrived in `d870328`, before `09239ed` brought the spec onto `main`), so it can go through the human release route on FD-0003. IP-0001, IP-0005 and IP-0006 are unchanged.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.1.1 (2026-12-10)
 
 Fixes for framework trial 1 findings 2 and 3 (`framework/TRIAL-1.md`). No protected path changes and no improvement proposal released; the release is the HUMAN_OWNER's merge.

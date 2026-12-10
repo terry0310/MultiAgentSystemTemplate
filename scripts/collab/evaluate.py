@@ -8,6 +8,9 @@ Usage:
   python scripts/collab/evaluate.py run IP-0001
       Compare experiments/IP-0001/baseline.json with candidate.json under the
       frozen spec and gate.json; write result.json and result.md; print the verdict.
+      With a trusted ref (gate.json rules.trusted_ref) the verdict is at most
+      Conditional unless the frozen spec reached that ref before the candidate
+      file was committed (FD-0005).
   python scripts/collab/evaluate.py guard [--base main] [--head HEAD] [--approved D-0000]
       Fail when the diff base..head touches a protected path from gate.json
       without a recorded HUMAN_OWNER approval.
@@ -174,6 +177,52 @@ def git_blob_hash(root: Path, ref: str, rel: str):
     return hashlib.sha256(data).hexdigest()
 
 
+def _git(root: Path, *args):
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def spec_approval_commit(root: Path, ref: str, rel: str, want: str):
+    """First commit on the first-parent history of `ref` whose tree holds the frozen spec, or None.
+
+    Committing to the trusted ref is the approval, so a spec committed on a side branch counts from
+    the commit that brought it onto `ref` (the merge), not from the side-branch commit.
+    """
+    p = _git(root, "rev-list", "--first-parent", "--reverse", ref, "--", rel)
+    if p.returncode != 0:
+        return None
+    for c in p.stdout.split():
+        if git_blob_hash(root, c, rel) == want:
+            return c
+    return None
+
+
+def check_provenance(root: Path, ref: str, spec_rel: str, cand_rel: str, want) -> tuple:
+    """(ok, reason). The frozen spec must be committed on the trusted ref, and it must have reached the
+    ref before the candidate was committed (FD-0005): every commit that adds the candidate file must
+    strictly descend from the commit that brought the spec onto the ref. A candidate not yet committed
+    is being built now, after the approval. Git errors fail closed.
+    """
+    at_ref = git_blob_hash(root, ref, spec_rel)
+    if want is None or at_ref != want:
+        return False, (f"frozen spec is not committed on trusted ref '{ref}' (found {'nothing' if at_ref is None else at_ref[:12]}); "
+                       "the experiment must be approved by committing the spec there before the candidate is built")
+    approved = spec_approval_commit(root, ref, spec_rel, want)
+    if approved is None:
+        return False, f"cannot find the commit that brought the frozen spec onto trusted ref '{ref}'"
+    if _git(root, "cat-file", "-e", f"HEAD:{cand_rel}").returncode != 0:
+        return True, ""
+    adds = _git(root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", cand_rel)
+    commits = adds.stdout.split() if adds.returncode == 0 else []
+    if not commits:
+        return False, f"cannot find the commit that added {cand_rel}"
+    for c in commits:
+        if c == approved or _git(root, "merge-base", "--is-ancestor", approved, c).returncode != 0:
+            return False, (f"candidate {cand_rel} was committed in {c[:12]}, which does not come after {approved[:12]}, "
+                           f"the commit that brought the frozen spec onto trusted ref '{ref}'; "
+                           "the spec must be approved before the candidate is built")
+    return True, ""
+
+
 def compute(root: Path, ip: str, attempt=None, trusted_ref=None):
     """Recompute the verdict from files on disk. Returns (result, folder) or (None, message)."""
     top = improve_dir(root) / "experiments" / ip
@@ -190,12 +239,8 @@ def compute(root: Path, ip: str, attempt=None, trusted_ref=None):
     ref = trusted_ref or gate.get("rules", {}).get("trusted_ref")
     provenance_ok, why = True, ""
     if ref:
-        rel = spec_p.resolve().relative_to(root.resolve()).as_posix()
-        at_ref = git_blob_hash(root, ref, rel)
-        if at_ref != want:
-            provenance_ok = False
-            why = (f"frozen spec is not committed on trusted ref '{ref}' (found {'nothing' if at_ref is None else at_ref[:12]}); "
-                   "the experiment must be approved by committing the spec there before the candidate is built")
+        rel_of = lambda f: f.resolve().relative_to(root.resolve()).as_posix()  # noqa: E731
+        provenance_ok, why = check_provenance(root, ref, rel_of(spec_p), rel_of(d / "candidate.json"), want)
     res = judge(spec, base, cand, gate, spec_ok, provenance_ok, why)
     if attempt and attempt > spec.get("max_attempts", 2):
         res = {"verdict": "Rejected", "reasons": [f"attempt {attempt} exceeds max_attempts {spec.get('max_attempts', 2)}"], "checks": []}

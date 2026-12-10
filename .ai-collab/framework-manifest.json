@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
+  "version": "1.1.2",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -355,7 +355,7 @@
     },
     "scripts/collab/evaluate.py": {
       "owner": "framework",
-      "sha256": "7c753970149b7ecf653b098b405a8726a98197ef464038b2f9bba243f2d910bf"
+      "sha256": "8b165118175ed13084a0a1c874b55586ce3e64a10a9fc1ac604b179f71549adf"
     },
     "scripts/collab/event.py": {
       "owner": "framework",
@@ -387,7 +387,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "f0770f9ef01e5f9731ac752462c9cc62df50f16731e01a6585ff04756f616ef7"
+      "sha256": "823ed873745fb1a7d832f159aae82222d10cbdf4d1dc8f7bc36a52b33e1dacfc"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",
