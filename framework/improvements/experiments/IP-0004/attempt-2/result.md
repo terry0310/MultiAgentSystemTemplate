@@ -2,13 +2,13 @@
 
 Verdict: **Conditional**
 
-- Evaluated: 2026-12-10T15:18:03+08:00 by `scripts/collab/evaluate.py` (rules only; no model)
+- Evaluated: 2026-12-10T23:55:21+08:00 by `scripts/collab/evaluate.py` (rules only; no model)
 - Data kind: replay-measured; samples 835 (min 100)
 - Spec frozen: True (`b21721ed859e`); provenance on trusted ref main: False
 
 Reasons:
 
-- frozen spec is not committed on trusted ref 'main' (found nothing); the experiment must be approved by committing the spec there before the candidate is built
+- candidate framework/improvements/experiments/IP-0004/attempt-2/candidate.json was committed in d870328ac35c, which does not come after 09239ed2f260, the commit that brought the frozen spec onto trusted ref 'main'; the spec must be approved before the candidate is built
 
 | Kind | Metric | Baseline | Candidate | Change | Pass |
 | --- | --- | --- | --- | --- | --- |

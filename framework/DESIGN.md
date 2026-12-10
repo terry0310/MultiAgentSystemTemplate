@@ -89,7 +89,7 @@ Release: Accepted proposals + passing guard + HUMAN_OWNER decision -> merge to t
 | 4 | Detection + proposals | detect.py, detectors, template | Fires on baseline, caps and dedup tested | Done |
 | 5 | Evaluation + gate | evaluate.py, gate.json, guard | Rejects bad candidates, moved goalposts | Done (tested, and rejected a real attempt) |
 | 6 | Loop state | improve.py, loop-state.json | Resume via `next`; idempotent cycles | Done |
-| 7 | Token improvements | summarize.py, context_guard.py | IP-0004 Accepted; IP-0001 Conditional | Done / pilot pending |
+| 7 | Token improvements | summarize.py, context_guard.py | IP-0004 and IP-0001 Released (FD-0003, trial 1 evidence) | Done |
 | 8 | Knowledge | memory.py, LESSONS.md, MEMORY fields | New session finds validated lesson | Done (verified with fresh sessions) |
 | 9 | Versioning | FRAMEWORK.json, manifest, fwversion.py | Drift + upgrade on the pilot | Done |
 | 10 | Adaptive workflow, delegation | WORKFLOW_ROUTING.md, ASSIGNMENT | Lane metrics; question logging | Done (effects need pilot data) |

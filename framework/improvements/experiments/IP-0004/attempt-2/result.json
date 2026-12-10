@@ -1,7 +1,7 @@
 {
   "verdict": "Conditional",
   "reasons": [
-    "frozen spec is not committed on trusted ref 'main' (found nothing); the experiment must be approved by committing the spec there before the candidate is built"
+    "candidate framework/improvements/experiments/IP-0004/attempt-2/candidate.json was committed in d870328ac35c, which does not come after 09239ed2f260, the commit that brought the frozen spec onto trusted ref 'main'; the spec must be approved before the candidate is built"
   ],
   "checks": [
     {
@@ -63,7 +63,7 @@
   "data_kind": "replay-measured",
   "proposal": "IP-0004",
   "attempt": 2,
-  "evaluated_at": "2026-12-10T15:18:03+08:00",
+  "evaluated_at": "2026-12-10T23:55:21+08:00",
   "evaluator": "scripts/collab/evaluate.py",
   "spec_sha256": "b21721ed859e5246616df33cc4e043cee343d26b19aab2c04ce66e1e6f3f5eb4",
   "spec_frozen": true,

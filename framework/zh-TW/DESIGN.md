@@ -91,7 +91,7 @@
 | 4 | 偵測 + 提案 | detect.py、偵測器、範本 | 在 baseline 上觸發，上限與去重有測試 | 完成 |
 | 5 | 評估 + 閘門 | evaluate.py、gate.json、guard | 能拒絕不合格的 candidate 與事後改標準 | 完成（有測試，也拒絕過一次真實嘗試） |
 | 6 | 循環狀態 | improve.py、loop-state.json | 可用 `next` 接手；循環具冪等性 | 完成 |
-| 7 | Token 改善 | summarize.py、context_guard.py | IP-0004 Accepted；IP-0001 Conditional | 完成／待 pilot |
+| 7 | Token 改善 | summarize.py、context_guard.py | IP-0004 與 IP-0001 已 Released（FD-0003，trial 1 證據） | 完成 |
 | 8 | 知識 | memory.py、LESSONS.md、MEMORY 欄位 | 新 session 能找到已驗證的教訓 | 完成（已用新 session 驗證） |
 | 9 | 版本管理 | FRAMEWORK.json、manifest、fwversion.py | 在試行專案上完成差異檢查與升級 | 完成 |
 | 10 | 自適應工作流程、委派 | WORKFLOW_ROUTING.md、ASSIGNMENT | Lane 指標；問題記錄 | 完成（效果需 pilot 資料） |
