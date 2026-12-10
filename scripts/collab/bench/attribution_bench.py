@@ -77,11 +77,14 @@ def main(argv=None) -> int:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--claude-dir", action="append", required=True)
     ap.add_argument("--codex-logs")
+    ap.add_argument("--since", help="YYYY-MM-DD or ISO timestamp (inclusive)")
+    ap.add_argument("--until", help="YYYY-MM-DD or ISO timestamp (exclusive)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     root = Path(args.repo).resolve()
     logs = Path(args.codex_logs) if args.codex_logs else C.collab_dir(root) / "logs"
-    res = A.collect(root, args.claude_dir, logs, detail=True)
+    since, until = C.parse_day(args.since), C.parse_day(args.until)
+    res = A.collect(root, args.claude_dir, logs, since, until, detail=True)
 
     # Subagent agreement: first prompt vs meta.json description.
     mains, subs = A.transcript_files(args.claude_dir)
@@ -130,7 +133,7 @@ def main(argv=None) -> int:
                  "main_task_attribution_agreement": round(m_agree / m_both, 4) if m_both else None,
                  "token_conservation_error": err,
                  "existing_tests_pass_rate": unit_tests()}
-    details = {"provenance": "measured on the pilot's local files",
+    details = {"provenance": "measured on the pilot's local files", "window": {"since": args.since, "until": args.until},
                "subagent_validation": {"both_sources": both, "agree": agree, "disagreements": disagreements[:20]},
                "main_validation": {"calls_single_task_and_named": m_both, "agree": m_agree},
                "rates": rates, "codex_models": res["codex_models"], "codex_model_sources": res["codex_model_sources"],

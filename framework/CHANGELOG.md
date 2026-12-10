@@ -1,5 +1,24 @@
 # Framework changelog
 
+## 1.2.3 (2026-12-11)
+
+Measurement tools for the Conditional proposals IP-0005, IP-0006 and IP-0007, which need data from real work before a release can be judged. No protected path changed and no proposal released.
+
+Added
+- `scripts/collab/release_evidence.py IP-#### --repo <project> --since <date> [--write]`: measures a window of real work with the proposal's own bench (IP-0006, IP-0007) or `event.py check` and the metrics git rule (IP-0005), lists every guardrail of the frozen spec with gate.json's direction, reports what is missing (too few samples for the HUMAN_OWNER's conditions, a guardrail without a direction in gate.json) and, with `--write`, writes `release-evidence.json` and its measurements file. It never writes a decision.
+- `--since/--until` for `bench/attribution_bench.py` and `bench/main_attribution_bench.py`; with a window, attribution counts only tasks and Codex runs whose task has events inside it.
+- `event.py check --job J --since D --until D`; prints anomalies per 100 events. A line that cannot be parsed belongs to the selection of the line before it.
+- Snapshot `events.event_anomalies_per_100` and `events.event_anomaly_counts` (same count as `event.py check`, from 50 events); detector DET-EVT-02 (> 2 per 100) monitors IP-0005.
+- `_collab.parse_day`, `_collab.in_window`.
+
+Changed
+- `metrics.py` bookkeeping-fix rule (`collab_fix_commit_rate`, HUMAN_OWNER 2026-12-11): counts collab commits that fix or correct a protocol record (STATE, events, times, paths, worktree rows, hand-offs), including `更正` and English `fix ... STATE text`; product fixes recorded in a collab commit do not count. Pilot history: 18 of 899 collab commits instead of 10, all genuine.
+
+Fixed
+- `framework/improvements/evidence/per_job.py` imported the scripts from a deleted local worktree path; it now uses the repository's own `scripts/collab`.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.2.2 (2026-12-11)
 
 Monitoring detectors for IP-0007, so a regression in production is noticed (agreed with the HUMAN_OWNER after the 1.2.1 merge). No protected path changed and no improvement proposal released.

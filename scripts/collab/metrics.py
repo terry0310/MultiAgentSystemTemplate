@@ -54,7 +54,14 @@ FAILURE_PATTERNS = {
     "timeout": re.compile(r"timeout|timed out|逾時|超時", re.I),
     "locked": re.compile(r"\block(ed)?\b|鎖住", re.I),
 }
-BOOKKEEPING_FIX_RE = re.compile(r"^collab:.*(修正事件時間|修正.*時間|補正|修正 STATE|fix(ed)? (event|state|time)|correct(ed)? (event|time))", re.I)
+# A collab commit that corrects the protocol's own records (STATE, events, times, paths, worktree rows,
+# hand-offs). Widened 2026-12-11 (HUMAN_OWNER, IP-0005): the old rule missed real fixes such as
+# "fix ... STATE text lost to shell expansion" and "STATE 修正 ... 狀態文字". Product fixes recorded by a
+# collab commit ("9 項修正", "P3 修正", "修正任務 TASK-004") do not name a record and do not match.
+_RECORD = (r"(STATE|CONTEXT|BOARD|WORKTREES|Active Runs|Files Currently Touched|事件|時間|時刻|路徑|紀錄|文字|"
+           r"\bevents?\b|\btimes?\b|\btimestamps?\b|\bpaths?\b|\brecords?\b|\btext\b|\bhandoff\b|接手)")
+_FIX = r"(修正|補正|更正|\bfix(?:ed|es)?\b|\bcorrect(?:ed|s)?\b|\brepair(?:ed|s)?\b)"
+BOOKKEEPING_FIX_RE = re.compile(rf"^collab:.*({_FIX}[^；;，,]{{0,40}}?{_RECORD}|{_RECORD}[^；;，,]{{0,12}}?{_FIX})", re.I)
 
 
 def in_window(ts, since, until) -> bool:
@@ -68,12 +75,7 @@ def in_window(ts, since, until) -> bool:
 
 
 def parse_day(text):
-    if not text:
-        return None
-    ts = C.parse_ts(text if "T" in text else text + "T00:00:00")
-    if ts and ts.tzinfo == dt.timezone.utc and "T" not in text:
-        ts = ts.replace(tzinfo=C.now_local().tzinfo)
-    return ts
+    return C.parse_day(text)
 
 
 # ---------------------------------------------------------------- events
@@ -84,11 +86,22 @@ def known_event_types(root: Path) -> set:
     return set()
 
 
+EVENT_ANOMALY_MIN_LINES = 50  # below this the per-100 rate is not reported (DET-EVT-02)
+
+
 def collect_events(root: Path, since, until) -> dict:
     path = C.collab_dir(root) / "events.ndjson"
     out = {"present": path.exists()}
     if not path.exists():
         return out
+    import event as _event  # noqa: E402  (IP-0005: the same check as `event.py check`)
+    chk = _event.check(root, path, since=since, until=until)
+    out["event_anomaly_counts"] = {"lines": chk["lines"], "anomalies": chk["anomalies"],
+                                   "parse_errors": len(chk["parse_errors"]), "bad_ts": len(chk["bad_ts"]),
+                                   "unknown": sum(chk["unknown_types"].values()), "alias": sum(chk["alias_types"].values()),
+                                   "missing_fields": len(chk["missing_fields"])}
+    out["event_anomalies_per_100"] = (round(100 * chk["anomalies"] / chk["lines"], 3)
+                                      if chk["lines"] >= EVENT_ANOMALY_MIN_LINES else None)
     known = known_event_types(root)
     types = collections.Counter()
     bad = placeholder = backwards = 0
