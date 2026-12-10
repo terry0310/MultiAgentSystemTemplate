@@ -493,6 +493,10 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
             sub_task_or_job += r["tokens"]
     pricing = C.load_json(C.config_file(root, "pricing.json"), default=None)
     cx = codex_runs(codex_logdir, by_task_round, since, until, tasks_dir=C.collab_dir(root) / "tasks", pricing=pricing)
+    # With a window, tasks and Codex runs count only when the task has events inside it (logs carry no time).
+    in_win = {t for t, (lo, hi) in tasks.items() if (since is None or hi >= since) and (until is None or lo < until)}
+    if since or until:
+        cx = [r for r in cx if r["task"] in in_win]
     models = collections.defaultdict(collections.Counter)
     for r in cx:
         key = r["model"] or "unknown"
@@ -528,7 +532,7 @@ def collect(root: Path, claude_dirs, codex_logdir: Path, since=None, until=None,
         key = r["model"] or "unknown"
         cost_by_model[key][r["cost_method"]] += r["reference_usd"] or 0
         cost_by_model[key]["runs_" + r["cost_method"]] += 1
-    task_ids = sorted(with_rounds)  # same population as metrics.py "tasks_with_rounds"
+    task_ids = sorted(t for t in with_rounds if t in in_win)  # same population as metrics.py "tasks_with_rounds"
     out = {
         "methods": ("exact = record names the task (main call: its tool inputs name exactly one task); "
                     "propagated = unnamed main call between two calls of its session naming the same task; "

@@ -50,6 +50,22 @@
       "hint": "Inconsistent event vocabulary breaks metrics and recovery; write events through scripts/collab/event.py."
     },
     {
+      "id": "DET-EVT-02",
+      "title": "Event log anomalies are frequent",
+      "category": "workflow",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "events.event_anomalies_per_100",
+      "op": ">",
+      "threshold": 2.0,
+      "evidence": [
+        "events.event_anomaly_counts",
+        "events.event_types_unknown",
+        "events.event_types_alias_used"
+      ],
+      "hint": "Production monitoring for IP-0005 (event.py). Same count as `event.py check` (parse errors, bad times, unknown or alias types, missing fields); reported only with >= 50 events in the window. Pilot: 4.29 per 100 when events were hand-written, 1.41 on the first job with event.py, 0.59 in the replay. Above 2 means events are again written by hand or the vocabulary drifted."
+    },
+    {
       "id": "DET-REWORK-01",
       "title": "Most tasks need more than one round",
       "category": "quality",

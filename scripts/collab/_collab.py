@@ -117,6 +117,25 @@ def parse_ts(value: object) -> Optional[_dt.datetime]:
     return ts
 
 
+def parse_day(text) -> Optional[_dt.datetime]:
+    """--since/--until values: YYYY-MM-DD (local midnight) or an ISO timestamp; None when empty."""
+    if not text:
+        return None
+    ts = parse_ts(text if "T" in text else text + "T00:00:00")
+    if ts and ts.tzinfo == _dt.timezone.utc and "T" not in text:
+        ts = ts.replace(tzinfo=now_local().tzinfo)
+    return ts
+
+
+def in_window(ts, since=None, until=None) -> bool:
+    """since inclusive, until exclusive; an unknown time is outside any bounded window."""
+    if since is None and until is None:
+        return True
+    if ts is None:
+        return False
+    return (since is None or ts >= since) and (until is None or ts < until)
+
+
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8-sig", errors="replace")
 

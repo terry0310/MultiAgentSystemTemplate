@@ -10,7 +10,8 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, r"H:\GitHub\MultiAgentSystemTemplate.self-improve\scripts\collab")
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "collab"))
 import _collab as C  # noqa: E402
 import attribution as A  # noqa: E402
 

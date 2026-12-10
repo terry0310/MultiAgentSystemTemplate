@@ -68,14 +68,17 @@ def main(argv=None) -> int:
     ap.add_argument("--codex-logs")
     ap.add_argument("--trial-job", required=True)
     ap.add_argument("--baseline-ref", required=True)
+    ap.add_argument("--since", help="YYYY-MM-DD or ISO timestamp (inclusive)")
+    ap.add_argument("--until", help="YYYY-MM-DD or ISO timestamp (exclusive)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     root = Path(args.repo).resolve()
     logs = Path(args.codex_logs) if args.codex_logs else C.collab_dir(root) / "logs"
 
     B = load_baseline_module(args.baseline_ref)
-    base = B.collect(root, args.claude_dir, logs, detail=True)
-    cand = A.collect(root, args.claude_dir, logs, detail=True)
+    since, until = C.parse_day(args.since), C.parse_day(args.until)
+    base = B.collect(root, args.claude_dir, logs, since, until, detail=True)
+    cand = A.collect(root, args.claude_dir, logs, since, until, detail=True)
 
     base_windows = {(c["file"], c["id"]): c["tasks"] for c in base["_calls"]}
     sessions = collections.OrderedDict()
@@ -139,7 +142,7 @@ def main(argv=None) -> int:
                  "existing_tests_pass_rate": tests,
                  **{k: cand["rates"].get(k) for k in IP6_RATES}}
     details = {"provenance": "measured on the pilot's local files; counts only",
-               "baseline_ref": args.baseline_ref,
+               "baseline_ref": args.baseline_ref, "window": {"since": args.since, "until": args.until},
                "validation": {s: {"baseline": b, "candidate": k} for s, (b, k) in sc.items()},
                "masked_methods": dict(masked_methods),
                "validation_calls_unknown_to_baseline": missing_in_baseline,

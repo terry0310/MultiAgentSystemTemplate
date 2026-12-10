@@ -33,6 +33,7 @@ import fwversion  # noqa: E402
 import ignored_diff  # noqa: E402
 import memory  # noqa: E402
 import metrics  # noqa: E402
+import release_evidence  # noqa: E402
 import summarize  # noqa: E402
 
 FRAMEWORK = COLLAB.parents[1]
@@ -893,6 +894,67 @@ class MainSessionAttributionTests(unittest.TestCase):
             self.assertEqual(ms["task_buckets"], {"exact": 330})
             self.assertEqual(r["per_task"]["TASK-001"]["main_tokens"], 330)
             self.assertEqual(r["claude_main"]["tokens_total"], 0)
+
+
+class MeasurementGapTests(unittest.TestCase):
+    """Framework 1.2.3: windows, per-job event checks, bookkeeping-fix rule, release evidence drafts."""
+
+    def test_bookkeeping_fix_rule_names_a_record(self):
+        fixes = ["collab: JOB-1 fix UD-0186 and STATE text lost to shell expansion", "collab: handoff 路徑字元修正",
+                 "collab: 修正事件時間", "collab: 更正事件時間（先前寫成估計值）", "collab: STATE 修正 TASK-059 狀態文字",
+                 "collab: TASK-022 派工；修正 WORKTREES 的列", "collab: corrected event times"]
+        others = ["collab: AC16 驗收未通過（9 項修正）", "collab: D-0187；TASK-051 合約（P3 修正與建置錯誤處理）",
+                  "collab: 記錄 D-0068（更正查字設計的兩個錯誤例子）", "collab: 記錄 D-0020，新增修正任務 TASK-004",
+                  "collab: framework preflight fix", "collab: TASK-079 fix loop round 2", "TASK-001 fix STATE parser"]
+        self.assertEqual([s for s in fixes if not metrics.BOOKKEEPING_FIX_RE.search(s)], [])
+        self.assertEqual([s for s in others if metrics.BOOKKEEPING_FIX_RE.search(s)], [])
+
+    def test_event_check_by_job_and_window(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            path = root / ".ai-collab" / "events.ndjson"
+            lines = [json.dumps({"ts": "2026-12-01T10:00:00+08:00", "type": "job.started", "actor": "ORCHESTRATOR", "summary": "a", "job": "JOB-A"}),
+                     json.dumps({"ts": "2026-12-02T10:00:00+08:00", "type": "job.started", "actor": "ORCHESTRATOR", "summary": "b", "job": "JOB-B"}),
+                     "{not json",  # belongs to JOB-B, the last parseable line before it
+                     json.dumps({"ts": "2026-12-02T11:00:00+08:00", "type": "made.up", "actor": "ORCHESTRATOR", "summary": "b", "job": "JOB-B"})]
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            whole = event.check(root, path)
+            a = event.check(root, path, job="JOB-A")
+            b = event.check(root, path, job="JOB-B")
+            win = event.check(root, path, since=C.parse_day("2026-12-02"))
+            self.assertEqual((whole["lines"], a["lines"], b["lines"], win["lines"]), (4, 1, 3, 3))
+            self.assertEqual((a["anomalies"], b["anomalies"]), (0, 2))
+            self.assertEqual(b["parse_errors"], whole["parse_errors"])
+
+    def test_events_anomaly_rate_needs_enough_events(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            ev = {"ts": "2026-12-01T10:00:00+08:00", "type": "job.started", "actor": "ORCHESTRATOR", "summary": "a", "job": "JOB-A"}
+            path = root / ".ai-collab" / "events.ndjson"
+            path.write_text(json.dumps(ev) + "\n", encoding="utf-8")
+            self.assertIsNone(metrics.collect_events(root, None, None)["event_anomalies_per_100"])
+            path.write_text((json.dumps(ev) + "\n") * 60 + json.dumps(dict(ev, type="made.up")) + "\n", encoding="utf-8")
+            self.assertEqual(metrics.collect_events(root, None, None)["event_anomalies_per_100"], round(100 / 61, 3))
+
+    def test_release_evidence_guardrails(self):
+        spec = {"guardrails": [{"metric": "masked_task_precision", "min": 0.9}, {"metric": "token_conservation_error", "max": 0},
+                               {"metric": "codex_runs_with_model_rate", "no_worse_than_baseline": True}]}
+        g = release_evidence.guardrails_from(spec, {"codex_runs_with_model_rate": 0.8},
+                                             {"masked_task_precision": 0.85, "token_conservation_error": 0, "codex_runs_with_model_rate": 0.8})
+        self.assertEqual([(x["metric"], x["baseline"], x["candidate"]) for x in g],
+                         [("masked_task_precision", 0.9, 0.85), ("token_conservation_error", 0, 0), ("codex_runs_with_model_rate", 0.8, 0.8)])
+        gate = {"rules": {"metric_directions": {"masked_task_precision": "higher", "token_conservation_error": "lower"}}}
+        problems = release_evidence.check_guardrails(gate, g)
+        self.assertEqual(len(problems), 2)
+        self.assertIn("regressed", problems[0])
+        self.assertIn("no direction", problems[1])
+
+    def test_attribution_window_counts_only_tasks_inside_it(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, cl, logs = AttributionTests("test_collect_attributes_and_conserves").build(Path(td))
+            r = attribution.collect(root, [cl], logs, since=C.parse_day("2026-12-02"), codex_home=Path(td) / "nocodex")
+            self.assertEqual((r["tasks"], r["codex_runs"]), (0, 0))
+            self.assertIsNone(r["rates"]["tasks_with_run_duration_rate"])
 
 
 def git_bash():

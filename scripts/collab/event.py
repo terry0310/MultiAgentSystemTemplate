@@ -4,7 +4,7 @@
 Usage:
   python scripts/collab/event.py add TYPE "summary" [--task T] [--job J] [--round N]
          [--actor ROLE] [--set key=value ...] [--allow-new] [--file PATH]
-  python scripts/collab/event.py check [--file PATH] [--strict]
+  python scripts/collab/event.py check [--file PATH] [--strict] [--job J] [--since D] [--until D]
 
 `add` stamps the CURRENT local time itself (never an estimate), rewrites known
 aliases to the canonical type from .ai-collab/improve/event-types.json, refuses
@@ -83,10 +83,21 @@ def append(path: Path, event: dict) -> None:
         os.close(fd)
 
 
-def check(root: Path, path: Path) -> dict:
+def check(root: Path, path: Path, job=None, since=None, until=None) -> dict:
+    """Anomalies of the whole log, or of one job / time window. A line that cannot be parsed or has no
+    usable time belongs to the selection of the last parseable line before it."""
     types, aliases = vocabulary(root)
     res = {"lines": 0, "parse_errors": [], "bad_ts": [], "unknown_types": {}, "alias_types": {}, "missing_fields": []}
+    filtered = bool(job or since or until)
+    selected = not filtered
     for n, ev in C.iter_jsonl(path):
+        if ev is not None and filtered:
+            ts = C.parse_ts(ev.get("ts"))
+            if ts is not None or job:
+                selected = ((not job or ev.get("job") == job)
+                            and (ts is None or C.in_window(ts, since, until)))
+        if not selected:
+            continue
         res["lines"] += 1
         if ev is None:
             res["parse_errors"].append(n)
@@ -124,6 +135,9 @@ def main(argv=None) -> int:
     k.add_argument("--file")
     k.add_argument("--strict", action="store_true")
     k.add_argument("--json", action="store_true")
+    k.add_argument("--job", help="only events of this job")
+    k.add_argument("--since", help="YYYY-MM-DD or ISO timestamp (inclusive)")
+    k.add_argument("--until", help="YYYY-MM-DD or ISO timestamp (exclusive)")
     args = ap.parse_args(argv)
     root = C.repo_root()
     path = Path(args.file) if args.file else C.collab_dir(root) / "events.ndjson"
@@ -142,11 +156,12 @@ def main(argv=None) -> int:
         append(path, ev)
         print(json.dumps(ev, ensure_ascii=False))
         return 0
-    res = check(root, path)
+    res = check(root, path, job=args.job, since=C.parse_day(args.since), until=C.parse_day(args.until))
+    res["anomalies_per_100"] = round(100 * res["anomalies"] / res["lines"], 3) if res["lines"] else None
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:
-        print(f"{path}: lines={res['lines']} anomalies={res['anomalies']} parse_errors={len(res['parse_errors'])} "
+        print(f"{path}: lines={res['lines']} anomalies={res['anomalies']} per_100={res['anomalies_per_100']} parse_errors={len(res['parse_errors'])} "
               f"bad_ts={len(res['bad_ts'])} unknown={res['unknown_types']} aliases={res['alias_types']} missing={len(res['missing_fields'])}")
     return 1 if (args.strict and res["anomalies"]) else 0
 
