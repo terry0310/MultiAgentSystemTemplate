@@ -1,8 +1,8 @@
 {
   "name": "MultiAgentSystemTemplate",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "channel": "stable",
-  "previous_stable": "1.2.0 (commit cd250c1)",
+  "previous_stable": "1.2.1 (commit 8e933c9)",
   "release_decisions": [],
   "release_notes": "framework/CHANGELOG.md"
 }

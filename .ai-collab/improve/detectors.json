@@ -205,6 +205,37 @@
         "attribution.codex_runs"
       ],
       "hint": "Production monitoring for IP-0006. Fill the task contract's '## Model / Effort' section and keep Codex session files until the job closes."
+    },
+    {
+      "id": "DET-ATTR-03",
+      "title": "Main-session calls inside jobs rarely name their task",
+      "category": "workflow",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "attribution.rates.main_tokens_task_exact_in_jobs_rate",
+      "op": "<",
+      "threshold": 0.1,
+      "evidence": [
+        "attribution.main_sessions.in_job",
+        "attribution.main_sessions.by_agent",
+        "attribution.main_sessions.task_buckets"
+      ],
+      "hint": "Production monitoring for IP-0007 (HUMAN_OWNER 2026-12-11). Calibrated on the pilot history: 0.21-0.41 per job (one 2 M-token job 0.11), 0.32 overall; reported only with >= 50 main calls inside job windows and at least one task with rounds. A drop near 0 usually means an agent CLI changed its transcript format (adapter in scripts/collab/attribution.py) or the orchestrator no longer names task files in its tool calls."
+    },
+    {
+      "id": "DET-ATTR-04",
+      "title": "Main-session task attribution loses precision",
+      "category": "workflow",
+      "severity": "medium",
+      "scope": "framework",
+      "metric": "attribution.rates.main_task_masked_precision",
+      "op": "<",
+      "threshold": 0.8,
+      "evidence": [
+        "attribution.main_sessions.masked_validation",
+        "attribution.main_sessions.task_buckets"
+      ],
+      "hint": "Production monitoring for IP-0007. Masked validation (each call's own task mention hidden) as in the frozen spec; reported only with >= 50 masked predictions. Calibrated on the pilot history: 0.95 overall, lowest job with >= 50 predictions 0.83, so 0.8 flags a real change, not job-to-job noise. If it fires, the next step is a rollback proposal for the propagation rule, not a new release."
     }
   ]
 }
