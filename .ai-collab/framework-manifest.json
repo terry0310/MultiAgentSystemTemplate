@@ -103,7 +103,7 @@
     },
     ".ai-collab/improve/README.md": {
       "owner": "framework",
-      "sha256": "6db9f761b0c160f74094b3aaec66c3c545aa22ffa31e374e1649310c0e436540"
+      "sha256": "7fc9ef8d7c0bd89fea090a3cad50f4f9091ae7b55120c9f940d41f9827a64b21"
     },
     ".ai-collab/improve/SAFETY.md": {
       "owner": "framework",
@@ -323,7 +323,7 @@
     },
     "scripts/collab/_collab.py": {
       "owner": "framework",
-      "sha256": "c887e79d1453611f6fdaf400d2cacd48e9bf3269e4e4d634d63358bca9371a88"
+      "sha256": "5b90d1b09f59f2bb1961b1bd5715c4dd35241c8b0e78ecc4f198dab51eeb320e"
     },
     "scripts/collab/attribution.py": {
       "owner": "framework",
@@ -383,7 +383,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "7cc3ab20236882c69b07c86ce3a6ad32aa228a75969a4d7fdd19b98ed39544ea"
+      "sha256": "268dd81c49e3ec634f2213f792a3a416a806930ef10f1cb455c69e4ea8d8ebde"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

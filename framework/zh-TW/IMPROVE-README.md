@@ -47,7 +47,7 @@
 | 參考價格 | `pricing.json` | HUMAN_OWNER；僅供參考，不是實際支出 |
 | 提案、實驗、snapshot、signals、循環狀態 | `proposals/`、`experiments/`、`metrics/`、`signals.ndjson`、`loop-state.json` | 專案資料；絕不複製到其他專案 |
 
-Template repository 把自己的框架歷史存在 `framework/improvements/`（`COLLAB_IMPROVE_DIR=framework/improvements`），因此不會被複製到各專案。
+Template repository 把自己的框架歷史存在 `framework/improvements/`（`COLLAB_IMPROVE_DIR=framework/improvements`），因此不會被複製到各專案。當 repository 裡有 `framework/improvements/`、卻沒有設定這個變數時，腳本會停下來而不是自行猜測：如果是在 template 裡，代表忘了設定變數（否則提案會寫進會發布出去的 `.ai-collab/improve/`）；如果是用「Use this template」建立的專案，這個資料夾是 template 的歷史，應該移除。
 
 ## 查看結果
 
@@ -69,4 +69,4 @@ Template repository 把自己的框架歷史存在 `framework/improvements/`（`
 
 ## 加入其他專案
 
-把框架複製進去（或用 `fwversion.py upgrade --apply`）。該專案自己的帳本會從 `.ai-collab/improve/` 下的空資料開始。其中 `Scope: framework` 的改善提案，以在 template 的 `framework/improvements/` 開一份提案的方式回饋上游，並引用該專案的 snapshot 與結果檔。
+用 `fwversion.py upgrade --template <template> --project <repo> --apply` 安裝框架（也可以手動複製，但不要保留 template 的 `framework/` 資料夾）。該專案自己的帳本會從 `.ai-collab/improve/` 下的空資料開始。其中 `Scope: framework` 的改善提案，以在 template 的 `framework/improvements/` 開一份提案的方式回饋上游，並引用該專案的 snapshot 與結果檔。

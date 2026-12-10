@@ -47,9 +47,15 @@ step lost.
 
 ## Quick Start
 
-1. Copy `.ai-collab/`, the entry files (`CLAUDE.md`, `AGENTS.md`,
-   `GEMINI.md`), `.gitattributes`, and `scripts/` into your repository
-   (or use this repo as a template).
+1. Install the framework into your repository from a checkout of this
+   template (Python 3.8+):
+   `python <template>/scripts/collab/fwversion.py upgrade --template <template> --project <your repo> --apply`,
+   then commit. It copies `.ai-collab/`, the entry files (`CLAUDE.md`,
+   `AGENTS.md`, `GEMINI.md`), `.gitattributes`, `.claude/settings.json` and
+   `scripts/`, and records the framework version. Copying those by hand also
+   works. If you create the repository with GitHub's "Use this template",
+   remove `framework/` afterwards: it is this template's own history, and the
+   improvement scripts stop until it is gone (or `COLLAB_IMPROVE_DIR` is set).
 2. Open your preferred agentic CLI at the repo root and state your request.
    The entry file routes the agent into the protocol: intake → confirmed job
    → narrow tasks → isolated worktrees → verify → review → arbitrate → close.

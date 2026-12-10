@@ -563,6 +563,39 @@ class PreflightControlCheckoutTests(unittest.TestCase):
             self.assertNotIn(msg, self.run_preflight(main, task))
 
 
+class TemplateLedgerTests(unittest.TestCase):
+    """framework/improvements/ is the template's own ledger: never used silently, never installed into projects."""
+
+    def test_ledger_dir_stops_when_template_ledger_present_without_variable(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "framework" / "improvements").mkdir(parents=True)
+            with self.assertRaises(SystemExit) as cm:
+                C.ledger_dir(root)
+            self.assertIn("COLLAB_IMPROVE_DIR", str(cm.exception))
+            os.environ["COLLAB_IMPROVE_DIR"] = "framework/improvements"
+            try:
+                self.assertEqual(C.ledger_dir(root), root / "framework" / "improvements")
+            finally:
+                os.environ.pop("COLLAB_IMPROVE_DIR", None)
+
+    def test_install_into_new_repo_leaves_template_history_out(self):
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td) / "newproject"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(proj)], check=True)
+            env = {k: v for k, v in os.environ.items() if k != "COLLAB_IMPROVE_DIR"}
+            p = subprocess.run([sys.executable, str(COLLAB / "fwversion.py"), "upgrade", "--template", str(FRAMEWORK),
+                                "--project", str(proj), "--apply"], capture_output=True, text=True, env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertFalse((proj / "framework").exists())
+            for rel in (".ai-collab/STATE.md", ".ai-collab/improve/gate.json", "scripts/collab/improve.py", "CLAUDE.md", ".gitattributes"):
+                self.assertTrue((proj / rel).exists(), rel)
+            self.assertFalse(list((proj / ".ai-collab" / "improve").glob("proposals/*")))
+            s = subprocess.run([sys.executable, str(proj / "scripts" / "collab" / "improve.py"), "status"],
+                               cwd=proj, capture_output=True, text=True, env=env)
+            self.assertEqual(s.returncode, 0, s.stderr)
+
+
 class MetricsTests(unittest.TestCase):
     def test_events_and_question_protocol(self):
         with tempfile.TemporaryDirectory() as td:

@@ -28,6 +28,8 @@ Fixed
 - `scripts/codex-preflight.sh` refused every dispatch from a framework trial, because its control checkout (`../<project>.fw-pilot`) is a linked worktree. It now accepts a linked control checkout that holds `.ai-collab/STATE.md` and is not on an `agent/*` branch, and still refuses dispatch from a task worktree. Found by the pilot project during trial 1, 2026-12-10; regression test `PreflightControlCheckoutTests`.
 - Framework scripts no longer write `__pycache__` (trial finding 4); `pricing.json` lists `gpt-6.2-sol`; ORCHESTRATOR_PROMPT forbids shell writes to `.ai-collab/` and requires logging every question, including those at close check (trial findings 5-6). See `framework/TRIAL-1.md`.
 
+Template ledger safety: the improvement scripts stop when a repository contains `framework/improvements/` and `COLLAB_IMPROVE_DIR` is not set (template with the variable forgotten, or a project created with "Use this template"); Quick Start installs with `fwversion.py upgrade --project`.
+
 Human release route (FD-0001): a Conditional proposal can be released by a HUMAN_OWNER decision on measured evidence from real work (`experiments/<IP>/release-evidence.json`), checked by `evaluate.py release-check`; every release now needs a decision row naming the proposal (`improve.py set ... RELEASED --decision`); `scripts/collab/improve.py` is a protected path; framework decisions live in `framework/improvements/DECISIONS.md`.
 
 Hardened after an independent review (8 findings, all fixed; `framework/improvements/REVIEW-839d0b2-codex.md`).

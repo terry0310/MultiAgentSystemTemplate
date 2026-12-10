@@ -71,7 +71,22 @@ def ledger_dir(root: Path) -> Path:
     if env:
         p = Path(env)
         return p if p.is_absolute() else root / p
+    if (root / TEMPLATE_LEDGER).is_dir():
+        # Either the template itself with the variable forgotten (its proposals would land in the
+        # shipped .ai-collab/improve/), or a project created with "Use this template" that still
+        # carries the template's history. Both must be resolved by a person, so stop here.
+        raise SystemExit(LEDGER_AMBIGUOUS.format(root=root))
     return config_dir(root)
+
+
+TEMPLATE_LEDGER = Path("framework") / "improvements"
+LEDGER_AMBIGUOUS = (
+    "collab: {root} contains framework/improvements/ (the template's own improvement ledger) "
+    "and COLLAB_IMPROVE_DIR is not set.\n"
+    "  - In the MultiAgentSystemTemplate repository: set COLLAB_IMPROVE_DIR=framework/improvements.\n"
+    "  - In a project created from the template: framework/ is the template's history, not yours; "
+    "remove it (send it to the recycle bin), then run again. Your project's ledger is .ai-collab/improve/.\n"
+    "  - To use .ai-collab/improve/ anyway: set COLLAB_IMPROVE_DIR=.ai-collab/improve.")
 
 
 def now_local() -> _dt.datetime:
