@@ -292,6 +292,13 @@
       "from": "PROPOSED",
       "to": "APPROVED_FOR_EXPERIMENT",
       "note": "HUMAN_OWNER asked for option F before the pilot upgrades; the frozen spec is approved by its merge to main"
+    },
+    {
+      "ts": "2026-12-14T17:29:06+08:00",
+      "proposal": "IP-0008",
+      "from": "APPROVED_FOR_EXPERIMENT",
+      "to": "DEFERRED",
+      "note": "HUMAN_OWNER: measure the scope pre-check (IP-0002 option E) on the pilot first, build the scout afterwards; the merged spec is withdrawn and must be replaced before any candidate"
     }
   ]
 }
