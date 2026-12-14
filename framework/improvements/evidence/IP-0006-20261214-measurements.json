@@ -1,0 +1,105 @@
+{
+ "proposal": "IP-0006",
+ "window": {
+  "since": "2026-12-11",
+  "until": null
+ },
+ "baseline": {
+  "samples": 275,
+  "subagent_tokens_attributed_rate": 0.0,
+  "main_tokens_attributed_to_job_rate": 0.0,
+  "tasks_with_run_duration_rate": 0.0,
+  "codex_runs_with_model_rate": 0.0
+ },
+ "candidate": {
+  "samples": 275,
+  "subagent_tokens_attributed_rate": 0.9472,
+  "main_tokens_attributed_to_job_rate": 0.9799,
+  "tasks_with_run_duration_rate": 1.0,
+  "codex_runs_with_model_rate": 1.0,
+  "subagent_attribution_agreement": 1.0,
+  "main_task_attribution_agreement": 0.9036,
+  "token_conservation_error": 0,
+  "existing_tests_pass_rate": 1.0
+ },
+ "details": {
+  "provenance": "measured on the pilot's local files",
+  "window": {
+   "since": "2026-12-11",
+   "until": null
+  },
+  "subagent_validation": {
+   "both_sources": 234,
+   "agree": 234,
+   "disagreements": []
+  },
+  "main_validation": {
+   "calls_single_task_and_named": 394,
+   "agree": 356
+  },
+  "rates": {
+   "subagent_tokens_attributed_rate": 0.9472,
+   "subagent_tokens_attributed_task_or_job_rate": 1.0,
+   "main_tokens_attributed_to_job_rate": 0.9799,
+   "main_tokens_attributed_to_task_rate": 0.4293,
+   "main_tokens_attributed_to_task_content_rate": 0.6166,
+   "main_tokens_task_exact_rate": 0.3204,
+   "main_tokens_task_exact_in_jobs_rate": 0.3266,
+   "main_task_masked_precision": 0.9154,
+   "tasks_with_run_duration_rate": 1.0,
+   "codex_runs_with_model_rate": 1.0
+  },
+  "codex_models": {
+   "gpt-6.2-sol": {
+    "runs": 34,
+    "input": 197760958,
+    "output": 810670
+   }
+  },
+  "codex_model_sources": {
+   "codex-session": 34
+  },
+  "claude_main": {
+   "tokens_total": 251004129,
+   "job_buckets": {
+    "time-window": 245956600,
+    "none": 5047529
+   },
+   "task_buckets": {
+    "time-window": 107762047,
+    "none": 110053476,
+    "shared": 33188606
+   }
+  },
+  "claude_subagents": {
+   "tokens_total": 189583843,
+   "transcripts": 275,
+   "unattributed_tokens": 10007950,
+   "by_stage": {
+    "review": 66026528,
+    "verify": 123514169,
+    "execute": 0,
+    "other": 43146
+   },
+   "transcripts_with_task": 260,
+   "by_job": {
+    "job-1": 0,
+    "job-2": 0,
+    "job-3": 0,
+    "job-4": 0,
+    "job-5": 0,
+    "job-6": 30272453,
+    "job-7": 159311390
+   },
+   "job_methods": {
+    "time-window": 31,
+    "none": 222,
+    "exact": 22
+   }
+  },
+  "tasks": 13,
+  "tasks_with_run_duration": 13,
+  "runs_timed": 252
+ },
+ "anonymised": "pilot job ids replaced by job-N in date order (FD-0004); no number changed"
+}

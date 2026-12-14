@@ -230,6 +230,16 @@
       "from": "DEFERRED",
       "to": "PROPOSED",
       "note": "Reopened by the HUMAN_OWNER (2026-12-14): multi_round_task_rate 0.692 after the trial with environment failures at 0; analysis refilled, focus on finding spec gaps before dispatch"
+    },
+    {
+      "ts": "2026-12-14T15:17:27+08:00",
+      "proposal": "IP-0006",
+      "from": "CONDITIONAL",
+      "to": "RELEASED",
+      "note": "Human release route on FD-0008: evidence from the pilot's two jobs after the trial (394 comparable main calls, agreement 0.9036)",
+      "release_route": "human_on_evidence",
+      "decision": "FD-0008",
+      "release_mode": "on_merge"
     }
   ]
 }

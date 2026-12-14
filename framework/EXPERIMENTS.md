@@ -13,7 +13,7 @@ Cycle run 2026-12-10 on the pilot project's records. All result files are in `fr
 | IP-0003 | DET-Q-01 questions without recommendation | Proposed; policy part needs HUMAN_OWNER |
 | IP-0004 | DET-OUT-01 command output volume | Accepted on attempt 2 (attempt 1 Rejected); **Conditional** after evaluator hardening (provenance); **Released** on framework trial 1 evidence (FD-0003) |
 | IP-0005 | DET-BOOK-01 bookkeeping | Conditional (replay passed; pilot metric missing) |
-| IP-0006 | manual (HUMAN_OWNER feedback) attribution | Conditional (2 of 4 targets, all guardrails; attempt 1 Rejected) |
+| IP-0006 | manual (HUMAN_OWNER feedback) attribution | Conditional (2 of 4 targets, all guardrails; attempt 1 Rejected); **Released** on the evidence of the pilot's two jobs after the trial (FD-0008, 2026-12-14) |
 
 ## IP-0004 Tool-output summarisation (replay-measured)
 
