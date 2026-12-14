@@ -1,0 +1,38 @@
+{
+  "proposal": "IP-0002",
+  "experiment": "Option E (scope pre-check) by replay on past contracts: stage 2 of the plan agreed with the HUMAN_OWNER on 2026-12-14. Options D (measurement, framework 1.2.6) and F (contract scout) are not part of this spec.",
+  "hypothesis": "Before a contract is dispatched, a script that reads only the contract's Allowed Files and the repository tree of that moment, and lists tracked files that refer by name to what the contract allows to change and are not themselves allowed, lists at least half of the existing files the task later had to change outside its contract, for at least six in ten of the contracts that had such files, with a list short enough to be read at the contract step.",
+  "data_kind": "replay-measured",
+  "datasets": {
+    "pilot": "pilot project: every task with an executor dispatch in .ai-collab/events.ndjson (79 when this spec was written). Each contract is read as it stood at the last commit of its task file at or before the task's first executor dispatch; when the dispatch predates the file's first commit, at that first commit. That commit is the contract's replay commit."
+  },
+  "replay": {
+    "allowed_entries": "Path-like tokens in the bullet lines of the contract's '## Allowed Files' section: every backticked token that contains '/', '.' or '*' and no space; a bullet without backticks gives its first word. A bare file name after a full path in the same bullet is in that path's directory. '{a,b}' expands to alternatives. An entry matches a path when it equals the path or a trailing part of it at a directory boundary; '*' stays inside one path segment, '**' crosses segments, and a directory entry covers everything under it.",
+    "ground_truth": "For the contract of task T: the files changed by the non-merge commits, on any ref, whose subject starts with T followed by ':' or a space; minus everything under .ai-collab/; minus files that match an allowed entry of the contract at its replay commit; kept only when the file exists in the tree of the replay commit. These are the task's outside files.",
+    "candidate_input": "For each contract the candidate gets the contract text and the tree at the replay commit, nothing later.",
+    "listed_files": "The files the candidate prints by default as needing a decision for that contract. Files it only counts or summarises (for example 'and 30 more') are not listed files.",
+    "baseline": "No pre-check, as the protocol is today: nothing is listed, so both recall metrics and both list-length metrics are 0 and contracts_checked_rate is not applicable (reported as 1.0)."
+  },
+  "metric_definitions": {
+    "outside_file_recall": "outside files that are among the listed files of their own contract, divided by all outside files (micro average over contracts)",
+    "contracts_with_outside_file_hit_rate": "among contracts with at least one outside file, the share where at least one of them is a listed file",
+    "median_listed_files_per_contract": "median number of listed files over all replayed contracts",
+    "p90_listed_files_per_contract": "90th percentile of the number of listed files over all replayed contracts",
+    "contracts_checked_rate": "replayed contracts for which the candidate parsed at least one allowed entry and finished without an error, divided by replayed contracts",
+    "existing_tests_pass_rate": "share of scripts/collab unit tests passing"
+  },
+  "min_samples": 50,
+  "samples": "number of replayed contracts (contracts of the dataset with at least one allowed entry under the rule above)",
+  "targets": [
+    {"metric": "outside_file_recall", "direction": "increase", "min_change": 0.5, "mode": "abs"},
+    {"metric": "contracts_with_outside_file_hit_rate", "direction": "increase", "min_change": 0.6, "mode": "abs"}
+  ],
+  "guardrails": [
+    {"metric": "median_listed_files_per_contract", "max": 15},
+    {"metric": "p90_listed_files_per_contract", "max": 40},
+    {"metric": "contracts_checked_rate", "min": 0.95},
+    {"metric": "existing_tests_pass_rate", "min": 1.0}
+  ],
+  "max_attempts": 2,
+  "note": "Seen before this spec (ground truth only, by the rule above): 79 contracts, 829 allowed entries (10.5 per contract), 812 files changed by the tasks' commits outside .ai-collab/, 45 of them outside the allowed entries, 38 of those existing at the replay commit, in 16 contracts; 27 of the 38 are test files and 11 are source files. 13 dispatches predate their contract's first commit. Also seen: every number in the proposal's 'Evidence' and 'After the trial' sections. Not computed before this spec: any reference search, any list the candidate would print, any list length. The list-length limits come from the contract itself, not from data: a contract holds about 10 allowed entries, so a median list of at most 15 files and a 90th percentile of at most 40 is taken as the length an orchestrator will still read. The replay is a first signal on 38 files; it says whether the list finds the files, not whether stops per task fall. That effect is measured on pilot jobs with the metrics of bench/run_kinds.py and needs its own decision."
+}

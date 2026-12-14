@@ -240,6 +240,13 @@
       "release_route": "human_on_evidence",
       "decision": "FD-0008",
       "release_mode": "on_merge"
+    },
+    {
+      "ts": "2026-12-14T16:27:05+08:00",
+      "proposal": "IP-0002",
+      "from": "PROPOSED",
+      "to": "APPROVED_FOR_EXPERIMENT",
+      "note": "HUMAN_OWNER (2026-12-14): do option E now, before PR 17 is merged; replay only, no job uses it; spec frozen first"
     }
   ]
 }
