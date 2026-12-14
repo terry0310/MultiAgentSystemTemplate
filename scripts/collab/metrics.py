@@ -7,9 +7,10 @@ Usage:
   python scripts/collab/metrics.py show [SNAPSHOT]
 
 Sources (all optional, each recorded under "sources"):
-  .ai-collab/events.ndjson            workflow events
+  .ai-collab/events.ndjson            workflow events; executor runs by kind (section "executor_runs":
+                                      clarification stop, first implementation, rework; stops by reason)
   git log                             commit mix
-  .ai-collab/logs/*.jsonl             `codex exec --json` runs (token usage)
+  .ai-collab/logs/*.jsonl             `codex exec --json` runs (token usage; per run kind when the log is found)
   ~/.claude/projects/<repo>/**.jsonl  Claude Code transcripts (token usage)
   .ai-collab/*DECISIONS.md            question and decision ledgers
 
@@ -33,6 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _collab as C  # noqa: E402
+from event import STOP_REASONS  # noqa: E402  (one vocabulary for the tool that writes it and the one that counts it)
 
 SCHEMA = "collab-metrics/1"
 TASK_RE = re.compile(r"\b(TASK-\d{3,}|TRIAL-\d{3,})\b")
@@ -316,6 +318,45 @@ def collect_ledgers(root: Path) -> dict:
 
 
 # ---------------------------------------------------------------- codex
+def codex_log_record(f: Path):
+    """Usage and item counts of one `codex exec --json` log; None when the file is not such a log."""
+    usage = None
+    failed = False
+    items = collections.Counter()
+    out_bytes = 0
+    max_out = 0
+    for _, ev in C.iter_jsonl(f):
+        if ev is None:
+            continue
+        t = ev.get("type")
+        if t == "turn.completed" and isinstance(ev.get("usage"), dict):
+            usage = ev["usage"]
+        elif t in ("turn.failed", "error"):
+            failed = True
+        elif t == "item.completed" and isinstance(ev.get("item"), dict):
+            it = ev["item"]
+            items[it.get("type")] += 1
+            if it.get("type") == "command_execution":
+                n = len(it.get("aggregated_output") or "")
+                out_bytes += n
+                max_out = max(max_out, n)
+    if usage is None and not items:
+        return None
+    m = TASK_RE.search(f.name)
+    rm = re.search(r"-R(\d+)", f.name)
+    return {
+        "log": f.name, "task": m.group(1) if m else None, "round": int(rm.group(1)) if rm else None,
+        "failed": failed or usage is None,
+        "input": (usage or {}).get("input_tokens", 0),
+        "cached": (usage or {}).get("cached_input_tokens", 0),
+        "output": (usage or {}).get("output_tokens", 0),
+        "reasoning": (usage or {}).get("reasoning_output_tokens", 0),
+        "commands": items.get("command_execution", 0),
+        "file_changes": items.get("file_change", 0),
+        "cmd_output_bytes": out_bytes, "max_cmd_output_bytes": max_out,
+    }
+
+
 def collect_codex(root: Path, since, until, logdir=None) -> dict:
     logdir = Path(logdir) if logdir else C.collab_dir(root) / "logs"
     files = sorted(logdir.glob("*.jsonl")) if logdir.exists() else []
@@ -324,41 +365,9 @@ def collect_codex(root: Path, since, until, logdir=None) -> dict:
         mtime = dt.datetime.fromtimestamp(f.stat().st_mtime).astimezone()
         if not in_window(mtime, since, until):
             continue
-        usage = None
-        failed = False
-        items = collections.Counter()
-        out_bytes = 0
-        max_out = 0
-        for _, ev in C.iter_jsonl(f):
-            if ev is None:
-                continue
-            t = ev.get("type")
-            if t == "turn.completed" and isinstance(ev.get("usage"), dict):
-                usage = ev["usage"]
-            elif t in ("turn.failed", "error"):
-                failed = True
-            elif t == "item.completed" and isinstance(ev.get("item"), dict):
-                it = ev["item"]
-                items[it.get("type")] += 1
-                if it.get("type") == "command_execution":
-                    n = len(it.get("aggregated_output") or "")
-                    out_bytes += n
-                    max_out = max(max_out, n)
-        if usage is None and not items:
-            continue  # not a codex run log
-        m = TASK_RE.search(f.name)
-        rm = re.search(r"-R(\d+)", f.name)
-        runs.append({
-            "log": f.name, "task": m.group(1) if m else None, "round": int(rm.group(1)) if rm else None,
-            "failed": failed or usage is None,
-            "input": (usage or {}).get("input_tokens", 0),
-            "cached": (usage or {}).get("cached_input_tokens", 0),
-            "output": (usage or {}).get("output_tokens", 0),
-            "reasoning": (usage or {}).get("reasoning_output_tokens", 0),
-            "commands": items.get("command_execution", 0),
-            "file_changes": items.get("file_change", 0),
-            "cmd_output_bytes": out_bytes, "max_cmd_output_bytes": max_out,
-        })
+        rec = codex_log_record(f)
+        if rec is not None:  # None: not a codex run log
+            runs.append(rec)
     ok = [r for r in runs if not r["failed"]]
     tot = lambda k: sum(r[k] for r in runs)  # noqa: E731
     per_task = collections.defaultdict(lambda: collections.Counter())
@@ -384,6 +393,185 @@ def collect_codex(root: Path, since, until, logdir=None) -> dict:
         "top_runs": sorted(({k: r[k] for k in ("log", "input", "cached", "output", "commands", "cmd_output_bytes")} for r in ok), key=lambda r: -r["input"])[:8],
         "per_task": {t: dict(v) for t, v in sorted(per_task.items())},
     }
+
+
+# ---------------------------------------------------------------- executor runs
+# IP-0002 option D (framework 1.2.6). The round counters in "events" mix three things: a run that stopped to ask,
+# the first implementation of a task, and rework after it. Here every executor run gets one kind from its exit
+# event, and a stop counts once per run (events.needs_clarification counts every event that carries the words:
+# 17 for the pilot's stops after the trial, where the executor's report.ready and the exit event both say it).
+RUN_START_TYPES = {"agent.dispatched", "task.dispatched", "executor.started"}
+RUN_END_TYPES = {"agent.exited", "agent.completed", "agent.failed"}
+RUN_REPORT_TYPES = {"report.ready", "task.blocked"}  # written by the executor inside its own run
+RUN_STATUS_RE = re.compile(r"\b(NEEDS_CLARIFICATION|REPORT_READY|BLOCKED)\b")
+RUN_OUTCOME = {"NEEDS_CLARIFICATION": "stop", "REPORT_READY": "ready", "BLOCKED": "blocked"}
+RUN_KINDS = ("stop", "first_implementation", "rework", "blocked", "failed", "unknown", "open")
+RUN_REPORT_SLACK = dt.timedelta(minutes=2)  # the executor's last event may land just after the exit event's time
+
+
+def _is_executor_dispatch(ev: dict, etype: str) -> bool:
+    role = str(ev.get("role") or "").upper()
+    if role:
+        return role == "EXECUTOR"
+    return etype == "executor.started" or "executor" in str(ev.get("run") or "").lower()  # older logs carry no role
+
+
+def _stated_status(events):
+    """The `status` field of the first event that has a known one, else the first status word in a summary."""
+    for e in events:
+        s = str(e.get("status") or "").upper()
+        if s in RUN_OUTCOME:
+            return s, "field"
+    for e in events:
+        m = RUN_STATUS_RE.search(str(e.get("summary", "")))
+        if m:
+            return m.group(1), "summary"
+    return None, None
+
+
+def executor_runs(root: Path) -> list:
+    """Every executor run of the event log, in dispatch order, labelled from its exit event.
+
+    outcome  stop / ready / blocked, from the run's status: the exit event (`agent.exited`), else the executor's
+             own `report.ready` written inside the run. Without a status: `failed` after an `agent.failed`,
+             `unknown` after an exit that names none, `open` when the run has no exit event.
+    kind     stop = the run ended NEEDS_CLARIFICATION; first_implementation = the task's first run that ended
+             REPORT_READY; rework = a later one; every other outcome is its own kind.
+    reason   of a stop (scope / spec / other): the exit event's `reason`, else the executor's; None when absent.
+    """
+    path = C.collab_dir(root) / "events.ndjson"
+    runs, ends, reports = {}, collections.defaultdict(list), collections.defaultdict(list)
+    for n, ev in (C.iter_jsonl(path) if path.exists() else ()):
+        if ev is None:
+            continue
+        etype = str(ev.get("type") or ev.get("event") or "")
+        run, task = str(ev.get("run") or ""), str(ev.get("task") or "")
+        if etype in RUN_START_TYPES:
+            if not task or not _is_executor_dispatch(ev, etype):
+                continue
+            run = run or f"{task}-R{ev.get('round')}-executor#{n}"
+            if run not in runs:  # a line repeated by a merge keeps its first copy
+                runs[run] = {"run": run, "task": task, "round": ev.get("round"), "ts": C.parse_ts(ev.get("ts")),
+                             "line": n, "log": ev.get("log")}
+        elif etype in RUN_END_TYPES and run:
+            ends[run].append(ev)
+        elif etype in RUN_REPORT_TYPES and task and str(ev.get("actor")) == "EXECUTOR":
+            reports[task].append(ev)
+    order = list(runs.values())
+    by_task = collections.defaultdict(list)
+    for r in order:
+        by_task[r["task"]].append(r)
+    implemented = set()
+    for r in order:
+        exits = ends.get(r["run"], [])
+        end_ts = [t for t in (C.parse_ts(e.get("ts")) for e in exits) if t]
+        nxt = [x["ts"] for x in by_task[r["task"]] if x["line"] > r["line"] and x["ts"]]
+        hi = max(end_ts) + RUN_REPORT_SLACK if end_ts else None
+        if nxt and (hi is None or min(nxt) < hi):
+            hi = min(nxt)  # the task's next dispatch closes this run's window
+        own = []
+        for e in reports.get(r["task"], []):
+            ts = C.parse_ts(e.get("ts"))
+            if (str(e.get("round")) == str(r["round"]) and ts is not None
+                    and (r["ts"] is None or ts >= r["ts"]) and (hi is None or ts <= hi)):
+                own.append(e)
+        own.reverse()  # the executor's last word first
+        status, how = _stated_status(exits)
+        source = "exit-" + how if status else None
+        if status is None:
+            status, how = _stated_status(own)
+            source = "report-" + how if status else None
+        if status:
+            outcome = RUN_OUTCOME[status]
+        else:
+            outcome = ("failed" if any(str(e.get("type")) == "agent.failed" for e in exits)
+                       else "unknown" if exits else "open")
+        r.update({"outcome": outcome, "status_source": source, "kind": outcome, "reason": None, "reason_source": None,
+                  "stop_phase": None})
+        if outcome == "stop":
+            stated = [(str(e["reason"]).strip().lower(), src) for src, evs in (("exit", exits), ("report", own))
+                      for e in evs if e.get("reason") not in (None, "")]
+            valid = [x for x in stated if x[0] in STOP_REASONS]
+            if stated:
+                r["reason"], r["reason_source"] = (valid or stated)[0]
+            r["stop_phase"] = "after_first_implementation" if r["task"] in implemented else "before_first_implementation"
+        elif outcome == "ready":
+            r["kind"] = "rework" if r["task"] in implemented else "first_implementation"
+            implemented.add(r["task"])
+    return order
+
+
+def collect_executor_runs(root: Path, since, until, logdir=None) -> dict:
+    """Executor runs dispatched in the window, by kind, per task and with the tokens of their Codex logs.
+
+    Kinds use the whole log (a task's first implementation may predate the window). Tokens are joined by the
+    dispatch event's `log` path, else by `<run id>.jsonl`; a run without such a log has no tokens here."""
+    logdir = Path(logdir) if logdir else C.collab_dir(root) / "logs"
+    sel = [r for r in executor_runs(root) if in_window(r["ts"], since, until)]
+    out = {"present": bool(sel)}
+    if not sel:
+        return out
+    for r in sel:
+        log = str(r.get("log") or "")
+        name = re.split(r"[\\/]", log)[-1] if log.endswith(".jsonl") else r["run"] + ".jsonl"
+        f = logdir / name
+        rec = codex_log_record(f) if "#" not in name and f.is_file() else None
+        r["tokens"] = {k: rec[k] for k in ("input", "cached", "output")} if rec else None
+    tasks = sorted({r["task"] for r in sel})
+    n = len(tasks)
+    by_kind = collections.Counter(r["kind"] for r in sel)
+    per_task = {t: collections.Counter() for t in tasks}
+    for r in sel:
+        per_task[r["task"]]["runs"] += 1
+        per_task[r["task"]][r["kind"]] += 1
+    stops = [r for r in sel if r["kind"] == "stop"]
+    by_reason = collections.Counter(r["reason"] if r["reason"] in STOP_REASONS else "unrecorded" if r["reason"] is None else "invalid"
+                                    for r in stops)
+    recorded = sum(by_reason[k] for k in STOP_REASONS)
+    stops_by_task = collections.Counter(r["task"] for r in stops)
+    total_in = sum(r["tokens"]["input"] for r in sel if r["tokens"])
+    tok = {}
+    for kind in RUN_KINDS:
+        rs = [r for r in sel if r["kind"] == kind]
+        logged = [r["tokens"] for r in rs if r["tokens"]]
+        if rs:
+            tok[kind] = {"runs": len(rs), "runs_with_log": len(logged),
+                         "input_tokens": sum(t["input"] for t in logged), "cached_input_tokens": sum(t["cached"] for t in logged),
+                         "output_tokens": sum(t["output"] for t in logged),
+                         "input_share": round(sum(t["input"] for t in logged) / total_in, 4) if total_in else None,
+                         "median_input_per_run": C.median(t["input"] for t in logged) if logged else None}
+    out.update({
+        "rule": ("one kind per executor run, from its exit event: stop = ended NEEDS_CLARIFICATION; first_implementation = the "
+                 "task's first run that ended REPORT_READY; rework = a later one; blocked / failed / unknown / open otherwise"),
+        "runs": len(sel),
+        "tasks": n,  # tasks with at least one executor run dispatched in the window
+        "by_kind": {k: by_kind[k] for k in RUN_KINDS if by_kind[k] or k in RUN_KINDS[:3]},
+        "stops": {
+            "runs": len(stops),
+            "before_first_implementation": sum(1 for r in stops if r["stop_phase"] == "before_first_implementation"),
+            "after_first_implementation": sum(1 for r in stops if r["stop_phase"] == "after_first_implementation"),
+            "tasks_with_stop": len(stops_by_task),
+            "max_per_task": max(stops_by_task.values()) if stops_by_task else 0,
+            "by_reason": {k: by_reason[k] for k in STOP_REASONS + ("unrecorded", "invalid") if by_reason[k] or k in STOP_REASONS},
+            "reason_sources": dict(collections.Counter(r["reason_source"] or "none" for r in stops)),
+        },
+        "stops_per_task": round(len(stops) / n, 3),
+        # Per reason only when every stop carries a valid one: a partial split would understate each reason.
+        "stops_per_task_by_reason": ({k: round(by_reason[k] / n, 3) for k in STOP_REASONS}
+                                     if stops and recorded == len(stops) else None),
+        "stop_reason_recorded_rate": round(recorded / len(stops), 4) if stops else None,
+        "rework_runs_per_task": round(by_kind["rework"] / n, 3),
+        "runs_per_task": round(len(sel) / n, 3),
+        "tasks_with_stop_rate": round(len(stops_by_task) / n, 3),
+        "single_run_task_rate": round(sum(1 for c in per_task.values() if c["runs"] == 1 and c["first_implementation"] == 1) / n, 3),
+        "status_sources": dict(collections.Counter(r["status_source"] or "none" for r in sel)),
+        "tokens": {"source": "codex exec --json logs, joined by the run's log path or run id",
+                   "runs_with_log": sum(1 for r in sel if r["tokens"]), "input_tokens": total_in, "by_kind": tok},
+        "per_task": {t: dict(c) for t, c in per_task.items()},
+        "per_run": [{"run": r["run"], "task": r["task"], "round": r["round"], "kind": r["kind"], "stop_phase": r["stop_phase"],
+                     "reason": r["reason"], "input_tokens": r["tokens"]["input"] if r["tokens"] else None} for r in sel],
+    })
+    return out
 
 
 # ---------------------------------------------------------------- claude
@@ -547,6 +735,7 @@ def collect(args) -> dict:
         "git": collect_git(root, since, until),
         "ledgers": collect_ledgers(root),
         "codex": collect_codex(root, since, until, args.codex_logs),
+        "executor_runs": collect_executor_runs(root, since, until, args.codex_logs),
     }
     snap["claude"] = collect_claude(root, args.claude_dir or ["auto"], since, until,
                                     global_q=snap["ledgers"].get("question_ids_distinct", 0) > 0)
@@ -578,6 +767,14 @@ def show(snap: dict) -> str:
                      f"mean_dispatch={e.get('mean_dispatch_per_task')} needs_clarification={e.get('needs_clarification')} failures={e.get('failure_keywords')}")
         lines.append(f"events: n={e.get('events')} types={e.get('event_types_distinct')} aliases={len(e.get('event_types_alias_used', []))} "
                      f"bad_ts={e.get('placeholder_or_bad_ts')} backwards_ts={e.get('ts_backwards_over_1min')} parse_errors={e.get('parse_errors')}")
+    er = snap.get("executor_runs") or {}
+    if er.get("present"):
+        st, tk = er["stops"], er["tokens"]["by_kind"]
+        share = "/".join(fmt((tk.get(k) or {}).get("input_share")) for k in RUN_KINDS[:3])
+        lines.append(f"executor runs: n={er['runs']} tasks={er['tasks']} kinds={er['by_kind']} stops/task={er['stops_per_task']} "
+                     f"(before first implementation {st['before_first_implementation']}, reasons {st['by_reason']}) "
+                     f"rework/task={er['rework_runs_per_task']} single-run tasks={fmt(er['single_run_task_rate'])} "
+                     f"input share stop/first/rework={share}")
     if g.get("present"):
         lines.append(f"git: {g.get('kinds')} collab/code={g.get('collab_to_code_ratio')}")
     if l:

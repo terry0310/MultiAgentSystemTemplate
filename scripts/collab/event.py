@@ -12,6 +12,10 @@ unknown types unless --allow-new, marks the line as its own (`"via":"event.py"`)
 and appends it atomically. Write the event when the action has happened; to
 record a plan, use STATE.md instead.
 
+An event that states a clarification stop (`--set status=NEEDS_CLARIFICATION`)
+must say why: `--set reason=scope|spec|other`. A `report.ready` or `agent.exited`
+whose summary says NEEDS_CLARIFICATION is refused without the `status` field.
+
 `check` reports parse errors, unparseable timestamps, unknown or alias types and
 missing required fields (the anomalies), and counts hand-written lines: lines
 without the mark that come after the first marked line of the file (older lines
@@ -36,6 +40,11 @@ REQUIRED = ("ts", "type", "actor", "summary")
 # events with printf, and nothing in the log told those lines from the tool's.
 VIA_KEY, VIA = "via", "event.py"
 ACTORS = {"ORCHESTRATOR", "EXECUTOR", "REVIEWER", "VERIFIER", "SCRIBE", "HUMAN_OWNER", "IMPROVER", "EVALUATOR", "SYSTEM"}
+# A clarification stop says why it stopped (framework 1.2.6, IP-0002 option D), so metrics.py can count scope
+# conflicts and undecided behaviour separately without anyone reading the decisions afterwards.
+STOP_STATUS = "NEEDS_CLARIFICATION"
+STOP_REASONS = ("scope", "spec", "other")
+RUN_END_TYPES = {"report.ready", "agent.exited"}  # the executor's own event and the orchestrator's exit event
 
 
 def vocabulary(root: Path):
@@ -52,7 +61,8 @@ def coerce(value: str):
 
 
 def build_event(root: Path, etype: str, summary: str, actor: str, task=None, job=None, rnd=None,
-                extra=None, allow_new=False, ts=None) -> dict:
+                extra=None, allow_new=False, ts=None, stop_rule=True) -> dict:
+    """`stop_rule=False` skips the reason-code rule: for replaying events written before it existed."""
     types, aliases = vocabulary(root)
     original = etype
     etype = aliases.get(etype, etype)
@@ -73,6 +83,13 @@ def build_event(root: Path, etype: str, summary: str, actor: str, task=None, job
         if k in REQUIRED or k == VIA_KEY:
             raise ValueError(f"--set may not override '{k}'")
         ev[k] = v
+    status = ev.get("status")
+    if stop_rule and etype in RUN_END_TYPES and status is None and STOP_STATUS in ev["summary"]:
+        raise ValueError(f"the summary says {STOP_STATUS}: add --set status={STOP_STATUS} --set reason=<{'|'.join(STOP_REASONS)}>, "
+                         "or --set status=<the run's real status> when it did not stop")
+    if stop_rule and status == STOP_STATUS and ev.get("reason") not in STOP_REASONS:
+        raise ValueError(f"a {STOP_STATUS} stop needs --set reason=<{'|'.join(STOP_REASONS)}> (scope: the change needs a file "
+                         "outside Allowed Files; spec: a behaviour is undecided or two decisions conflict; other: say what in the summary)")
     if original != etype:
         ev["alias_of"] = original
     ev[VIA_KEY] = VIA

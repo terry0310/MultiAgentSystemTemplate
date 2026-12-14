@@ -69,7 +69,12 @@ work, not to redo it.
   or weakening tests.
 - If the requirements are ambiguous or contradict the code you find: STOP.
   Write your report with status `NEEDS_CLARIFICATION` and list the questions.
-  A wrong guess costs more than a paused task.
+  A wrong guess costs more than a paused task. Give the stop one reason code
+  in the report's `Stop Reason` field: `scope` (the change needs a file
+  outside Allowed Files, such as an existing test or a fixture), `spec` (a
+  behaviour is not decided, or two recorded decisions, or the contract and
+  the code or design, conflict) or `other`. If both apply, write the one that
+  stopped you first.
 - Run every command in Required Verification. Anything you did not run is
   reported as `NOT RUN` with a reason — never as passed. Do not add a full
   test suite run that the contract leaves to the verifier; other executors
@@ -115,7 +120,10 @@ worktree. Its limits are part of your contract, not an obstacle to solve.
    "<summary>" --actor EXECUTOR --task TASK-XXX --round N` (it takes the time
    from the system clock; never type a timestamp), and commit them on your
    branch when git writes are allowed. Do not write to the main worktree's event log; the merge combines
-   them.
+   them. Your `report.ready` event carries the report's status: add `--set
+   status=REPORT_READY` (or `BLOCKED`), and for a stop `--set
+   status=NEEDS_CLARIFICATION --set reason=<scope|spec|other>` with the word
+   from `Stop Reason`; `event.py` refuses a stop without a reason.
 3. Set your task file status to `REPORT_READY` (or `BLOCKED` /
    `NEEDS_CLARIFICATION`). If the task file is outside your worktree and you
    cannot modify it (for example, it lives in another repository's main

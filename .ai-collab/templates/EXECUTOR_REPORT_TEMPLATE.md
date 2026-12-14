@@ -28,6 +28,16 @@ EXECUTOR
 
 REPORT_READY / BLOCKED / NEEDS_CLARIFICATION
 
+## Stop Reason
+
+N/A (status is not NEEDS_CLARIFICATION) / scope / spec / other
+
+<!-- One word, only for NEEDS_CLARIFICATION; the same word goes on your report.ready event.
+     scope = the change needs a file outside Allowed Files (code, an existing test, a fixture).
+     spec  = a behaviour is not decided, or two recorded decisions, or the contract and the code or design, conflict.
+     other = anything else; say what under Blockers.
+     If both scope and spec apply, write the one that stopped you first and list the other under Blockers. -->
+
 ## Commit Status
 
 Committed by executor / Left uncommitted for the orchestrator (git writes denied) / N/A
