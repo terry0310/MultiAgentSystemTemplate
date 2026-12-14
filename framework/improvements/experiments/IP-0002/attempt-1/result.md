@@ -2,7 +2,7 @@
 
 Verdict: **Accepted**
 
-- Evaluated: 2026-12-14T16:49:41+08:00 by `scripts/collab/evaluate.py` (rules only; no model)
+- Evaluated: 2026-12-14T17:01:18+08:00 by `scripts/collab/evaluate.py` (rules only; no model)
 - Data kind: replay-measured; samples 79 (min 50)
 - Spec frozen: True (`889fd32a9879`); provenance on trusted ref main: True
 

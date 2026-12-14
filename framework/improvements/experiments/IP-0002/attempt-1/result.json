@@ -72,7 +72,7 @@
   "data_kind": "replay-measured",
   "proposal": "IP-0002",
   "attempt": 1,
-  "evaluated_at": "2026-12-14T16:49:41+08:00",
+  "evaluated_at": "2026-12-14T17:01:18+08:00",
   "evaluator": "scripts/collab/evaluate.py",
   "spec_sha256": "889fd32a9879605e94bf3c0f70f24cfe2d81a57b44cf8bde0aeab528214da495",
   "spec_frozen": true,
