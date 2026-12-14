@@ -1322,6 +1322,246 @@ class ExecutorRunKindTests(unittest.TestCase):
         self.assertFalse(detect.fires(detect.value_of({"executor_runs": {"present": False}}, clar["metric"]), clar["op"], clar["threshold"]))
 
 
+class ContractCheckTests(unittest.TestCase):
+    """IP-0002 option E: the scope pre-check of a contract and its replay on past contracts."""
+
+    CONTRACT = "\n".join([
+        "# TASK-001", "", "## Objective", "", "- `lib/ignored/elsewhere.dart` is not an allowed entry", "",
+        "## Allowed Files", "", "In the worktree `H:\\x\\.worktrees\\TASK-001`:", "",
+        "- `lib/reader/reader_screen.dart`、`reader_panel.dart`（only the new parameter `ReaderPanel`）",
+        "- `lib/ui/tokens.dart`: constants only",
+        "- `test/reader/new_*_test.dart` (new files), `scripts/{tool,gen}.py`",
+        "- `web/**`",
+        "- docs/reader.md and nothing else",
+        "- `lib/ui/tokens.dart` again",
+        "", "## Forbidden Files", "", "- `lib/app/home.dart`", "", "## Round 2", "", "- `lib/late/added.dart`", ""])
+
+    FILES = {
+        "lib/reader/reader_screen.dart": "class ReaderScreen {}\n",
+        "lib/reader/reader_panel.dart": "import 'reader_screen.dart';\n",
+        "lib/ui/tokens.dart": "const a = 1;\n",
+        "lib/app/home.dart": "import 'package:x/reader/reader_screen.dart';\nimport 'package:x/ui/tokens.dart';\n",
+        "lib/app/other.dart": "import 'package:x/ui/tokens.dart';\n",
+        "lib/app/my_reader_screen.dart": "// part of my_reader_screen.dart, about the reader_screen\n",
+        "test/reader/reader_screen_test.dart": "import 'package:x/reader/reader_screen.dart';\n",
+        "test/reader/new_thing_test.dart": "import 'package:x/reader/reader_screen.dart';\n",
+        "test/app/home_test.dart": "import 'package:x/ui/tokens.dart';\n",
+        "docs/reader.md": "See reader_screen.dart.\n",
+        "docs/design.md": "The file `lib/reader/reader_screen.dart` draws the page; docs/reader.md says how.\n",
+        "scripts/tool.py": "X = 1\n",
+        "scripts/run.py": "import os\nimport tool as T\n",
+        "scripts/attr.py": "import os\nx = self.tool\ny = 'tool'\n",
+        "scripts/pkg.py": "from tool.sub import x\n",
+        "web/app.js": "export const a = 1;\n",
+        "server/main.js": "const a = require('../web/app');\n",
+        ".ai-collab/tasks/TASK-001.md": None,  # the contract itself: never searched
+    }
+
+    def _repo(self, td):
+        root = Path(td) / "proj"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+        for rel, body in self.FILES.items():
+            f = root / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(self.CONTRACT if body is None else body, encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "base")
+        return root
+
+    def test_allowed_entries_and_matching(self):
+        import contract_check as K
+        entries = K.allowed_entries(self.CONTRACT)
+        self.assertEqual(entries, [
+            "lib/reader/reader_screen.dart", "lib/reader/reader_panel.dart", "lib/ui/tokens.dart",
+            "test/reader/new_*_test.dart", "scripts/tool.py", "scripts/gen.py", "web/**", "docs/reader.md"])
+        self.assertEqual(sum(len(K.bullet_entries(b)) for b in K.section_bullets(self.CONTRACT)), 9)  # tokens.dart twice
+        allowed = K.Allowed(entries)
+        for path in ("lib/reader/reader_screen.dart", "core/client/lib/reader/reader_screen.dart", "web/a/b/c.js",
+                     "test/reader/new_thing_test.dart", "pkg/docs/reader.md"):
+            self.assertIn(path, allowed, path)
+        for path in ("lib/reader/my_reader_screen.dart", "lib/reader/reader_screen.dart.bak", "xlib/ui/tokens.dart",
+                     "test/reader/sub/new_thing_test.dart", "test/reader/reader_screen_test.dart", "website/app.js",
+                     "lib/app/home.dart", "lib/late/added.dart"):
+            self.assertNotIn(path, allowed, path)
+        self.assertIn("lib/features/reader/deep/x.dart", K.Allowed(["lib/features/reader/"]))  # a directory covers its files
+        self.assertIn("a/lib/features/reader/x.dart", K.Allowed(["features/reader"]))
+        self.assertNotIn("lib/features/reader_x/x.dart", K.Allowed(["features/reader"]))
+        self.assertEqual(K.allowed_entries("# T\n\n## Allowed Files\n\nNone yet.\n"), [])
+        # A name without its extension counts only where a module is named: not as an import alias, not for a document.
+        index = K.NameIndex(["docs/reader.md", "scripts/metrics.py", "lib/ui/tokens.dart"])
+        self.assertEqual(index.referenced("import '../reader/flow_test.dart' as reader;\nimport numpy as metrics\n"
+                                          "import 'x.dart' as tokens;\nimport 'package:x/tokens/all.dart';\nself.metrics = 1\n"), set())
+        self.assertEqual(index.referenced("import metrics as M\nSee docs/reader.md.\nimport 'package:x/ui/tokens.dart' as t;\n"),
+                         {"docs/reader.md", "scripts/metrics.py", "lib/ui/tokens.dart"})
+        self.assertEqual(K.kind_of("core/client/integration_test/flow.dart"), "test")
+        self.assertEqual(K.kind_of("src/FooTest.java"), "test")
+        self.assertEqual(K.kind_of("lib/contest/latest.dart"), "source")
+        self.assertEqual(K.kind_of("docs/reader.md"), "doc")
+
+    def test_check_lists_files_that_refer_to_allowed_files(self):
+        import contract_check as K
+        with tempfile.TemporaryDirectory() as td:
+            root = self._repo(td)
+            res = K.check(root, self.CONTRACT, "HEAD")
+            self.assertEqual(sorted(res["targets"]), [
+                "docs/reader.md", "lib/reader/reader_panel.dart", "lib/reader/reader_screen.dart", "lib/ui/tokens.dart",
+                "scripts/tool.py", "test/reader/new_thing_test.dart", "web/app.js"])
+            self.assertEqual(res["entries_without_file"], ["scripts/gen.py"])
+            rows = {r["path"]: r for r in res["referrers"]}
+            # Tests first (the one named after an allowed file leads), then other files by how unshared their
+            # references are, documents last. Allowed files, the contract folder and near-names are not there.
+            self.assertEqual([r["path"] for r in res["referrers"]], [
+                "test/reader/reader_screen_test.dart", "test/app/home_test.dart",
+                "scripts/run.py", "server/main.js", "lib/app/home.dart", "lib/app/other.dart", "docs/design.md"])
+            self.assertTrue(rows["test/reader/reader_screen_test.dart"]["named_after"])
+            self.assertEqual(rows["lib/app/home.dart"]["refers_to"], ["lib/reader/reader_screen.dart", "lib/ui/tokens.dart"])
+            self.assertEqual(rows["docs/design.md"]["refers_to"], ["docs/reader.md", "lib/reader/reader_screen.dart"])
+            self.assertEqual(rows["scripts/run.py"]["refers_to"], ["scripts/tool.py"])  # `import tool`, not `self.tool`
+            self.assertEqual(rows["server/main.js"]["refers_to"], ["web/app.js"])
+            # reader_screen.dart: panel, new test (both allowed), home, its test, reader.md (allowed), design.md
+            self.assertEqual(res["fan_in"]["lib/reader/reader_screen.dart"], 6)
+            self.assertEqual(res["listed"], res["referrers"])
+            self.assertEqual(res["not_listed"], {})
+
+            short = K.check(root, self.CONTRACT, "HEAD", limit=3)  # room is kept for files that are not tests
+            self.assertEqual([r["path"] for r in short["listed"]],
+                             ["test/reader/reader_screen_test.dart", "test/app/home_test.dart", "scripts/run.py"])
+            self.assertEqual(short["not_listed"], {"source": 3, "doc": 1})
+            self.assertEqual([r["kind"] for r in K._pick([{"kind": "test"}] * 20 + [{"kind": "source"}] * 20, 15)],
+                             ["test"] * 10 + ["source"] * 5)
+            self.assertEqual(len(K._pick([{"kind": "test"}] * 20 + [{"kind": "source"}] * 2, 15)), 15)
+
+            # Only the commit is read: a later file is not seen at the old commit, and the working tree never is.
+            (root / "lib" / "app" / "late.dart").write_text("import 'package:x/ui/tokens.dart';\n", encoding="utf-8")
+            self.assertNotIn("lib/app/late.dart", [r["path"] for r in K.check(root, self.CONTRACT, "HEAD")["referrers"]])
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "late")
+            self.assertIn("lib/app/late.dart", [r["path"] for r in K.check(root, self.CONTRACT, "HEAD")["referrers"]])
+            self.assertNotIn("lib/app/late.dart", [r["path"] for r in K.check(root, self.CONTRACT, "HEAD~1")["referrers"]])
+
+    def test_command_line(self):
+        import contextlib
+        import io
+        import contract_check as K
+        with tempfile.TemporaryDirectory() as td:
+            root = self._repo(td)
+            with mock.patch.object(K.C, "repo_root", return_value=root):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(K.main(["TASK-001", "--limit", "2"]), 0)
+                out = buf.getvalue()
+                self.assertIn("8 allowed entries cover 7 tracked files; 1 entries match no tracked file", out)
+                self.assertIn("no tracked file: scripts/gen.py", out)
+                self.assertIn("7 tracked files refer to them by name and are not allowed; 2 listed.", out)
+                self.assertIn("test   test/reader/reader_screen_test.dart", out)
+                self.assertIn("Not listed: 5 more (1 doc, 3 source, 1 test)", out)
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    self.assertEqual(K.main(["TASK-001", "--json"]), 0)
+                self.assertEqual(len(json.loads(buf.getvalue())["listed"]), 7)
+                empty = root / "empty.md"
+                empty.write_text("# T\n\n## Allowed Files\n\nNone.\n", encoding="utf-8")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(K.main(["TASK-009"]), 2)  # no such contract
+                    self.assertEqual(K.main(["TASK-001", "--contract", str(empty)]), 2)  # nothing allowed
+                    self.assertEqual(K.main(["TASK-001", "--rev", "no-such-rev"]), 2)
+
+    def test_replay_bench(self):
+        import contextlib
+        import io
+        import contract_replay as R
+
+        def commit(root, msg, hhmm):
+            when = f"2026-12-01T{hhmm}:00+08:00"
+            env = dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
+            subprocess.run(["git", *GIT_ID, "-C", str(root), "add", "-A"], check=True, capture_output=True)
+            subprocess.run(["git", *GIT_ID, "-C", str(root), "commit", "-q", "-m", msg], check=True, capture_output=True, env=env)
+
+        def write(root, rel, body):
+            f = root / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(body, encoding="utf-8")
+
+        def contract(*entries):
+            return "# T\n\n## Allowed Files\n\n" + "".join(f"- `{e}`\n" for e in entries) + "\n## Report\n\n- `lib/zzz.dart`\n"
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "proj"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+            ev = lambda hhmm, task, **extra: json.dumps(dict({  # noqa: E731
+                "ts": f"2026-12-01T{hhmm}:00+08:00", "type": "agent.dispatched", "actor": "ORCHESTRATOR", "role": "EXECUTOR",
+                "task": task, "round": 1, "run": f"{task}-R1-executor", "summary": "d"}, **extra))
+            write(root, ".ai-collab/events.ndjson", "\n".join([
+                ev("09:30", "TASK-002"), ev("11:00", "TASK-001"), ev("11:05", "TASK-001", run="TASK-001-R1-reviewer", role="REVIEWER"),
+                ev("11:30", "TASK-001", run="TASK-001-R2-executor", round=2), ev("14:00", "TASK-003")]) + "\n")
+            write(root, "lib/a.dart", "class A {}\n")
+            write(root, "lib/b.dart", "import 'a.dart';\n")
+            write(root, "test/a_test.dart", "import '../lib/a.dart';\n")
+            write(root, "test/b_test.dart", "import '../lib/b.dart';\n")
+            write(root, "README.md", "readme\n")
+            commit(root, "base", "09:00")
+            write(root, ".ai-collab/tasks/TASK-001.md", contract("lib/a.dart"))
+            commit(root, "collab: TASK-001 contract draft", "10:00")
+            write(root, ".ai-collab/tasks/TASK-001.md", contract("lib/a.dart", "test/a_new_test.dart"))
+            commit(root, "collab: TASK-001 contract approved", "10:30")
+            for rel in ("lib/a.dart", "lib/b.dart", "test/a_test.dart", "README.md"):
+                write(root, rel, (root / rel).read_text(encoding="utf-8") + "// changed\n")
+            write(root, "test/a_new_test.dart", "import '../lib/a.dart';\n")
+            write(root, "lib/c.dart", "import 'a.dart';\n")  # outside, but new: no pre-check could have listed it
+            write(root, ".ai-collab/reports/TASK-001-R1-EXECUTOR-REPORT.md", "report\n")
+            commit(root, "TASK-001: implement", "12:00")
+            write(root, ".ai-collab/tasks/TASK-001.md", contract("lib/a.dart", "test/a_new_test.dart", "test/a_test.dart", "lib/b.dart"))
+            commit(root, "collab: TASK-001 allowed files widened after the stop", "12:30")  # after the dispatch: not the replayed contract
+            write(root, ".ai-collab/tasks/TASK-002.md", contract("lib/b.dart"))
+            commit(root, "collab: TASK-002 contract", "13:00")  # its dispatch (09:30) is older than this first commit
+            write(root, "lib/b.dart", "import 'a.dart';\n// again\n")
+            commit(root, "TASK-002 R1: change", "13:30")
+            write(root, "lib/zzz.dart", "z\n")
+            commit(root, "TASK-0010: another task whose ID starts the same way", "13:40")
+            write(root, ".ai-collab/tasks/TASK-003.md", "# T\n\n## Allowed Files\n\nTo be decided.\n")
+            commit(root, "collab: TASK-003 contract", "13:50")
+
+            rows = R.ground_truth(root)
+            by = {r["task"]: r for r in rows}
+            self.assertEqual([r["task"] for r in rows], ["TASK-002", "TASK-001", "TASK-003"])
+            self.assertEqual(by["TASK-001"]["entries"], ["lib/a.dart", "test/a_new_test.dart"])
+            self.assertEqual(by["TASK-001"]["outside_all"], ["README.md", "lib/b.dart", "lib/c.dart", "test/a_test.dart"])
+            self.assertEqual(by["TASK-001"]["outside"], ["README.md", "lib/b.dart", "test/a_test.dart"])
+            self.assertTrue(by["TASK-002"]["dispatch_predates_contract"])
+            self.assertEqual(by["TASK-002"]["outside_all"], [])
+            self.assertEqual(R.truth_summary(rows), {
+                "tasks_with_executor_dispatch": 3, "replayed_contracts": 2, "allowed_entries": 3, "distinct_allowed_entries": 3,
+                "files_changed_outside_collab": 7, "outside_allowed_entries": 4, "outside_existing_at_replay_commit": 3,
+                "contracts_with_outside_file": 1, "outside_test_files": 1, "outside_other_files": 2,
+                "dispatches_before_first_contract_commit": 1})
+
+            out = Path(td) / "attempt"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.main(["--repo", str(root), "--out", str(out), "--no-tests"]), 0)
+            cand = json.loads((out / "candidate.json").read_text(encoding="utf-8"))
+            self.assertEqual(cand, {
+                "samples": 2, "outside_file_recall": 0.6667, "contracts_with_outside_file_hit_rate": 1.0,
+                "median_listed_files_per_contract": 1.5, "p90_listed_files_per_contract": 2, "contracts_checked_rate": 1.0,
+                "existing_tests_pass_rate": None})
+            base = json.loads((out / "baseline.json").read_text(encoding="utf-8"))
+            self.assertEqual((base["samples"], base["outside_file_recall"], base["contracts_with_outside_file_hit_rate"],
+                              base["median_listed_files_per_contract"], base["contracts_checked_rate"]), (2, 0.0, 0.0, 0, 1.0))
+            det = json.loads((out / "details.json").read_text(encoding="utf-8"))
+            t1 = next(p for p in det["per_contract"] if p["task"] == "TASK-001")
+            self.assertEqual({o["path"]: (o["listed"], o["rank"]) for o in t1["outside"]},
+                             {"README.md": (False, None), "lib/b.dart": (True, 2), "test/a_test.dart": (True, 1)})
+            self.assertEqual(t1["outside_not_existing_at_replay"], ["lib/c.dart"])
+            self.assertEqual(det["missed"], {"not_a_referrer": 1, "referrer_below_the_limit": 0, "by_kind": {"doc": 1}})
+            self.assertFalse(next(p for p in det["per_contract"] if p["task"] == "TASK-003")["replayed"])
+            # With a list of one file per contract, the file below the limit is counted, not listed.
+            R.replay(root, rows, 1)
+            self.assertEqual(R.metrics_of(rows, 1.0)["outside_file_recall"], 0.3333)
+            # A contract the candidate cannot check lowers contracts_checked_rate instead of stopping the replay.
+            with mock.patch.object(R.K, "check", side_effect=RuntimeError("boom")):
+                R.replay(root, rows, 15)
+            self.assertEqual(R.metrics_of(rows, 1.0)["contracts_checked_rate"], 0.0)
+
+
 class MetricsTests(unittest.TestCase):
     def test_events_and_question_protocol(self):
         with tempfile.TemporaryDirectory() as td:
