@@ -100,6 +100,51 @@ class EventTests(unittest.TestCase):
         self.assertEqual(res["alias_types"], {"merge.done": 1})
         self.assertEqual(len(res["bad_ts"]), 1)
 
+    def test_tool_lines_are_marked_and_hand_written_lines_counted(self):
+        """Framework 1.2.5 (IP-0005): `add` marks its lines; lines without the mark after the first marked
+        line are hand-written, older ones predate the mark; --strict fails on them."""
+        path = self.root / ".ai-collab" / "events.ndjson"
+        hand = '{"ts":"2026-12-01T10:00:00+08:00","type":"note","actor":"ORCHESTRATOR","summary":"%s"}\n'
+        path.write_text(hand % "before the mark", encoding="utf-8")
+        ev = event.build_event(self.root, "note", "tool", "ORCHESTRATOR")
+        self.assertEqual(ev["via"], "event.py")
+        with self.assertRaises(ValueError):
+            event.build_event(self.root, "note", "x", "ORCHESTRATOR", extra={"via": "event.py"})
+        event.append(path, ev)
+        res = event.check(self.root, path)
+        self.assertEqual((res["tool_written"], res["hand_written"], res["lines_since_mark"], res["anomalies"]), (1, [], 1, 0))
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(hand % "after the mark")
+            fh.write("{not json\n")
+        event.append(path, event.build_event(self.root, "note", "tool again", "ORCHESTRATOR"))
+        res = event.check(self.root, path)
+        self.assertEqual((res["tool_written"], res["hand_written"], res["lines_since_mark"]), (2, [3, 4], 4))
+        self.assertEqual(res["anomalies"], 1)  # the unparseable line only: a hand-written line is not an anomaly
+
+    def test_strict_fails_on_hand_written_lines_alone(self):
+        import contextlib
+        import io
+        path = self.root / ".ai-collab" / "events.ndjson"
+        event.append(path, event.build_event(self.root, "note", "tool", "ORCHESTRATOR"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(event.main(["check", "--file", str(path), "--strict"]), 0)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write('{"ts":"2026-12-01T10:00:00+08:00","type":"note","actor":"ORCHESTRATOR","summary":"by hand"}\n')
+        res = event.check(self.root, path)
+        self.assertEqual((res["anomalies"], res["hand_written"]), (0, [2]))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            loose = event.main(["check", "--file", str(path)])
+            strict = event.main(["check", "--file", str(path), "--strict"])
+        self.assertEqual((loose, strict), (0, 1))
+        self.assertIn("hand_written=1 (lines 2)", out.getvalue())
+
+    def test_vocabulary_additions_of_1_2_5(self):
+        """Types the pilot's orchestrator needed after the trial (IP-0005, HUMAN_OWNER 2026-12-14)."""
+        for t in ("verification.ready", "human.feedback", "cleanup.done", "arbitration.done", "branch.created", "task.updated"):
+            self.assertEqual(event.build_event(self.root, t, "x", "ORCHESTRATOR")["type"], t)
+        self.assertEqual(event.build_event(self.root, "close.push", "x", "ORCHESTRATOR")["type"], "branch.pushed")
+        self.assertEqual(event.build_event(self.root, "task.drafted", "x", "ORCHESTRATOR")["type"], "task.created")
+
 
 class SummarizeTests(unittest.TestCase):
     def test_short_output_passes_through(self):
@@ -902,12 +947,46 @@ class MeasurementGapTests(unittest.TestCase):
     def test_bookkeeping_fix_rule_names_a_record(self):
         fixes = ["collab: JOB-1 fix UD-0186 and STATE text lost to shell expansion", "collab: handoff 路徑字元修正",
                  "collab: 修正事件時間", "collab: 更正事件時間（先前寫成估計值）", "collab: STATE 修正 TASK-059 狀態文字",
-                 "collab: TASK-022 派工；修正 WORKTREES 的列", "collab: corrected event times"]
+                 "collab: TASK-022 派工；修正 WORKTREES 的列", "collab: corrected event times",
+                 "collab: STATE question number fix"]  # 1.2.5: the record named further from a closing fix word
         others = ["collab: AC16 驗收未通過（9 項修正）", "collab: D-0187；TASK-051 合約（P3 修正與建置錯誤處理）",
                   "collab: 記錄 D-0068（更正查字設計的兩個錯誤例子）", "collab: 記錄 D-0020，新增修正任務 TASK-004",
-                  "collab: framework preflight fix", "collab: TASK-079 fix loop round 2", "TASK-001 fix STATE parser"]
+                  "collab: framework preflight fix", "collab: TASK-079 fix loop round 2", "TASK-001 fix STATE parser",
+                  "collab: CONTEXT digest AC15 feedback and fix tasks"]  # 1.2.5: product fix tasks, not a record fix
         self.assertEqual([s for s in fixes if not metrics.BOOKKEEPING_FIX_RE.search(s)], [])
         self.assertEqual([s for s in others if metrics.BOOKKEEPING_FIX_RE.search(s)], [])
+
+    def test_event_tool_written_rate_counts_from_the_first_marked_line(self):
+        """DET-EVT-03 input (1.2.5): lines before event.py marked its own are not judged; no rate below 50 lines."""
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            path = root / ".ai-collab" / "events.ndjson"
+            hand = {"ts": "2026-12-01T10:00:00+08:00", "type": "note", "actor": "ORCHESTRATOR", "summary": "a"}
+            tool = dict(hand, via="event.py")
+            path.write_text((json.dumps(hand) + "\n") * 30 + (json.dumps(tool) + "\n") * 10, encoding="utf-8")
+            ev = metrics.collect_events(root, None, None)
+            self.assertEqual(ev["event_writer_counts"], {"lines_since_mark": 10, "tool_written": 10, "hand_written": 0})
+            self.assertIsNone(ev["event_tool_written_rate"])
+            path.write_text((json.dumps(hand) + "\n") * 30 + (json.dumps(tool) + "\n") * 45 + (json.dumps(hand) + "\n") * 15, encoding="utf-8")
+            ev = metrics.collect_events(root, None, None)
+            self.assertEqual(ev["event_writer_counts"], {"lines_since_mark": 60, "tool_written": 45, "hand_written": 15})
+            self.assertEqual(ev["event_tool_written_rate"], 0.75)
+            self.assertEqual(ev["event_anomaly_counts"]["anomalies"], 0)  # the anomaly count does not change
+        dets = json.loads((COLLAB.parents[1] / ".ai-collab" / "improve" / "detectors.json").read_text(encoding="utf-8"))["detectors"]
+        d = next(x for x in dets if x["id"] == "DET-EVT-03")
+        self.assertEqual((d["metric"], d["op"]), ("events.event_tool_written_rate", "<"))
+        self.assertTrue(detect.fires(detect.value_of({"events": ev}, d["metric"]), d["op"], d["threshold"]))
+        self.assertFalse(detect.fires(detect.value_of({"events": {"event_tool_written_rate": None}}, d["metric"]), d["op"], d["threshold"]))
+
+    def test_ip5_release_evidence_counts_marked_events(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            path = root / ".ai-collab" / "events.ndjson"
+            hand = {"ts": "2026-12-12T10:00:00+08:00", "type": "note", "actor": "ORCHESTRATOR", "summary": "a"}
+            path.write_text(json.dumps(dict(hand, via="event.py")) + "\n" + (json.dumps(hand) + "\n") * 3, encoding="utf-8")
+            args = mock.Mock(repo=str(root), since="2026-12-11", until=None)
+            _, cand, _ = release_evidence.measure_ip5(args)
+            self.assertEqual((cand["events"], cand["events_written_by_tool"], cand["events_hand_written"]), (4, 1, 3))
 
     def test_event_check_by_job_and_window(self):
         with tempfile.TemporaryDirectory() as td:

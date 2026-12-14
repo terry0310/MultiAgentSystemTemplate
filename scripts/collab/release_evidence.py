@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import _collab as C  # noqa: E402
 
-MONITORS = {"IP-0005": ["DET-EVT-01", "DET-EVT-02"], "IP-0006": ["DET-ATTR-01", "DET-ATTR-02"],
+MONITORS = {"IP-0005": ["DET-EVT-01", "DET-EVT-02", "DET-EVT-03"], "IP-0006": ["DET-ATTR-01", "DET-ATTR-02"],
             "IP-0007": ["DET-ATTR-03", "DET-ATTR-04"]}
 BENCH = {"IP-0006": "attribution_bench.py", "IP-0007": "main_attribution_bench.py"}
 # IP-0006 release condition chosen by the HUMAN_OWNER on 2026-12-11.
@@ -98,7 +98,8 @@ def measure_ip5(args) -> tuple:
     git = metrics.collect_git(proj, since, until)
     kinds = git.get("kinds", {})
     collab = kinds.get("collab", 0)
-    cand = {"events": chk["lines"], "event_anomalies_per_100": round(100 * chk["anomalies"] / chk["lines"], 3) if chk["lines"] else None,
+    cand = {"events": chk["lines"], "events_written_by_tool": chk["tool_written"],
+            "events_hand_written": len(chk["hand_written"]), "event_anomalies_per_100": round(100 * chk["anomalies"] / chk["lines"], 3) if chk["lines"] else None,
             # A line that cannot be parsed is an event lost to every reader.
             "events_lost": len(chk["parse_errors"]),
             "collab_commits": collab,
@@ -144,10 +145,14 @@ def main(argv=None) -> int:
         n = (details.get("main_validation") or {}).get("calls_single_task_and_named", 0)
         if n < IP6_MIN_COMPARABLE_CALLS:
             notes.append(f"only {n} comparable main-session calls in the window; the HUMAN_OWNER asked for >= {IP6_MIN_COMPARABLE_CALLS} (2026-12-11)")
-    if ip == "IP-0005" and (cand.get("events") or 0) < IP5_MIN_EVENTS:
-        notes.append(f"only {cand.get('events')} events in the window; the HUMAN_OWNER asked for about {IP5_MIN_EVENTS} "
-                     "events written with event.py over several jobs before a release (2026-12-11)")
-    effect_keys = [t["metric"] for t in spec.get("targets", [])] + (["events", "collab_commits"] if ip == "IP-0005" else [])
+    if ip == "IP-0005" and (cand.get("events_written_by_tool") or 0) < IP5_MIN_EVENTS:
+        # Counted from the mark event.py puts on its lines (1.2.5). Before, every line in the window counted,
+        # although most of the pilot's first 514 post-trial events had been appended by hand.
+        notes.append(f"only {cand.get('events_written_by_tool')} of {cand.get('events')} events in the window carry event.py's mark; "
+                     f"the HUMAN_OWNER asked for about {IP5_MIN_EVENTS} events written with event.py over several jobs "
+                     "before a release (2026-12-11)")
+    effect_keys = [t["metric"] for t in spec.get("targets", [])] + (
+        ["events", "events_written_by_tool", "events_hand_written", "collab_commits"] if ip == "IP-0005" else [])
     measured_effect = {k: {"baseline": base.get(k), "candidate": cand.get(k)} if base else cand.get(k) for k in effect_keys}
     problems = check_guardrails(gate, guardrails)
     stamp = C.now_local().strftime("%Y%m%d")
