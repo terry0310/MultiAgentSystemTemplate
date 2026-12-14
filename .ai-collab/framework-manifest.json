@@ -1,5 +1,5 @@
 {
-  "version": "1.2.7",
+  "version": "1.2.8",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -47,7 +47,7 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "5da99f9ae6e2cebf481802b274b7c0450fd56aee6b34ac671d65990478a46aaa"
+      "sha256": "4712980170ac53271b687b30b4a25a9e30a1d259a68a675513a365a7daa00d45"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
@@ -103,7 +103,7 @@
     },
     ".ai-collab/improve/README.md": {
       "owner": "framework",
-      "sha256": "1df77cad3b970604e8da5920aead60e98e85d5624518d4a662efdfbffb69a518"
+      "sha256": "f2a188a446ff948d259058e20f572b40779df8b63bd7f17ad3f9d08c8bee1969"
     },
     ".ai-collab/improve/SAFETY.md": {
       "owner": "framework",
@@ -407,7 +407,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "9faf393bc82c826c294e13eb7c5fc9faa54adc109678bcd57c72c12323fbd15b"
+      "sha256": "71b7e5d377ff22e6d0d382aa0ca87f2766cefe357bc0f89e617bca9344f1f57b"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

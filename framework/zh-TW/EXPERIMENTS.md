@@ -11,7 +11,7 @@
 | IP | 偵測器 | 結果 |
 | --- | --- | --- |
 | IP-0001 | DET-CTX-01 orchestrator context | Conditional（估算） |
-| IP-0002 | DET-REWORK-01 多輪任務 | Deferred（原因由 IP-0003 與派工前檢查處理）；2026-12-14 重開，Proposed；第 1 階段（依種類量測 Executor 執行，框架 1.2.6）已完成；第 2 階段（合約範圍預先檢查，在試點的 79 份合約上重播）：第 1 次嘗試 Accepted（38 個合約外檔案列到 27 個、16 份合約命中 11 份、每份清單最多 15 個檔案），工具在框架 1.2.7，尚未決定是否發布 |
+| IP-0002 | DET-REWORK-01 多輪任務 | Deferred（原因由 IP-0003 與派工前檢查處理）；2026-12-14 重開，Proposed；第 1 階段（依種類量測 Executor 執行，框架 1.2.6）已完成；第 2 階段（合約範圍預先檢查，在試點的 79 份合約上重播）：第 1 次嘗試 Accepted（38 個合約外檔案列到 27 個、16 份合約命中 11 份、每份清單最多 15 個檔案），工具在框架 1.2.7；連同合約規則在框架 1.2.8 發布（FD-0009） |
 | IP-0003 | DET-Q-01 提問未附建議 | Proposed；政策部分需要 HUMAN_OWNER 決定 |
 | IP-0004 | DET-OUT-01 命令輸出量 | 第 2 次嘗試 Accepted（第 1 次 Rejected）；評估器強化後因來源問題改為 **Conditional**；依 framework trial 1 的證據 **Released**（FD-0003） |
 | IP-0005 | DET-BOOK-01 帳務 | Conditional（重播通過；缺 pilot 指標） |

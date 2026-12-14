@@ -9,7 +9,7 @@ Cycle run 2026-12-10 on the pilot project's records. All result files are in `fr
 | IP | Detector | Outcome |
 | --- | --- | --- |
 | IP-0001 | DET-CTX-01 orchestrator context | Conditional (estimated) |
-| IP-0002 | DET-REWORK-01 multi-round tasks | Deferred (causes handled by IP-0003 and pre-dispatch checks); reopened 2026-12-14, Proposed; stage 1 (measurement of executor runs by kind, framework 1.2.6) done; stage 2 (scope pre-check of a contract, by replay on the pilot's 79 contracts): attempt 1 Accepted (27 of 38 outside files listed, 11 of 16 contracts hit, at most 15 files per list), tool in framework 1.2.7, release not decided |
+| IP-0002 | DET-REWORK-01 multi-round tasks | Deferred (causes handled by IP-0003 and pre-dispatch checks); reopened 2026-12-14, Proposed; stage 1 (measurement of executor runs by kind, framework 1.2.6) done; stage 2 (scope pre-check of a contract, by replay on the pilot's 79 contracts): attempt 1 Accepted (27 of 38 outside files listed, 11 of 16 contracts hit, at most 15 files per list), tool in framework 1.2.7; released with the contract rule in framework 1.2.8 (FD-0009) |
 | IP-0003 | DET-Q-01 questions without recommendation | Proposed; policy part needs HUMAN_OWNER |
 | IP-0004 | DET-OUT-01 command output volume | Accepted on attempt 2 (attempt 1 Rejected); **Conditional** after evaluator hardening (provenance); **Released** on framework trial 1 evidence (FD-0003) |
 | IP-0005 | DET-BOOK-01 bookkeeping | Conditional (replay passed; pilot metric missing) |
