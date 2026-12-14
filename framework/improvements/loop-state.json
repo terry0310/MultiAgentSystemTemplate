@@ -268,6 +268,16 @@
       "from": "EVALUATED",
       "to": "ACCEPTED",
       "note": "attempt 1 Accepted: recall 0.7105 (27/38), hit rate 0.6875 (11/16), median and p90 list 15, all guardrails pass"
+    },
+    {
+      "ts": "2026-12-14T17:07:35+08:00",
+      "proposal": "IP-0002",
+      "from": "ACCEPTED",
+      "to": "RELEASED",
+      "note": "evaluated route, HUMAN_OWNER decision FD-0009; contract rule in ORCHESTRATOR_PROMPT.md, framework 1.2.8",
+      "release_route": "evaluated",
+      "decision": "FD-0009",
+      "release_mode": "on_merge"
     }
   ]
 }

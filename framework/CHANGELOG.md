@@ -1,5 +1,20 @@
 # Framework changelog
 
+## 1.2.8 (2026-12-14)
+
+IP-0002 option E released (HUMAN_OWNER decision FD-0009, evaluated route: attempt 1 Accepted under the frozen spec). The orchestrator now runs the scope pre-check of framework 1.2.7 before a contract is confirmed. No protected path changed.
+
+Changed
+- `ORCHESTRATOR_PROMPT.md` "Contract Writing Rules": before a contract is confirmed, run `python scripts/collab/contract_check.py TASK-### --rev <commit the task's worktree starts from>`; for every listed file, add it to Allowed Files or write in the contract why it must not change. The list holds at most 15 files (`--all` prints the rest). The check finds files by name only, so an empty list does not prove the scope is complete.
+- `framework/improvements/proposals/IP-0002.md`: ACCEPTED -> RELEASED.
+
+Known at release
+- The list is at its 15-file limit for 57 of the pilot's 79 past contracts, and most lines are files a task will not need. The cost of deciding them is not measured.
+- Whether clarification stops per task fall is not measured. Monitors: DET-CLAR-01 (`executor_runs.stops_per_task`) and the `scope` stops of `bench/run_kinds.py` on the next jobs. If they do not fall, the next step is a rollback proposal: revert the rule, the scripts stay.
+- Option F of IP-0002 (contract scout) is not released and needs a proposal of its own.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`. The rule applies from the first contract written after the upgrade.
+
 ## 1.2.7 (2026-12-14)
 
 Stage 2 of IP-0002: option E, a scope pre-check of a task contract, evaluated by replay on the pilot's past contracts. Attempt 1 is Accepted under the frozen spec. The tool ships as a hand tool; no prompt, template or protected path changed and no proposal is released. Telling the orchestrator to run it at the contract step is a release and needs a HUMAN_OWNER decision.

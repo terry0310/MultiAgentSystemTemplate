@@ -1564,6 +1564,16 @@ class ContractCheckTests(unittest.TestCase):
             self.assertEqual(R.metrics_of(rows, 1.0)["contracts_checked_rate"], 0.0)
 
 
+class ContractRuleTests(unittest.TestCase):
+    def test_contract_rule_points_at_the_script(self):
+        """IP-0002 released (FD-0009): the orchestrator's contract rules name the pre-check, and the script is shipped."""
+        text = (FRAMEWORK / ".ai-collab" / "ORCHESTRATOR_PROMPT.md").read_text(encoding="utf-8")
+        self.assertIn("python scripts/collab/contract_check.py TASK-### --rev", text)
+        self.assertTrue((COLLAB / "contract_check.py").is_file())
+        manifest = (FRAMEWORK / ".ai-collab" / "framework-manifest.json").read_text(encoding="utf-8")
+        self.assertIn("scripts/collab/contract_check.py", manifest)
+
+
 class MetricsTests(unittest.TestCase):
     def test_events_and_question_protocol(self):
         with tempfile.TemporaryDirectory() as td:
