@@ -1,5 +1,5 @@
 {
-  "version": "1.2.6",
+  "version": "1.2.7",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -103,7 +103,7 @@
     },
     ".ai-collab/improve/README.md": {
       "owner": "framework",
-      "sha256": "01be71c09da745bfdadd5620b9bb95b8fa1fb417c636f12058cd471c5b237c82"
+      "sha256": "1df77cad3b970604e8da5920aead60e98e85d5624518d4a662efdfbffb69a518"
     },
     ".ai-collab/improve/SAFETY.md": {
       "owner": "framework",
@@ -333,6 +333,10 @@
       "owner": "framework",
       "sha256": "d7520920a7c5c423f625c6e978abf378f8147d21a06bf518f3281fcf0578b0ee"
     },
+    "scripts/collab/bench/contract_replay.py": {
+      "owner": "framework",
+      "sha256": "270e2db1b8c73a427a52691de5e69be962eede381638d447b768d7dc3164fd3a"
+    },
     "scripts/collab/bench/events.py": {
       "owner": "framework",
       "sha256": "7ffd77f4efea89a3cc59b933aca6ba840ff88a43b6dae0f38568e6a9db200fb1"
@@ -356,6 +360,10 @@
     "scripts/collab/context_guard.py": {
       "owner": "framework",
       "sha256": "5a0c68e8c615a2f009281b7898056b030a2f04a9153804a6ace0c0b45e6ad02d"
+    },
+    "scripts/collab/contract_check.py": {
+      "owner": "framework",
+      "sha256": "2e8c9a532eac53954e03bfe3a59811e1598740c7a4bb4a690545090e2f1aa277"
     },
     "scripts/collab/detect.py": {
       "owner": "framework",
@@ -399,7 +407,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "aae0b89c3c0084cd1675471e99ece200298e701a7934ac3ddbf98b4a67d68594"
+      "sha256": "9faf393bc82c826c294e13eb7c5fc9faa54adc109678bcd57c72c12323fbd15b"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

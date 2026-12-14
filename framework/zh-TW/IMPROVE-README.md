@@ -53,6 +53,7 @@ Template repository 把自己的框架歷史存在 `framework/improvements/`（`
 
 - `python scripts/collab/metrics.py show`：最新的 snapshot，包含工作流程、自主性、帳務、token、參考成本。
 - `python scripts/collab/bench/run_kinds.py --repo <project> [--since D] [--until D] [--runs]`：依種類區分的 Executor 執行（澄清停下、第一次實作、返工）、依原因代碼（`scope`、`spec`、`other`）區分的停下，以及各種類的 input token。每個 snapshot 的 `executor_runs` 區段是同一組數字。執行的種類依它的結束方式決定：做完實作之後才以 `NEEDS_CLARIFICATION` 或 `BLOCKED` 結束的執行，算停下或 blocked，不算實作。
+- `python scripts/collab/contract_check.py TASK-### [--rev REV] [--limit N] [--all]`：合約範圍預先檢查（IP-0002 選項 E）：列出提到 Allowed Files 裡檔案的檔名、自己卻不在允許範圍內的已追蹤檔案，測試檔優先，最多 15 個。目前是手動工具，還沒有規則要求執行。`python scripts/collab/bench/contract_replay.py --repo <project>` 會在過去的合約上重播它。
 - `experiments/IP-####/result.md`：判定結果與每一項檢查。
 - Token 與成本：snapshot 記錄依工具與模型量測到的 token。`reference_cost` 用 `pricing.json` 換算 Claude 的用量；這是按量計費的等值金額，**不是**訂閱方案的實際花費。Codex 只報 token，不附價格。
 

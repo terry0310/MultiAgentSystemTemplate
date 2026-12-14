@@ -1,5 +1,22 @@
 # Framework changelog
 
+## 1.2.7 (2026-12-14)
+
+Stage 2 of IP-0002: option E, a scope pre-check of a task contract, evaluated by replay on the pilot's past contracts. Attempt 1 is Accepted under the frozen spec. The tool ships as a hand tool; no prompt, template or protected path changed and no proposal is released. Telling the orchestrator to run it at the contract step is a release and needs a HUMAN_OWNER decision.
+
+Added
+- `scripts/collab/contract_check.py TASK-### [--rev REV] [--contract FILE] [--limit N] [--all] [--json]`: reads the contract's `## Allowed Files` and the tracked files of one commit (default `HEAD`; never the working tree) and lists the tracked files that name an allowed file and are not allowed themselves. A file is named by its full name (`reader_screen.dart`) or, where a module is imported, by its name without the extension (`import metrics`, `require('./metrics')`). Order: tests, then other files, then documents; inside a group a test named after an allowed file comes first, then the files whose references are the least shared. At most 15 files are listed (10 of them tests while other files also refer); the rest is counted, and `--all` prints everything. It also names the allowed entries that match no tracked file. `.ai-collab/` is never searched.
+- `scripts/collab/bench/contract_replay.py --repo <project> [--out DIR] [--limit N] [--truth-only]`: replays the check on every past contract as it stood at its first executor dispatch and compares the list with the existing files the task's own commits later changed outside the contract. Writes `baseline.json`, `candidate.json` and `details.json` (task IDs, counts, kinds and ranks; files of the project only as a hash of their path).
+
+Result (`framework/improvements/experiments/IP-0002/attempt-1/`, 79 contracts of the pilot): 27 of the 38 outside files are in their contract's list (0.71, target 0.5); 11 of the 16 contracts with such files have at least one listed (0.69, target 0.6); median and 90th percentile of the list length are 15 (guardrails 15 and 40); every contract was parsed and checked.
+
+Limits
+- Matching is by name, not by language. A file that depends on an allowed file without naming it is not found (7 of the 11 missed files), and a file that names it for another reason is listed.
+- The list is at its limit for most contracts: 57 of the pilot's 79 lists hold 15 files, and those 855 lines hold 27 files that tasks later changed outside their contract. The orchestrator decides every line, and most lines are files the task will not need.
+- The replay says whether the list holds the files. Whether clarification stops per task fall is not measured; that needs jobs that use the check (`bench/run_kinds.py`, reason code `scope`).
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`.
+
 ## 1.2.6 (2026-12-14)
 
 Stage 1 of IP-0002 as agreed with the HUMAN_OWNER (2026-12-14): option D, measurement of executor runs by kind, with a reason code for every clarification stop. Measurement tooling like 1.2.3: it claims no improvement, freezes no spec and releases no proposal. No protected path changed.
