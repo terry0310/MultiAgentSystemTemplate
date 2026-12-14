@@ -43,8 +43,8 @@ Persistent state: `loop-state.json` (cycle checkpoints, status history), proposa
 
 | Component | File | Notes |
 | --- | --- | --- |
-| Observability | `scripts/collab/metrics.py` | Events, git, Codex JSONL usage, Claude transcripts (dedup by message id; cache reads/writes separated), ledgers, per-lane stats, question protocol, reference cost. No content copied. |
-| Event writer | `scripts/collab/event.py` | System clock, canonical vocabulary (`improve/event-types.json`), alias mapping, check mode. |
+| Observability | `scripts/collab/metrics.py` | Events, git, Codex JSONL usage, Claude transcripts (dedup by message id; cache reads/writes separated), ledgers, per-lane stats, question protocol, reference cost, executor runs by kind (clarification stop, first implementation, rework) with stops by reason code. No content copied. |
+| Event writer | `scripts/collab/event.py` | System clock, canonical vocabulary (`improve/event-types.json`), alias mapping, check mode; a clarification stop is refused without a reason code. |
 | Detection | `scripts/collab/detect.py`, `improve/detectors.json` | Threshold rules on snapshot paths (`len:`, `max:`, `ratio:`); severity ranking; per-run and open-proposal caps; signature de-duplication; cooldown after rejection. |
 | Proposal schema | `improve/templates/PROPOSAL_TEMPLATE.md` | Status, signature, evidence (auto), root cause, hypothesis, options table on four axes, impact and cost, plan, acceptance, rollback, outcome. |
 | Loop driver | `scripts/collab/improve.py` | `cycle`, `next`, `status`, `set` (checked transitions; ACCEPTED requires an Accepted result), `propose` (manual trigger), `pause/resume`. |

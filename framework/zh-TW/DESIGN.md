@@ -45,8 +45,8 @@
 
 | 元件 | 檔案 | 說明 |
 | --- | --- | --- |
-| 可觀測性 | `scripts/collab/metrics.py` | 事件、git、Codex JSONL 用量、Claude transcript（依 message id 去重；分開計算 cache read／write）、帳本、每個 lane 的統計、問題協定、參考成本。不複製任何內容。 |
-| 事件寫入 | `scripts/collab/event.py` | 系統時鐘、標準詞彙（`improve/event-types.json`）、別名對應、檢查模式。 |
+| 可觀測性 | `scripts/collab/metrics.py` | 事件、git、Codex JSONL 用量、Claude transcript（依 message id 去重；分開計算 cache read／write）、帳本、每個 lane 的統計、問題協定、參考成本、依種類區分的 Executor 執行（澄清停下、第一次實作、返工）與依原因代碼區分的停下。不複製任何內容。 |
+| 事件寫入 | `scripts/collab/event.py` | 系統時鐘、標準詞彙（`improve/event-types.json`）、別名對應、檢查模式；澄清停下沒有原因代碼時拒絕寫入。 |
 | 偵測 | `scripts/collab/detect.py`、`improve/detectors.json` | 針對 snapshot 路徑的門檻規則（`len:`、`max:`、`ratio:`）；依嚴重度排序；每輪與開放提案的數量上限；依簽章去重；被拒後的冷卻期。 |
 | 提案格式 | `improve/templates/PROPOSAL_TEMPLATE.md` | 狀態、簽章、證據（自動填入）、根因、假設、四個面向的候選方案表、影響與成本、計畫、驗收、回滾、結果。 |
 | 循環驅動 | `scripts/collab/improve.py` | `cycle`、`next`、`status`、`set`（檢查狀態轉換；ACCEPTED 需要 Accepted 的結果）、`propose`（手動觸發）、`pause/resume`。 |

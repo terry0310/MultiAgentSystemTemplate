@@ -259,7 +259,14 @@ These rules keep every run recorded, bounded, and impossible to start twice.
   executor run is active in it.
 - When the run ends, append `agent.exited` (exit code, duration, session id
   if the tool reports one, output path), remove the `Active Runs` row, and
-  collect the outputs. An output counts only when the run is complete (bound
+  collect the outputs. For an executor run, copy the report's `Status` into
+  the event with `--set run=<run id> --set status=<Status>`; when it is
+  `NEEDS_CLARIFICATION`, also `--set reason=<scope|spec|other>` from the
+  report's `Stop Reason` (`event.py` refuses the event without it). If you
+  judge the executor's reason wrong, keep its word in the event and record
+  your reading in the decision that answers the stop. `metrics.py` labels
+  every executor run from this event (clarification stop, first
+  implementation, rework) and counts stops by reason. An output counts only when the run is complete (bound
   in `RUNBOOK.md`); a reviewer's complete output is then copied to
   `reviews/TASK-XXX-R<n>-REVIEW.md`.
 - Every dispatch gets a new run id. A second or later attempt of the same

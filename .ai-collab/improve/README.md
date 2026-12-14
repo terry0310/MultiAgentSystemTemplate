@@ -50,6 +50,7 @@ The template repository keeps its own framework history in `framework/improvemen
 ## Viewing results
 
 - `python scripts/collab/metrics.py show` — the latest snapshot: workflow, autonomy, bookkeeping, tokens, reference cost.
+- `python scripts/collab/bench/run_kinds.py --repo <project> [--since D] [--until D] [--runs]` — executor runs by kind (clarification stop, first implementation, rework), stops by reason code (`scope`, `spec`, `other`) and input tokens per kind. Every snapshot carries the same numbers under `executor_runs`. A run is labelled by how it ended: one that implemented and then ended `NEEDS_CLARIFICATION` or `BLOCKED` is a stop or a blocked run, not an implementation.
 - `experiments/IP-####/result.md` — verdict and every check.
 - Token and cost: snapshots record measured tokens per tool and model. `reference_cost` converts Claude usage with `pricing.json`; it is the pay-as-you-go equivalent, NOT what a subscription costs. Codex tokens are reported without a price.
 

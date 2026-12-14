@@ -1,5 +1,27 @@
 # Framework changelog
 
+## 1.2.6 (2026-12-14)
+
+Stage 1 of IP-0002 as agreed with the HUMAN_OWNER (2026-12-14): option D, measurement of executor runs by kind, with a reason code for every clarification stop. Measurement tooling like 1.2.3: it claims no improvement, freezes no spec and releases no proposal. No protected path changed.
+
+The round counters could not carry a target: `events.multi_round_task_rate` counts a task whose only extra round was a clarification stop like one reworked twice, and `events.needs_clarification` counts every event that carries the words (17 for the pilot's stops after the trial, because the executor's `report.ready` and the orchestrator's `agent.exited` both say it).
+
+Added
+- Snapshot section `executor_runs` (`metrics.py`): every executor run gets one kind from its exit event. `stop` = the run ended `NEEDS_CLARIFICATION`; `first_implementation` = the task's first run that ended `REPORT_READY`; `rework` = a later one; `blocked`, `failed`, `unknown` and `open` are their own kinds. A stop counts once per run. Reported: runs by kind, stops before and after the first implementation, stops by reason, `stops_per_task`, `rework_runs_per_task`, `runs_per_task`, `tasks_with_stop_rate`, `single_run_task_rate`, input tokens per kind from the `codex exec --json` logs (joined by the run's log path or run id), and one row per run. The status is read from the exit event's `status` field, else the first status word in its summary, else the executor's own `report.ready` inside the run; `status_sources` says how often each was used, so logs written before this version can be measured too.
+- Reason code of a stop: `scope` (the change needs a file outside Allowed Files), `spec` (a behaviour is not decided, or two decisions conflict), `other`. The executor writes it in the report's new `Stop Reason` field and on its `report.ready` event (`--set status=NEEDS_CLARIFICATION --set reason=scope`); the orchestrator copies status and reason to `agent.exited`. `event.py add` refuses an event with `status=NEEDS_CLARIFICATION` and no valid reason, and a `report.ready` or `agent.exited` whose summary says `NEEDS_CLARIFICATION` without the `status` field. A stop without a reason is counted as `unrecorded`; `stops_per_task_by_reason` is reported only when every stop of the window has one.
+- `scripts/collab/bench/run_kinds.py --repo <project> [--since D] [--until D] [--out FILE] [--runs]`: the same measurement as one flat metrics file in the form `evaluate.py` reads (`samples` = tasks with an executor run), for the baseline and candidate files of a later spec.
+
+Changed
+- `EXECUTOR_PROMPT.md` (Working Rules, Completion), `ORCHESTRATOR_PROMPT.md` (Dispatch Rules), `templates/EXECUTOR_REPORT_TEMPLATE.md`: the reason code and where it is written.
+- `detectors.json`: DET-REWORK-01 and DET-CLAR-01 carry `executor_runs.by_kind` and `executor_runs.stops` as evidence. Their metrics and thresholds are unchanged; DET-CLAR-01 still divides the old mention count by tasks.
+- `framework/improvements/proposals/IP-0002.md`: stage 1 recorded, with the pilot's two windows re-measured by the script. Status stays PROPOSED.
+
+Limits
+- A run is labelled by how it ended. One that implemented and then ended `NEEDS_CLARIFICATION` or `BLOCKED` is a stop or a blocked run, and the task's first implementation is then its next `REPORT_READY` run. On the pilot after the trial this relabels two runs of one task out of 34 compared with the IMPROVER's earlier reading (10 stops, 12 first implementations, 12 rework runs, where the reading had 9, 12 and 13).
+- Tokens exist only for runs with a Codex log; `runs_with_log` says how many.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`. The orchestrator and the executors must write `status` and, for a stop, `reason` from the first job after the upgrade; older events are still read through their summaries, without a reason.
+
 ## 1.2.5 (2026-12-14)
 
 Follow-ups to IP-0005 after its second production reading, and IP-0002 reopened (HUMAN_OWNER, 2026-12-14). No protected path changed and no proposal released.

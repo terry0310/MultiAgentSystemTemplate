@@ -93,7 +93,9 @@
         "events.rounds_hist",
         "events.mean_dispatch_per_task",
         "events.needs_clarification",
-        "events.arbitration_mentions"
+        "events.arbitration_mentions",
+        "executor_runs.by_kind",
+        "executor_runs.stops"
       ],
       "hint": "Find the dominant cause of extra rounds (spec gaps, review findings, environment) before changing review depth."
     },
@@ -108,7 +110,9 @@
       "threshold": 0.3,
       "evidence": [
         "events.needs_clarification",
-        "events.tasks_with_rounds"
+        "events.tasks_with_rounds",
+        "executor_runs.by_kind",
+        "executor_runs.stops"
       ],
       "hint": "Contracts leave decidable gaps open; check whether the gap classes are covered by delegated choices."
     },

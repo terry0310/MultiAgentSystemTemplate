@@ -55,7 +55,8 @@ def main(argv=None) -> int:
             try:
                 new = EV.build_event(root, str(ev.get("type") or "note"), str(ev.get("summary") or "(no summary)"), actor,
                                      ev.get("task"), ev.get("job"), ev.get("round"), extra, allow_new=True,
-                                     ts=ev.get("ts") if C.parse_ts(ev.get("ts")) else C.iso_now())
+                                     ts=ev.get("ts") if C.parse_ts(ev.get("ts")) else C.iso_now(),
+                                     stop_rule=False)  # 1.2.6: old stops carry no reason code; they are not lost events
             except ValueError:
                 lost += 1
                 continue

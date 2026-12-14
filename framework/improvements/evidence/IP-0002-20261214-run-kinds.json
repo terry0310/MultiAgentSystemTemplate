@@ -1,0 +1,1054 @@
+{
+  "proposal": "IP-0002",
+  "kind": "measurement only: no spec, no verdict",
+  "tool": "scripts/collab/bench/run_kinds.py (framework 1.2.6)",
+  "provenance": "measured on the pilot's local files: events.ndjson and codex exec --json logs",
+  "windows": {
+    "before_trial": {
+      "samples": 17,
+      "clarification_stops_per_task": 0.353,
+      "scope_stops_per_task": null,
+      "spec_stops_per_task": null,
+      "other_stops_per_task": null,
+      "rework_runs_per_task": 0.765,
+      "executor_runs_per_task": 2.471,
+      "tasks_with_stop_rate": 0.294,
+      "single_run_task_rate": 0.176,
+      "stop_reason_recorded_rate": 0.0,
+      "stop_input_token_share": 0.0279,
+      "rework_input_token_share": 0.2334,
+      "details": {
+        "provenance": "measured from events.ndjson and codex exec --json logs",
+        "rule": "one kind per executor run, from its exit event: stop = ended NEEDS_CLARIFICATION; first_implementation = the task's first run that ended REPORT_READY; rework = a later one; blocked / failed / unknown / open otherwise",
+        "executor_runs": {
+          "runs": 42,
+          "tasks": 17,
+          "by_kind": {
+            "stop": 6,
+            "first_implementation": 15,
+            "rework": 13,
+            "blocked": 4,
+            "failed": 4
+          },
+          "stops": {
+            "runs": 6,
+            "before_first_implementation": 6,
+            "after_first_implementation": 0,
+            "tasks_with_stop": 5,
+            "max_per_task": 2,
+            "by_reason": {
+              "scope": 0,
+              "spec": 0,
+              "other": 0,
+              "unrecorded": 6
+            },
+            "reason_sources": {
+              "none": 6
+            }
+          },
+          "stops_per_task": 0.353,
+          "stops_per_task_by_reason": null,
+          "stop_reason_recorded_rate": 0.0,
+          "rework_runs_per_task": 0.765,
+          "runs_per_task": 2.471,
+          "tasks_with_stop_rate": 0.294,
+          "single_run_task_rate": 0.176,
+          "status_sources": {
+            "exit-summary": 38,
+            "none": 4
+          },
+          "tokens": {
+            "source": "codex exec --json logs, joined by the run's log path or run id",
+            "runs_with_log": 41,
+            "input_tokens": 201111306,
+            "by_kind": {
+              "stop": {
+                "runs": 6,
+                "runs_with_log": 6,
+                "input_tokens": 5614419,
+                "cached_input_tokens": 5126016,
+                "output_tokens": 54692,
+                "input_share": 0.0279,
+                "median_input_per_run": 770327.0
+              },
+              "first_implementation": {
+                "runs": 15,
+                "runs_with_log": 14,
+                "input_tokens": 130782828,
+                "cached_input_tokens": 128751744,
+                "output_tokens": 538075,
+                "input_share": 0.6503,
+                "median_input_per_run": 9010022.0
+              },
+              "rework": {
+                "runs": 13,
+                "runs_with_log": 13,
+                "input_tokens": 46935715,
+                "cached_input_tokens": 45622272,
+                "output_tokens": 204643,
+                "input_share": 0.2334,
+                "median_input_per_run": 3315669
+              },
+              "blocked": {
+                "runs": 4,
+                "runs_with_log": 4,
+                "input_tokens": 17778344,
+                "cached_input_tokens": 17191552,
+                "output_tokens": 105817,
+                "input_share": 0.0884,
+                "median_input_per_run": 3643145.5
+              },
+              "failed": {
+                "runs": 4,
+                "runs_with_log": 4,
+                "input_tokens": 0,
+                "cached_input_tokens": 0,
+                "output_tokens": 0,
+                "input_share": 0.0,
+                "median_input_per_run": 0.0
+              }
+            }
+          },
+          "per_task": {
+            "TASK-061": {
+              "runs": 1,
+              "blocked": 1
+            },
+            "TASK-062": {
+              "runs": 1,
+              "first_implementation": 1
+            },
+            "TASK-063": {
+              "runs": 4,
+              "first_implementation": 1,
+              "rework": 3
+            },
+            "TASK-064": {
+              "runs": 3,
+              "first_implementation": 1,
+              "rework": 2
+            },
+            "TASK-065": {
+              "runs": 2,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-066": {
+              "runs": 1,
+              "first_implementation": 1
+            },
+            "TASK-067": {
+              "runs": 3,
+              "stop": 1,
+              "blocked": 1,
+              "first_implementation": 1
+            },
+            "TASK-068": {
+              "runs": 4,
+              "stop": 1,
+              "blocked": 1,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-069": {
+              "runs": 5,
+              "first_implementation": 1,
+              "failed": 2,
+              "rework": 2
+            },
+            "TASK-070": {
+              "runs": 3,
+              "first_implementation": 1,
+              "failed": 1,
+              "rework": 1
+            },
+            "TASK-071": {
+              "runs": 2,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-072": {
+              "runs": 2,
+              "stop": 1,
+              "first_implementation": 1
+            },
+            "TASK-073": {
+              "runs": 4,
+              "stop": 2,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-074": {
+              "runs": 3,
+              "stop": 1,
+              "failed": 1,
+              "first_implementation": 1
+            },
+            "TASK-075": {
+              "runs": 2,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-076": {
+              "runs": 1,
+              "blocked": 1
+            },
+            "TASK-077": {
+              "runs": 1,
+              "first_implementation": 1
+            }
+          }
+        },
+        "per_run": [
+          {
+            "run": "TASK-061-R2-executor",
+            "task": "TASK-061",
+            "round": 2,
+            "kind": "blocked",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 973257
+          },
+          {
+            "run": "TASK-062-R1-executor",
+            "task": "TASK-062",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4522512
+          },
+          {
+            "run": "TASK-063-R1-executor",
+            "task": "TASK-063",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 15665341
+          },
+          {
+            "run": "TASK-063-R2-executor",
+            "task": "TASK-063",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 2993907
+          },
+          {
+            "run": "TASK-064-R1-executor",
+            "task": "TASK-064",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 12811691
+          },
+          {
+            "run": "TASK-064-R2-executor",
+            "task": "TASK-064",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 2538302
+          },
+          {
+            "run": "TASK-064-R3-executor",
+            "task": "TASK-064",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4755705
+          },
+          {
+            "run": "TASK-063-R4-executor",
+            "task": "TASK-063",
+            "round": 4,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 3069336
+          },
+          {
+            "run": "TASK-065-R1-executor",
+            "task": "TASK-065",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 8208558
+          },
+          {
+            "run": "TASK-065-R2-executor",
+            "task": "TASK-065",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 1884974
+          },
+          {
+            "run": "TASK-066-R1-executor",
+            "task": "TASK-066",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4833976
+          },
+          {
+            "run": "TASK-063-R5-executor",
+            "task": "TASK-063",
+            "round": 5,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 3009159
+          },
+          {
+            "run": "TASK-067-R1-executor",
+            "task": "TASK-067",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 1379385
+          },
+          {
+            "run": "TASK-067-R2-executor",
+            "task": "TASK-067",
+            "round": 2,
+            "kind": "blocked",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 9880976
+          },
+          {
+            "run": "TASK-067-R3-executor",
+            "task": "TASK-067",
+            "round": 3,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5123013
+          },
+          {
+            "run": "TASK-068-R1-executor",
+            "task": "TASK-068",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 464917
+          },
+          {
+            "run": "TASK-068-R2-executor",
+            "task": "TASK-068",
+            "round": 2,
+            "kind": "blocked",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 6313034
+          },
+          {
+            "run": "TASK-068-R3-executor",
+            "task": "TASK-068",
+            "round": 3,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5520233
+          },
+          {
+            "run": "TASK-068-R4-executor",
+            "task": "TASK-068",
+            "round": 4,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 6346153
+          },
+          {
+            "run": "TASK-069-R1-executor",
+            "task": "TASK-069",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 11221780
+          },
+          {
+            "run": "TASK-069-R2-executor",
+            "task": "TASK-069",
+            "round": 2,
+            "kind": "failed",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 0
+          },
+          {
+            "run": "TASK-069-R2-executor-a2",
+            "task": "TASK-069",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 3315669
+          },
+          {
+            "run": "TASK-070-R1-executor",
+            "task": "TASK-070",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 9811486
+          },
+          {
+            "run": "TASK-071-R1-executor",
+            "task": "TASK-071",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 13170716
+          },
+          {
+            "run": "TASK-071-R2-executor",
+            "task": "TASK-071",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 3957677
+          },
+          {
+            "run": "TASK-070-R2-executor",
+            "task": "TASK-070",
+            "round": 2,
+            "kind": "failed",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 0
+          },
+          {
+            "run": "TASK-069-R3-executor",
+            "task": "TASK-069",
+            "round": 3,
+            "kind": "failed",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 0
+          },
+          {
+            "run": "TASK-070-R2-executor-a2",
+            "task": "TASK-070",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 2488884
+          },
+          {
+            "run": "TASK-069-R3-executor-a2",
+            "task": "TASK-069",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 3713167
+          },
+          {
+            "run": "TASK-072-R1-executor",
+            "task": "TASK-072",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 801548
+          },
+          {
+            "run": "TASK-072-R2-executor",
+            "task": "TASK-072",
+            "round": 2,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4574147
+          },
+          {
+            "run": "TASK-073-R1-executor",
+            "task": "TASK-073",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 712608
+          },
+          {
+            "run": "TASK-073-R2-executor",
+            "task": "TASK-073",
+            "round": 2,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 1516855
+          },
+          {
+            "run": "TASK-073-R3-executor",
+            "task": "TASK-073",
+            "round": 3,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 15112845
+          },
+          {
+            "run": "TASK-073-R4-executor",
+            "task": "TASK-073",
+            "round": 4,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4945270
+          },
+          {
+            "run": "TASK-074-R1-executor",
+            "task": "TASK-074",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 739106
+          },
+          {
+            "run": "TASK-074-R2-executor",
+            "task": "TASK-074",
+            "round": 2,
+            "kind": "failed",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 0
+          },
+          {
+            "run": "TASK-074-R2-executor-claude",
+            "task": "TASK-074",
+            "round": 2,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": null
+          },
+          {
+            "run": "TASK-075-R1-executor",
+            "task": "TASK-075",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 14108037
+          },
+          {
+            "run": "TASK-076-R1-executor",
+            "task": "TASK-076",
+            "round": 1,
+            "kind": "blocked",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 611077
+          },
+          {
+            "run": "TASK-075-R2-executor",
+            "task": "TASK-075",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 3917512
+          },
+          {
+            "run": "TASK-077-R1-executor",
+            "task": "TASK-077",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 6098493
+          }
+        ],
+        "window": {
+          "since": "2026-12-07",
+          "until": "2026-12-10T17:05:58+08:00",
+          "note": "the last job before the trial"
+        }
+      }
+    },
+    "after_trial": {
+      "samples": 12,
+      "clarification_stops_per_task": 0.833,
+      "scope_stops_per_task": null,
+      "spec_stops_per_task": null,
+      "other_stops_per_task": null,
+      "rework_runs_per_task": 1.0,
+      "executor_runs_per_task": 2.833,
+      "tasks_with_stop_rate": 0.5,
+      "single_run_task_rate": 0.167,
+      "stop_reason_recorded_rate": 0.0,
+      "stop_input_token_share": 0.1053,
+      "rework_input_token_share": 0.2776,
+      "details": {
+        "provenance": "measured from events.ndjson and codex exec --json logs",
+        "rule": "one kind per executor run, from its exit event: stop = ended NEEDS_CLARIFICATION; first_implementation = the task's first run that ended REPORT_READY; rework = a later one; blocked / failed / unknown / open otherwise",
+        "executor_runs": {
+          "runs": 34,
+          "tasks": 12,
+          "by_kind": {
+            "stop": 10,
+            "first_implementation": 12,
+            "rework": 12
+          },
+          "stops": {
+            "runs": 10,
+            "before_first_implementation": 7,
+            "after_first_implementation": 3,
+            "tasks_with_stop": 6,
+            "max_per_task": 3,
+            "by_reason": {
+              "scope": 0,
+              "spec": 0,
+              "other": 0,
+              "unrecorded": 10
+            },
+            "reason_sources": {
+              "none": 10
+            }
+          },
+          "stops_per_task": 0.833,
+          "stops_per_task_by_reason": null,
+          "stop_reason_recorded_rate": 0.0,
+          "rework_runs_per_task": 1.0,
+          "runs_per_task": 2.833,
+          "tasks_with_stop_rate": 0.5,
+          "single_run_task_rate": 0.167,
+          "status_sources": {
+            "exit-summary": 34
+          },
+          "tokens": {
+            "source": "codex exec --json logs, joined by the run's log path or run id",
+            "runs_with_log": 34,
+            "input_tokens": 197760958,
+            "by_kind": {
+              "stop": {
+                "runs": 10,
+                "runs_with_log": 10,
+                "input_tokens": 20814840,
+                "cached_input_tokens": 19838080,
+                "output_tokens": 112633,
+                "input_share": 0.1053,
+                "median_input_per_run": 1134608.0
+              },
+              "first_implementation": {
+                "runs": 12,
+                "runs_with_log": 12,
+                "input_tokens": 122049713,
+                "cached_input_tokens": 120375168,
+                "output_tokens": 474320,
+                "input_share": 0.6172,
+                "median_input_per_run": 9541683.5
+              },
+              "rework": {
+                "runs": 12,
+                "runs_with_log": 12,
+                "input_tokens": 54896405,
+                "cached_input_tokens": 53626880,
+                "output_tokens": 223717,
+                "input_share": 0.2776,
+                "median_input_per_run": 4819624.0
+              }
+            }
+          },
+          "per_task": {
+            "TASK-081": {
+              "runs": 2,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-082": {
+              "runs": 5,
+              "first_implementation": 1,
+              "stop": 2,
+              "rework": 2
+            },
+            "TASK-083": {
+              "runs": 2,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-084": {
+              "runs": 3,
+              "first_implementation": 1,
+              "rework": 2
+            },
+            "TASK-085": {
+              "runs": 4,
+              "stop": 1,
+              "first_implementation": 1,
+              "rework": 2
+            },
+            "TASK-086": {
+              "runs": 2,
+              "stop": 1,
+              "first_implementation": 1
+            },
+            "TASK-087": {
+              "runs": 5,
+              "stop": 3,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-088": {
+              "runs": 3,
+              "stop": 2,
+              "first_implementation": 1
+            },
+            "TASK-089": {
+              "runs": 3,
+              "stop": 1,
+              "first_implementation": 1,
+              "rework": 1
+            },
+            "TASK-090": {
+              "runs": 1,
+              "first_implementation": 1
+            },
+            "TASK-091": {
+              "runs": 3,
+              "first_implementation": 1,
+              "rework": 2
+            },
+            "TASK-092": {
+              "runs": 1,
+              "first_implementation": 1
+            }
+          }
+        },
+        "per_run": [
+          {
+            "run": "TASK-081-R1-executor",
+            "task": "TASK-081",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 6618155
+          },
+          {
+            "run": "TASK-081-R2-executor",
+            "task": "TASK-081",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 639043
+          },
+          {
+            "run": "TASK-082-R1-executor",
+            "task": "TASK-082",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5590742
+          },
+          {
+            "run": "TASK-083-R1-executor",
+            "task": "TASK-083",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4581391
+          },
+          {
+            "run": "TASK-082-R2-executor",
+            "task": "TASK-082",
+            "round": 2,
+            "kind": "stop",
+            "stop_phase": "after_first_implementation",
+            "reason": null,
+            "input_tokens": 1849058
+          },
+          {
+            "run": "TASK-083-R2-executor",
+            "task": "TASK-083",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4538224
+          },
+          {
+            "run": "TASK-082-R2-executor-a2",
+            "task": "TASK-082",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 2420118
+          },
+          {
+            "run": "TASK-082-R3-executor",
+            "task": "TASK-082",
+            "round": 3,
+            "kind": "stop",
+            "stop_phase": "after_first_implementation",
+            "reason": null,
+            "input_tokens": 737083
+          },
+          {
+            "run": "TASK-082-R3-executor-a2",
+            "task": "TASK-082",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 2793380
+          },
+          {
+            "run": "TASK-084-R1-executor",
+            "task": "TASK-084",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 11393444
+          },
+          {
+            "run": "TASK-084-R2-executor",
+            "task": "TASK-084",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5786988
+          },
+          {
+            "run": "TASK-084-R3-executor",
+            "task": "TASK-084",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 1915216
+          },
+          {
+            "run": "TASK-085-R1-executor",
+            "task": "TASK-085",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 846519
+          },
+          {
+            "run": "TASK-085-R1-executor-a2",
+            "task": "TASK-085",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 24201218
+          },
+          {
+            "run": "TASK-085-R2-executor",
+            "task": "TASK-085",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 9906560
+          },
+          {
+            "run": "TASK-085-R3-executor",
+            "task": "TASK-085",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 6382029
+          },
+          {
+            "run": "TASK-086-R1-executor",
+            "task": "TASK-086",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 1549166
+          },
+          {
+            "run": "TASK-086-R1-executor-a2",
+            "task": "TASK-086",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 11728863
+          },
+          {
+            "run": "TASK-087-R1-executor",
+            "task": "TASK-087",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 996631
+          },
+          {
+            "run": "TASK-087-R1-executor-a2",
+            "task": "TASK-087",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 1386492
+          },
+          {
+            "run": "TASK-087-R1-executor-a3",
+            "task": "TASK-087",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 16274887
+          },
+          {
+            "run": "TASK-087-R2-executor",
+            "task": "TASK-087",
+            "round": 2,
+            "kind": "stop",
+            "stop_phase": "after_first_implementation",
+            "reason": null,
+            "input_tokens": 698305
+          },
+          {
+            "run": "TASK-087-R2-executor-a2",
+            "task": "TASK-087",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 7548105
+          },
+          {
+            "run": "TASK-090-R1-executor",
+            "task": "TASK-090",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5670784
+          },
+          {
+            "run": "TASK-091-R1-executor",
+            "task": "TASK-091",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 4920140
+          },
+          {
+            "run": "TASK-091-R2-executor",
+            "task": "TASK-091",
+            "round": 2,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 2482304
+          },
+          {
+            "run": "TASK-091-R3-executor",
+            "task": "TASK-091",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5101024
+          },
+          {
+            "run": "TASK-088-R1-executor",
+            "task": "TASK-088",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 861218
+          },
+          {
+            "run": "TASK-088-R2-executor",
+            "task": "TASK-088",
+            "round": 2,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 10617783
+          },
+          {
+            "run": "TASK-088-R3-executor",
+            "task": "TASK-088",
+            "round": 3,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 8806782
+          },
+          {
+            "run": "TASK-089-R1-executor",
+            "task": "TASK-089",
+            "round": 1,
+            "kind": "stop",
+            "stop_phase": "before_first_implementation",
+            "reason": null,
+            "input_tokens": 1272585
+          },
+          {
+            "run": "TASK-089-R2-executor",
+            "task": "TASK-089",
+            "round": 2,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 11986722
+          },
+          {
+            "run": "TASK-089-R3-executor",
+            "task": "TASK-089",
+            "round": 3,
+            "kind": "rework",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 5383414
+          },
+          {
+            "run": "TASK-092-R1-executor",
+            "task": "TASK-092",
+            "round": 1,
+            "kind": "first_implementation",
+            "stop_phase": null,
+            "reason": null,
+            "input_tokens": 10276585
+          }
+        ],
+        "window": {
+          "since": "2026-12-11",
+          "until": null,
+          "note": "the two jobs after the trial"
+        }
+      }
+    }
+  }
+}

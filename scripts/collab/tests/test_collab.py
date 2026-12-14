@@ -145,6 +145,43 @@ class EventTests(unittest.TestCase):
         self.assertEqual(event.build_event(self.root, "close.push", "x", "ORCHESTRATOR")["type"], "branch.pushed")
         self.assertEqual(event.build_event(self.root, "task.drafted", "x", "ORCHESTRATOR")["type"], "task.created")
 
+    def test_a_clarification_stop_must_say_why(self):
+        """Framework 1.2.6 (IP-0002 option D): a stop carries `status` and a reason code, on the executor's
+        report.ready and on the orchestrator's agent.exited, so metrics.py can split stops by cause."""
+        import contextlib
+        import io
+        stop = {"status": "NEEDS_CLARIFICATION"}
+        for etype, actor in (("report.ready", "EXECUTOR"), ("agent.exited", "ORCHESTRATOR"), ("agent.completed", "ORCHESTRATOR")):
+            with self.assertRaises(ValueError):  # the words in the summary alone cannot be counted reliably
+                event.build_event(self.root, etype, "NEEDS_CLARIFICATION zero-count segments", actor)
+            with self.assertRaises(ValueError):
+                event.build_event(self.root, etype, "stopped", actor, extra=stop)
+            with self.assertRaises(ValueError):
+                event.build_event(self.root, etype, "stopped", actor, extra=dict(stop, reason="scpe"))
+            for reason in event.STOP_REASONS:
+                ev = event.build_event(self.root, etype, "NEEDS_CLARIFICATION: fixtures", actor, extra=dict(stop, reason=reason))
+                self.assertEqual((ev["status"], ev["reason"]), ("NEEDS_CLARIFICATION", reason))
+        self.assertEqual(event.STOP_REASONS, ("scope", "spec", "other"))
+        with self.assertRaises(ValueError):  # wherever the status is stated, not only on the two run-end types
+            event.build_event(self.root, "task.blocked", "x", "EXECUTOR", extra=stop)
+        # A run that did not stop may mention an earlier stop once it states its own status.
+        ev = event.build_event(self.root, "agent.exited", "REPORT_READY after NEEDS_CLARIFICATION D-1", "ORCHESTRATOR",
+                               extra={"status": "REPORT_READY"})
+        self.assertNotIn("reason", ev)
+        self.assertEqual(event.build_event(self.root, "note", "NEEDS_CLARIFICATION seen in TASK-001", "ORCHESTRATOR")["type"], "note")
+        # Replaying events written before the rule (bench/events.py) must not count them as lost.
+        old = event.build_event(self.root, "agent.exited", "NEEDS_CLARIFICATION upgrade order", "ORCHESTRATOR", stop_rule=False)
+        self.assertNotIn("status", old)
+        path = self.root / ".ai-collab" / "events.ndjson"
+        with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(C, "repo_root", return_value=self.root):
+            refused = event.main(["add", "agent.exited", "NEEDS_CLARIFICATION", "--file", str(path)])
+            ok = event.main(["add", "agent.exited", "NEEDS_CLARIFICATION", "--file", str(path),
+                             "--set", "status=NEEDS_CLARIFICATION", "--set", "reason=spec"])
+        self.assertEqual((refused, ok), (2, 0))
+        self.assertIn("--set reason=<scope|spec|other>", err.getvalue())
+        self.assertEqual(len(path.read_text(encoding="utf-8").splitlines()), 1)  # the refused event was not written
+
 
 class SummarizeTests(unittest.TestCase):
     def test_short_output_passes_through(self):
@@ -1150,6 +1187,133 @@ class IgnoredDiffTests(unittest.TestCase):
             (target / "data").mkdir()
             self.assertEqual(ignored_diff.main(["--source", str(main), "--target", str(target)]), 0)
             self.assertEqual(ignored_diff.main(["--source", str(main), "--target", str(main)]), 2)
+
+
+class ExecutorRunKindTests(unittest.TestCase):
+    """Framework 1.2.6 (IP-0002 option D): one kind per executor run, a stop counted once, tokens per kind."""
+
+    @staticmethod
+    def _ev(ts, etype, summary, actor="ORCHESTRATOR", **extra):
+        return dict({"ts": f"2026-12-{ts}:00+08:00", "type": etype, "actor": actor, "summary": summary}, **extra)
+
+    def _project(self, td, t4_reason=None):
+        root = make_repo(Path(td))
+        E = self._ev
+
+        def disp(ts, run, task, rnd, **extra):
+            return E(ts, "agent.dispatched", "d", run=run, task=task, round=rnd, **extra)
+
+        def done(ts, run, task, rnd, summary, etype="agent.exited", **extra):
+            return E(ts, etype, summary, run=run, task=task, round=rnd, **extra)
+
+        t4 = {"status": "NEEDS_CLARIFICATION", "reason": t4_reason} if t4_reason else {}
+        lines = [
+            # TASK-005: first implementation before the window, rework inside it.
+            disp("01T09:00", "TASK-005-R1-executor", "TASK-005", 1),
+            done("01T09:30", "TASK-005-R1-executor", "TASK-005", 1, "REPORT_READY"),
+            # TASK-001: implemented, a stop during rework (reason on the exit event), then the rework itself.
+            disp("02T10:00", "TASK-001-R1-executor", "TASK-001", 1, role="EXECUTOR", log=".ai-collab/logs/TASK-001-R1-executor.jsonl"),
+            done("02T10:10", "TASK-001-R1-executor", "TASK-001", 1, "REPORT_READY; committed abc1234"),
+            done("02T10:10", "TASK-001-R1-executor", "TASK-001", 1, "REPORT_READY; committed abc1234"),  # merged twice
+            disp("02T10:11", "TASK-001-R1-reviewer", "TASK-001", 1, role="REVIEWER"),
+            done("02T10:20", "TASK-001-R1-reviewer", "TASK-001", 1, "NEEDS_ARBITRATION P2"),
+            disp("02T11:00", "TASK-001-R2-executor", "TASK-001", 2, role="EXECUTOR", log=r".ai-collab\logs\TASK-001-R2-executor.jsonl"),
+            done("02T11:05", "TASK-001-R2-executor", "TASK-001", 2, "exit 0", status="NEEDS_CLARIFICATION", reason="scope"),
+            disp("02T11:20", "TASK-001-R2-executor-a2", "TASK-001", 2, role="EXECUTOR"),
+            done("02T11:40", "TASK-001-R2-executor-a2", "TASK-001", 2, "REPORT_READY after NEEDS_CLARIFICATION D-1"),
+            # TASK-002: no role on the dispatch (older logs); the stop and its reason come from the executor's own event.
+            disp("02T10:00", "TASK-002-R1-executor", "TASK-002", 1),
+            E("02T10:05", "report.ready", "questions listed", actor="EXECUTOR", task="TASK-002", round=1,
+              status="NEEDS_CLARIFICATION", reason="spec"),
+            done("02T10:06", "TASK-002-R1-executor", "TASK-002", 1, "exit 0"),
+            disp("02T10:30", "TASK-002-R1-executor-a2", "TASK-002", 1),
+            E("02T10:50", "report.ready", "ready", actor="EXECUTOR", task="TASK-002", round=1, status="REPORT_READY"),
+            done("02T10:51", "TASK-002-R1-executor-a2", "TASK-002", 1, "exit 0"),
+            # TASK-003: a failed run and one still open.
+            disp("02T12:00", "TASK-003-R1-executor", "TASK-003", 1, role="EXECUTOR"),
+            done("02T12:05", "TASK-003-R1-executor", "TASK-003", 1, "usage limit", etype="agent.failed"),
+            disp("02T12:30", "TASK-003-R1-executor-a2", "TASK-003", 1, role="EXECUTOR"),
+            # TASK-004: a stop written the old way, no reason.
+            disp("02T12:00", "TASK-004-R1-executor", "TASK-004", 1, role="EXECUTOR"),
+            done("02T12:04", "TASK-004-R1-executor", "TASK-004", 1, "NEEDS_CLARIFICATION upgrade order", **t4),
+            disp("02T13:00", "TASK-005-R2-executor", "TASK-005", 2, role="EXECUTOR"),
+            done("02T13:20", "TASK-005-R2-executor", "TASK-005", 2, "REPORT_READY"),
+        ]
+        (root / ".ai-collab" / "events.ndjson").write_text("\n".join(json.dumps(l) for l in lines) + "\n", encoding="utf-8")
+        logs = root / ".ai-collab" / "logs"
+        logs.mkdir()
+        for run, tokens in (("TASK-001-R1-executor", 1000), ("TASK-001-R2-executor", 100), ("TASK-001-R2-executor-a2", 400)):
+            (logs / f"{run}.jsonl").write_text(json.dumps({"type": "turn.completed", "usage": {
+                "input_tokens": tokens, "cached_input_tokens": tokens // 2, "output_tokens": 10}}) + "\n", encoding="utf-8")
+        return root
+
+    def test_kinds_stops_and_tokens(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._project(td)
+            er = metrics.collect_executor_runs(root, C.parse_day("2026-12-02"), None)
+            kinds = {r["run"]: r["kind"] for r in er["per_run"]}
+            self.assertEqual(kinds, {
+                "TASK-001-R1-executor": "first_implementation", "TASK-001-R2-executor": "stop", "TASK-001-R2-executor-a2": "rework",
+                "TASK-002-R1-executor": "stop", "TASK-002-R1-executor-a2": "first_implementation",
+                "TASK-003-R1-executor": "failed", "TASK-003-R1-executor-a2": "open",
+                "TASK-004-R1-executor": "stop", "TASK-005-R2-executor": "rework"})  # the reviewer's run is not there
+            self.assertEqual((er["runs"], er["tasks"]), (9, 5))
+            self.assertEqual(er["by_kind"], {"stop": 3, "first_implementation": 2, "rework": 2, "failed": 1, "open": 1})
+            self.assertEqual(er["stops"], {
+                "runs": 3, "before_first_implementation": 2, "after_first_implementation": 1, "tasks_with_stop": 3, "max_per_task": 1,
+                "by_reason": {"scope": 1, "spec": 1, "other": 0, "unrecorded": 1},
+                "reason_sources": {"exit": 1, "report": 1, "none": 1}})
+            self.assertEqual((er["stops_per_task"], er["rework_runs_per_task"], er["runs_per_task"], er["tasks_with_stop_rate"],
+                              er["single_run_task_rate"]), (0.6, 0.4, 1.8, 0.6, 0.0))
+            self.assertEqual(er["stop_reason_recorded_rate"], 0.6667)
+            self.assertIsNone(er["stops_per_task_by_reason"])  # one stop has no reason: no partial split
+            self.assertEqual(er["status_sources"], {"exit-summary": 4, "exit-field": 1, "report-field": 2, "none": 2})
+            tok = er["tokens"]
+            self.assertEqual((tok["runs_with_log"], tok["input_tokens"]), (3, 1500))
+            self.assertEqual({k: (v["runs"], v["runs_with_log"], v["input_tokens"], v["input_share"]) for k, v in tok["by_kind"].items()},
+                             {"stop": (3, 1, 100, 0.0667), "first_implementation": (2, 1, 1000, 0.6667), "rework": (2, 1, 400, 0.2667),
+                              "failed": (1, 0, 0, 0.0), "open": (1, 0, 0, 0.0)})
+            # The old counter counts every event that carries the words; the new one counts runs.
+            self.assertEqual(metrics.collect_events(root, C.parse_day("2026-12-02"), None)["needs_clarification"], 2)
+            # Without a window TASK-005's first implementation is there too.
+            whole = metrics.collect_executor_runs(root, None, None)
+            self.assertEqual((whole["runs"], whole["by_kind"]["first_implementation"], whole["single_run_task_rate"]), (10, 3, 0.0))
+            self.assertIn("executor runs: n=9 tasks=5", metrics.show({"executor_runs": er}))
+            self.assertEqual(metrics.collect_executor_runs(root, C.parse_day("2027-01-01"), None), {"present": False})
+
+    def test_reason_split_and_bench_file(self):
+        import contextlib
+        import io
+        import run_kinds
+        with tempfile.TemporaryDirectory() as td:
+            root = self._project(td, t4_reason="other")
+            er = metrics.collect_executor_runs(root, C.parse_day("2026-12-02"), None)
+            self.assertEqual(er["stops_per_task_by_reason"], {"scope": 0.2, "spec": 0.2, "other": 0.2})
+            self.assertEqual(er["stop_reason_recorded_rate"], 1.0)
+            out = Path(td) / "out" / "baseline.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run_kinds.main(["--repo", str(root), "--since", "2026-12-02", "--out", str(out), "--runs"]), 0)
+            res = json.loads(out.read_text(encoding="utf-8"))
+            flat = {k: v for k, v in res.items() if k != "details"}
+            self.assertEqual(flat, {
+                "samples": 5, "clarification_stops_per_task": 0.6, "scope_stops_per_task": 0.2, "spec_stops_per_task": 0.2,
+                "other_stops_per_task": 0.2, "rework_runs_per_task": 0.4, "executor_runs_per_task": 1.8, "tasks_with_stop_rate": 0.6,
+                "single_run_task_rate": 0.0, "stop_reason_recorded_rate": 1.0, "stop_input_token_share": 0.0667,
+                "rework_input_token_share": 0.2667})
+            self.assertEqual(res["details"]["window"], {"since": "2026-12-02", "until": None})
+            self.assertEqual(len(res["details"]["per_run"]), 9)
+            empty = run_kinds.measure(root, C.parse_day("2027-01-01"))
+            self.assertEqual(empty["samples"], 0)
+
+    def test_rework_detectors_carry_the_run_kinds_as_evidence(self):
+        dets = {d["id"]: d for d in json.loads((FRAMEWORK / ".ai-collab" / "improve" / "detectors.json").read_text(encoding="utf-8"))["detectors"]}
+        for det in ("DET-REWORK-01", "DET-CLAR-01"):
+            self.assertIn("executor_runs.by_kind", dets[det]["evidence"])
+            self.assertIn("executor_runs.stops", dets[det]["evidence"])
+        with tempfile.TemporaryDirectory() as td:
+            snap = {"executor_runs": metrics.collect_executor_runs(self._project(td), None, None)}
+            for path in ("executor_runs.by_kind", "executor_runs.stops"):
+                self.assertIsNotNone(detect.dig(snap, path))
 
 
 class MetricsTests(unittest.TestCase):
