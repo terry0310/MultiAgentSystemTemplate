@@ -1,0 +1,81 @@
+{
+  "verdict": "Accepted",
+  "reasons": [],
+  "checks": [
+    {
+      "kind": "guardrail",
+      "metric": "median_listed_files_per_contract",
+      "baseline": 0,
+      "candidate": 15,
+      "rule": {
+        "metric": "median_listed_files_per_contract",
+        "max": 15
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "p90_listed_files_per_contract",
+      "baseline": 0,
+      "candidate": 15,
+      "rule": {
+        "metric": "p90_listed_files_per_contract",
+        "max": 40
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "contracts_checked_rate",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "contracts_checked_rate",
+        "min": 0.95
+      },
+      "pass": true
+    },
+    {
+      "kind": "guardrail",
+      "metric": "existing_tests_pass_rate",
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "rule": {
+        "metric": "existing_tests_pass_rate",
+        "min": 1.0
+      },
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "outside_file_recall",
+      "baseline": 0.0,
+      "candidate": 0.7105,
+      "change": 0.711,
+      "min_change": 0.5,
+      "mode": "abs",
+      "pass": true
+    },
+    {
+      "kind": "target",
+      "metric": "contracts_with_outside_file_hit_rate",
+      "baseline": 0.0,
+      "candidate": 0.6875,
+      "change": 0.688,
+      "min_change": 0.6,
+      "mode": "abs",
+      "pass": true
+    }
+  ],
+  "samples": 79,
+  "min_samples": 50,
+  "data_kind": "replay-measured",
+  "proposal": "IP-0002",
+  "attempt": 1,
+  "evaluated_at": "2026-12-14T17:01:18+08:00",
+  "evaluator": "scripts/collab/evaluate.py",
+  "spec_sha256": "889fd32a9879605e94bf3c0f70f24cfe2d81a57b44cf8bde0aeab528214da495",
+  "spec_frozen": true,
+  "trusted_ref": "main",
+  "provenance_verified": true
+}

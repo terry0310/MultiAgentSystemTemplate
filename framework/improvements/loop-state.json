@@ -247,6 +247,27 @@
       "from": "PROPOSED",
       "to": "APPROVED_FOR_EXPERIMENT",
       "note": "HUMAN_OWNER (2026-12-14): do option E now, before PR 17 is merged; replay only, no job uses it; spec frozen first"
+    },
+    {
+      "ts": "2026-12-14T16:44:53+08:00",
+      "proposal": "IP-0002",
+      "from": "APPROVED_FOR_EXPERIMENT",
+      "to": "EXPERIMENTING",
+      "note": "candidate: contract_check.py and bench/contract_replay.py on improve/IP-0002; frozen spec on main since e6733f3 (PR #18)"
+    },
+    {
+      "ts": "2026-12-14T16:50:12+08:00",
+      "proposal": "IP-0002",
+      "from": "EXPERIMENTING",
+      "to": "EVALUATED",
+      "note": "attempt 1: evaluate.py run, replay on the pilot's 79 contracts"
+    },
+    {
+      "ts": "2026-12-14T16:50:12+08:00",
+      "proposal": "IP-0002",
+      "from": "EVALUATED",
+      "to": "ACCEPTED",
+      "note": "attempt 1 Accepted: recall 0.7105 (27/38), hit rate 0.6875 (11/16), median and p90 list 15, all guardrails pass"
     }
   ]
 }

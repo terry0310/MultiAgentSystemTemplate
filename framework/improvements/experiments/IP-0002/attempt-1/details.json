@@ -1,0 +1,1687 @@
+{
+  "provenance": "measured from git history and events.ndjson of the project; deterministic, no model",
+  "project_head": "09d976f85438",
+  "limit": 15,
+  "file_ids": "first 12 hex digits of the sha256 of the file's path in the project",
+  "truth": {
+    "tasks_with_executor_dispatch": 79,
+    "replayed_contracts": 79,
+    "allowed_entries": 829,
+    "distinct_allowed_entries": 826,
+    "files_changed_outside_collab": 812,
+    "outside_allowed_entries": 45,
+    "outside_existing_at_replay_commit": 38,
+    "contracts_with_outside_file": 16,
+    "outside_test_files": 27,
+    "outside_other_files": 11,
+    "dispatches_before_first_contract_commit": 13
+  },
+  "missed": {
+    "not_a_referrer": 7,
+    "referrer_below_the_limit": 4,
+    "by_kind": {
+      "test": 7,
+      "source": 4
+    }
+  },
+  "per_contract": [
+    {
+      "task": "TASK-001",
+      "replayed": true,
+      "replay_commit": "3899bed779d9",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 5,
+      "files_changed": 26,
+      "allowed_files_at_replay": 1,
+      "referrers": 4,
+      "listed": 4,
+      "listed_kinds": {
+        "doc": 4
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-002",
+      "replayed": true,
+      "replay_commit": "3899bed779d9",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 18,
+      "allowed_files_at_replay": 1,
+      "referrers": 4,
+      "listed": 4,
+      "listed_kinds": {
+        "doc": 4
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-004",
+      "replayed": true,
+      "replay_commit": "f834bd412029",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 6,
+      "allowed_files_at_replay": 2,
+      "referrers": 6,
+      "listed": 6,
+      "listed_kinds": {
+        "doc": 6
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-005",
+      "replayed": true,
+      "replay_commit": "163a68f8859e",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 8,
+      "files_changed": 2,
+      "allowed_files_at_replay": 0,
+      "referrers": 0,
+      "listed": 0,
+      "listed_kinds": {},
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-018",
+      "replayed": true,
+      "replay_commit": "04c27b23241e",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 17,
+      "files_changed": 22,
+      "allowed_files_at_replay": 13,
+      "referrers": 9,
+      "listed": 9,
+      "listed_kinds": {
+        "test": 1,
+        "source": 4,
+        "doc": 4
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "00584eaa4962",
+          "kind": "test",
+          "listed": false,
+          "rank": null
+        },
+        {
+          "file": "77619b8fda81",
+          "kind": "test",
+          "listed": false,
+          "rank": null
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-019",
+      "replayed": true,
+      "replay_commit": "b86269255c5b",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 9,
+      "files_changed": 12,
+      "allowed_files_at_replay": 4,
+      "referrers": 1,
+      "listed": 1,
+      "listed_kinds": {
+        "source": 1
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "00584eaa4962",
+          "kind": "test",
+          "listed": false,
+          "rank": null
+        },
+        {
+          "file": "77619b8fda81",
+          "kind": "test",
+          "listed": false,
+          "rank": null
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TRIAL-001",
+      "replayed": true,
+      "replay_commit": "c88575a3f179",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 9,
+      "allowed_files_at_replay": 16,
+      "referrers": 10,
+      "listed": 10,
+      "listed_kinds": {
+        "test": 4,
+        "source": 6
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-021",
+      "replayed": true,
+      "replay_commit": "c964adaf2272",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 15,
+      "files_changed": 9,
+      "allowed_files_at_replay": 11,
+      "referrers": 8,
+      "listed": 8,
+      "listed_kinds": {
+        "source": 8
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-022",
+      "replayed": true,
+      "replay_commit": "aafef3598039",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 6,
+      "allowed_files_at_replay": 5,
+      "referrers": 4,
+      "listed": 4,
+      "listed_kinds": {
+        "test": 3,
+        "source": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-023",
+      "replayed": true,
+      "replay_commit": "014d33258256",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 17,
+      "allowed_files_at_replay": 6,
+      "referrers": 33,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "1cbcddb880a6",
+          "kind": "test",
+          "listed": true,
+          "rank": 1
+        },
+        {
+          "file": "dff1cc3b10da",
+          "kind": "source",
+          "listed": true,
+          "rank": 14
+        },
+        {
+          "file": "3bb376694541",
+          "kind": "source",
+          "listed": true,
+          "rank": 18
+        },
+        {
+          "file": "d791e241c5d6",
+          "kind": "source",
+          "listed": false,
+          "rank": 20
+        },
+        {
+          "file": "5997151c3718",
+          "kind": "test",
+          "listed": true,
+          "rank": 3
+        },
+        {
+          "file": "3746c9ed3d33",
+          "kind": "test",
+          "listed": true,
+          "rank": 5
+        },
+        {
+          "file": "d38c02b1fb6f",
+          "kind": "test",
+          "listed": true,
+          "rank": 6
+        },
+        {
+          "file": "2836eed91578",
+          "kind": "test",
+          "listed": true,
+          "rank": 7
+        }
+      ],
+      "outside_not_existing_at_replay": 2
+    },
+    {
+      "task": "TASK-024",
+      "replayed": true,
+      "replay_commit": "329c5e5a704f",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 24,
+      "files_changed": 18,
+      "allowed_files_at_replay": 15,
+      "referrers": 24,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-025",
+      "replayed": true,
+      "replay_commit": "322eefc87b21",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 7,
+      "files_changed": 4,
+      "allowed_files_at_replay": 0,
+      "referrers": 0,
+      "listed": 0,
+      "listed_kinds": {},
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-026",
+      "replayed": true,
+      "replay_commit": "23f821aa516d",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 8,
+      "files_changed": 4,
+      "allowed_files_at_replay": 3,
+      "referrers": 0,
+      "listed": 0,
+      "listed_kinds": {},
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-027",
+      "replayed": true,
+      "replay_commit": "899a738313b6",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 15,
+      "allowed_files_at_replay": 10,
+      "referrers": 35,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-028",
+      "replayed": true,
+      "replay_commit": "1589a0eb6096",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 3,
+      "referrers": 6,
+      "listed": 6,
+      "listed_kinds": {
+        "test": 2,
+        "source": 4
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-030",
+      "replayed": true,
+      "replay_commit": "9c7d0a019607",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 8,
+      "files_changed": 8,
+      "allowed_files_at_replay": 6,
+      "referrers": 6,
+      "listed": 6,
+      "listed_kinds": {
+        "test": 1,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-029",
+      "replayed": true,
+      "replay_commit": "1f005932c9a2",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 21,
+      "files_changed": 26,
+      "allowed_files_at_replay": 27,
+      "referrers": 35,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-031",
+      "replayed": true,
+      "replay_commit": "54c44af061d0",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 6,
+      "referrers": 15,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-032",
+      "replayed": true,
+      "replay_commit": "4660989429de",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 15,
+      "files_changed": 7,
+      "allowed_files_at_replay": 8,
+      "referrers": 3,
+      "listed": 3,
+      "listed_kinds": {
+        "source": 2,
+        "doc": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-033",
+      "replayed": true,
+      "replay_commit": "b39bba61fcda",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 7,
+      "referrers": 14,
+      "listed": 14,
+      "listed_kinds": {
+        "test": 1,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-034",
+      "replayed": true,
+      "replay_commit": "b39bba61fcda",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 18,
+      "files_changed": 9,
+      "allowed_files_at_replay": 21,
+      "referrers": 21,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-035",
+      "replayed": true,
+      "replay_commit": "53c19e89e964",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 13,
+      "files_changed": 9,
+      "allowed_files_at_replay": 12,
+      "referrers": 19,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-036",
+      "replayed": true,
+      "replay_commit": "0f1c6b28883b",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 11,
+      "files_changed": 7,
+      "allowed_files_at_replay": 8,
+      "referrers": 4,
+      "listed": 4,
+      "listed_kinds": {
+        "test": 1,
+        "source": 3
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-037",
+      "replayed": true,
+      "replay_commit": "d4f64da50617",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 14,
+      "files_changed": 16,
+      "allowed_files_at_replay": 22,
+      "referrers": 36,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "8e6649d6f5dd",
+          "kind": "source",
+          "listed": false,
+          "rank": 27
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-038",
+      "replayed": true,
+      "replay_commit": "d4f64da50617",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 9,
+      "files_changed": 5,
+      "allowed_files_at_replay": 10,
+      "referrers": 21,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 8,
+        "source": 7
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-039",
+      "replayed": true,
+      "replay_commit": "ab592fe35cad",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 3,
+      "referrers": 18,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 5,
+        "source": 10
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-040",
+      "replayed": true,
+      "replay_commit": "ed34af6b2e39",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 6,
+      "files_changed": 2,
+      "allowed_files_at_replay": 9,
+      "referrers": 15,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-041",
+      "replayed": true,
+      "replay_commit": "ed34af6b2e39",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 1,
+      "referrers": 1,
+      "listed": 1,
+      "listed_kinds": {
+        "test": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-042",
+      "replayed": true,
+      "replay_commit": "2c0241f66e5d",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 5,
+      "files_changed": 1,
+      "allowed_files_at_replay": 46,
+      "referrers": 65,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-043",
+      "replayed": true,
+      "replay_commit": "2c0241f66e5d",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 6,
+      "files_changed": 2,
+      "allowed_files_at_replay": 10,
+      "referrers": 15,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-045",
+      "replayed": true,
+      "replay_commit": "3958162803f9",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 6,
+      "allowed_files_at_replay": 15,
+      "referrers": 15,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-046",
+      "replayed": true,
+      "replay_commit": "f07e2d6297f1",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 5,
+      "allowed_files_at_replay": 15,
+      "referrers": 15,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-044",
+      "replayed": true,
+      "replay_commit": "cfc874824368",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 18,
+      "files_changed": 12,
+      "allowed_files_at_replay": 37,
+      "referrers": 24,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-047",
+      "replayed": true,
+      "replay_commit": "a86bae10a4d2",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 20,
+      "files_changed": 22,
+      "allowed_files_at_replay": 55,
+      "referrers": 55,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-048",
+      "replayed": true,
+      "replay_commit": "6802e9271874",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 8,
+      "allowed_files_at_replay": 19,
+      "referrers": 43,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-049",
+      "replayed": true,
+      "replay_commit": "e216f3af6c9b",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 7,
+      "allowed_files_at_replay": 28,
+      "referrers": 18,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 5,
+        "source": 10
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-050",
+      "replayed": true,
+      "replay_commit": "4d9f03b1f294",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 12,
+      "allowed_files_at_replay": 35,
+      "referrers": 38,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-051",
+      "replayed": true,
+      "replay_commit": "43f80c60c487",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 16,
+      "files_changed": 15,
+      "allowed_files_at_replay": 67,
+      "referrers": 38,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-052",
+      "replayed": true,
+      "replay_commit": "68dc460a39ed",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 11,
+      "files_changed": 14,
+      "allowed_files_at_replay": 9,
+      "referrers": 4,
+      "listed": 4,
+      "listed_kinds": {
+        "doc": 4
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-053",
+      "replayed": true,
+      "replay_commit": "204c6e26a5b7",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 16,
+      "files_changed": 24,
+      "allowed_files_at_replay": 48,
+      "referrers": 29,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "5997151c3718",
+          "kind": "test",
+          "listed": true,
+          "rank": 5
+        },
+        {
+          "file": "409dfad1bbba",
+          "kind": "test",
+          "listed": true,
+          "rank": 2
+        },
+        {
+          "file": "a3e605c96849",
+          "kind": "test",
+          "listed": true,
+          "rank": 1
+        },
+        {
+          "file": "35d8dcb92cf2",
+          "kind": "test",
+          "listed": true,
+          "rank": 4
+        },
+        {
+          "file": "fc35fb0c4ef2",
+          "kind": "test",
+          "listed": true,
+          "rank": 6
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-054",
+      "replayed": true,
+      "replay_commit": "3dfbd6214cf2",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 9,
+      "files_changed": 6,
+      "allowed_files_at_replay": 30,
+      "referrers": 19,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-055",
+      "replayed": true,
+      "replay_commit": "2c60f4fbb34e",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 8,
+      "allowed_files_at_replay": 36,
+      "referrers": 12,
+      "listed": 12,
+      "listed_kinds": {
+        "test": 4,
+        "source": 4,
+        "doc": 4
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-056",
+      "replayed": true,
+      "replay_commit": "44d847a6e4b4",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 13,
+      "files_changed": 12,
+      "allowed_files_at_replay": 37,
+      "referrers": 33,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "dff1cc3b10da",
+          "kind": "source",
+          "listed": false,
+          "rank": 26
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-057",
+      "replayed": true,
+      "replay_commit": "8dcf45042bed",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 12,
+      "allowed_files_at_replay": 37,
+      "referrers": 16,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 8,
+        "source": 4,
+        "doc": 3
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "a2b0a36f551d",
+          "kind": "test",
+          "listed": true,
+          "rank": 6
+        },
+        {
+          "file": "83c5fc2fb487",
+          "kind": "test",
+          "listed": false,
+          "rank": null
+        },
+        {
+          "file": "c456eb1cd97c",
+          "kind": "test",
+          "listed": false,
+          "rank": null
+        },
+        {
+          "file": "4d66918bc620",
+          "kind": "test",
+          "listed": true,
+          "rank": 7
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-058",
+      "replayed": true,
+      "replay_commit": "6183eb0b57e4",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 13,
+      "files_changed": 11,
+      "allowed_files_at_replay": 30,
+      "referrers": 24,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 6,
+        "source": 9
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "a0d308bca823",
+          "kind": "source",
+          "listed": true,
+          "rank": 9
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-059",
+      "replayed": true,
+      "replay_commit": "34791f73f836",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 7,
+      "files_changed": 7,
+      "allowed_files_at_replay": 18,
+      "referrers": 44,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-060",
+      "replayed": true,
+      "replay_commit": "cbf3c1bb21b2",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 24,
+      "files_changed": 18,
+      "allowed_files_at_replay": 137,
+      "referrers": 25,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-061",
+      "replayed": true,
+      "replay_commit": "2ed989495c23",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 2,
+      "allowed_files_at_replay": 3,
+      "referrers": 1,
+      "listed": 1,
+      "listed_kinds": {
+        "source": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-062",
+      "replayed": true,
+      "replay_commit": "4d3edbf07930",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 6,
+      "allowed_files_at_replay": 16,
+      "referrers": 8,
+      "listed": 8,
+      "listed_kinds": {
+        "test": 3,
+        "doc": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-063",
+      "replayed": true,
+      "replay_commit": "36233c80d619",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 16,
+      "files_changed": 20,
+      "allowed_files_at_replay": 137,
+      "referrers": 39,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-064",
+      "replayed": true,
+      "replay_commit": "ed45036b45ce",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 21,
+      "allowed_files_at_replay": 142,
+      "referrers": 42,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "1cbcddb880a6",
+          "kind": "test",
+          "listed": true,
+          "rank": 2
+        },
+        {
+          "file": "e05cd347a16a",
+          "kind": "source",
+          "listed": true,
+          "rank": 6
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-065",
+      "replayed": true,
+      "replay_commit": "d2197ae16229",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 26,
+      "allowed_files_at_replay": 131,
+      "referrers": 26,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 11,
+        "doc": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 1
+    },
+    {
+      "task": "TASK-066",
+      "replayed": true,
+      "replay_commit": "480451189698",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 7,
+      "files_changed": 7,
+      "allowed_files_at_replay": 133,
+      "referrers": 19,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 6,
+        "doc": 6
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-067",
+      "replayed": true,
+      "replay_commit": "9bad35b7182d",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 10,
+      "files_changed": 22,
+      "allowed_files_at_replay": 153,
+      "referrers": 23,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 8,
+        "doc": 4
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "3e30beb4151c",
+          "kind": "test",
+          "listed": true,
+          "rank": 1
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-068",
+      "replayed": true,
+      "replay_commit": "ea894365c6e6",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 12,
+      "allowed_files_at_replay": 141,
+      "referrers": 36,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 2,
+        "source": 13
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "b8b56b5b19ff",
+          "kind": "source",
+          "listed": true,
+          "rank": 14
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-069",
+      "replayed": true,
+      "replay_commit": "e5d9e9dbe459",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 14,
+      "allowed_files_at_replay": 151,
+      "referrers": 35,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-070",
+      "replayed": true,
+      "replay_commit": "7ec31a9ac415",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 12,
+      "allowed_files_at_replay": 144,
+      "referrers": 34,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-071",
+      "replayed": true,
+      "replay_commit": "b673dfabffbc",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 12,
+      "files_changed": 11,
+      "allowed_files_at_replay": 163,
+      "referrers": 30,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "e05cd347a16a",
+          "kind": "source",
+          "listed": true,
+          "rank": 6
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-072",
+      "replayed": true,
+      "replay_commit": "2a254feebe17",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 8,
+      "allowed_files_at_replay": 143,
+      "referrers": 35,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-073",
+      "replayed": true,
+      "replay_commit": "0f5c573b796a",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 8,
+      "files_changed": 8,
+      "allowed_files_at_replay": 142,
+      "referrers": 34,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-074",
+      "replayed": true,
+      "replay_commit": "299ba4db8465",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 14,
+      "files_changed": 28,
+      "allowed_files_at_replay": 172,
+      "referrers": 41,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-075",
+      "replayed": true,
+      "replay_commit": "f7427249ab16",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 165,
+      "referrers": 37,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-076",
+      "replayed": true,
+      "replay_commit": "f7427249ab16",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 3,
+      "files_changed": 1,
+      "allowed_files_at_replay": 1,
+      "referrers": 2,
+      "listed": 2,
+      "listed_kinds": {
+        "source": 2
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-077",
+      "replayed": true,
+      "replay_commit": "83a152d97dea",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 6,
+      "files_changed": 3,
+      "allowed_files_at_replay": 168,
+      "referrers": 38,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-078",
+      "replayed": true,
+      "replay_commit": "d1500ad52dec",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 4,
+      "allowed_files_at_replay": 145,
+      "referrers": 37,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-079",
+      "replayed": true,
+      "replay_commit": "d1500ad52dec",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 5,
+      "files_changed": 4,
+      "allowed_files_at_replay": 18,
+      "referrers": 21,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 4,
+        "source": 11
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-080",
+      "replayed": true,
+      "replay_commit": "d1500ad52dec",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 6,
+      "files_changed": 6,
+      "allowed_files_at_replay": 145,
+      "referrers": 20,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 6,
+        "doc": 6
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-081",
+      "replayed": true,
+      "replay_commit": "85fecf9207f2",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 8,
+      "files_changed": 12,
+      "allowed_files_at_replay": 149,
+      "referrers": 35,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 3,
+        "source": 12
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "1cbcddb880a6",
+          "kind": "test",
+          "listed": true,
+          "rank": 1
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-082",
+      "replayed": true,
+      "replay_commit": "add84ecd7af3",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 11,
+      "files_changed": 20,
+      "allowed_files_at_replay": 25,
+      "referrers": 38,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "146f7f4edcda",
+          "kind": "source",
+          "listed": true,
+          "rank": 29
+        },
+        {
+          "file": "898d5035696c",
+          "kind": "test",
+          "listed": true,
+          "rank": 3
+        },
+        {
+          "file": "00584eaa4962",
+          "kind": "test",
+          "listed": true,
+          "rank": 4
+        },
+        {
+          "file": "d1114e0050aa",
+          "kind": "test",
+          "listed": false,
+          "rank": 18
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-083",
+      "replayed": true,
+      "replay_commit": "add84ecd7af3",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 7,
+      "files_changed": 6,
+      "allowed_files_at_replay": 2,
+      "referrers": 34,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "c544b54a1345",
+          "kind": "source",
+          "listed": false,
+          "rank": null
+        }
+      ],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-084",
+      "replayed": true,
+      "replay_commit": "9f55dc880f30",
+      "dispatch_predates_contract": true,
+      "allowed_entries": 18,
+      "files_changed": 21,
+      "allowed_files_at_replay": 13,
+      "referrers": 84,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 3
+    },
+    {
+      "task": "TASK-085",
+      "replayed": true,
+      "replay_commit": "5e72f3bc7c08",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 14,
+      "files_changed": 11,
+      "allowed_files_at_replay": 9,
+      "referrers": 86,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-086",
+      "replayed": true,
+      "replay_commit": "e223e87635d7",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 7,
+      "allowed_files_at_replay": 5,
+      "referrers": 68,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-087",
+      "replayed": true,
+      "replay_commit": "6594e4b951ae",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 10,
+      "allowed_files_at_replay": 9,
+      "referrers": 70,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-090",
+      "replayed": true,
+      "replay_commit": "af03acda4a9f",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 9,
+      "files_changed": 5,
+      "allowed_files_at_replay": 8,
+      "referrers": 33,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 4,
+        "doc": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-091",
+      "replayed": true,
+      "replay_commit": "af03acda4a9f",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 10,
+      "files_changed": 4,
+      "allowed_files_at_replay": 9,
+      "referrers": 17,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 7,
+        "source": 7,
+        "doc": 1
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-088",
+      "replayed": true,
+      "replay_commit": "fbc23f5429bb",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 13,
+      "files_changed": 15,
+      "allowed_files_at_replay": 12,
+      "referrers": 54,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [
+        {
+          "file": "1b99b3490660",
+          "kind": "test",
+          "listed": true,
+          "rank": 1
+        },
+        {
+          "file": "b846a56bed71",
+          "kind": "test",
+          "listed": true,
+          "rank": 4
+        },
+        {
+          "file": "186e085ee544",
+          "kind": "test",
+          "listed": true,
+          "rank": 2
+        }
+      ],
+      "outside_not_existing_at_replay": 1
+    },
+    {
+      "task": "TASK-089",
+      "replayed": true,
+      "replay_commit": "86a1f05c879c",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 8,
+      "files_changed": 6,
+      "allowed_files_at_replay": 5,
+      "referrers": 51,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 5
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    },
+    {
+      "task": "TASK-092",
+      "replayed": true,
+      "replay_commit": "930b0e4425c5",
+      "dispatch_predates_contract": false,
+      "allowed_entries": 5,
+      "files_changed": 3,
+      "allowed_files_at_replay": 2,
+      "referrers": 35,
+      "listed": 15,
+      "listed_kinds": {
+        "test": 10,
+        "source": 3,
+        "doc": 2
+      },
+      "error": null,
+      "outside": [],
+      "outside_not_existing_at_replay": 0
+    }
+  ]
+}
