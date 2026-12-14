@@ -1,0 +1,9 @@
+{
+  "samples": 79,
+  "outside_file_recall": 0.0,
+  "contracts_with_outside_file_hit_rate": 0.0,
+  "median_listed_files_per_contract": 0,
+  "p90_listed_files_per_contract": 0,
+  "contracts_checked_rate": 1.0,
+  "existing_tests_pass_rate": 1.0
+}

@@ -25,8 +25,8 @@ in the form evaluate.py reads. Metrics:
   contracts_checked_rate                 replayed contracts parsed and checked without an error
   existing_tests_pass_rate               scripts/collab unit tests (run here unless --no-tests)
 
-Everything is MEASURED from git and events.ndjson; no model runs. Paths of the project are written
-to details.json (file names, no content).
+Everything is MEASURED from git and events.ndjson; no model runs. details.json holds task IDs, counts,
+kinds and ranks; a file of the project appears as a short hash of its path, never by name.
 """
 from __future__ import annotations
 
@@ -195,12 +195,13 @@ def details_of(root: Path, rows: list, limit: int) -> dict:
                     "dispatch_predates_contract": r["dispatch_predates_contract"], "allowed_entries": len(r["entries"]),
                     "files_changed": r["changed"], "allowed_files_at_replay": r["targets"], "referrers": r["referrers"],
                     "listed": len(r["listed"]), "listed_kinds": r["listed_kinds"], "error": r["error"],
-                    "outside": [{"path": f, "kind": K.kind_of(f), "listed": f in listed, "rank": r["rank"].get(f)}
-                                for f in r["outside"]],
-                    "outside_not_existing_at_replay": [f for f in r["outside_all"] if f not in set(r["outside"])]})
+                    "outside": [{"file": C.sha256_text(f)[:12], "kind": K.kind_of(f), "listed": f in listed,
+                                 "rank": r["rank"].get(f)} for f in r["outside"]],
+                    "outside_not_existing_at_replay": len(r["outside_all"]) - len(r["outside"])})
     missed = [o for p in per if p.get("replayed") for o in p["outside"] if not o["listed"]]
     return {"provenance": "measured from git history and events.ndjson of the project; deterministic, no model",
-            "project_head": _git(root, "rev-parse", "HEAD").strip(), "limit": limit, "truth": truth_summary(rows),
+            "project_head": _git(root, "rev-parse", "--short=12", "HEAD").strip(), "limit": limit,
+            "file_ids": "first 12 hex digits of the sha256 of the file's path in the project", "truth": truth_summary(rows),
             "missed": {"not_a_referrer": sum(1 for o in missed if o["rank"] is None),
                        "referrer_below_the_limit": sum(1 for o in missed if o["rank"] is not None),
                        "by_kind": dict(collections.Counter(o["kind"] for o in missed))},

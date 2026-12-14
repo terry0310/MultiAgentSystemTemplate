@@ -1376,7 +1376,7 @@ class ContractCheckTests(unittest.TestCase):
             "test/reader/new_*_test.dart", "scripts/tool.py", "scripts/gen.py", "web/**", "docs/reader.md"])
         self.assertEqual(sum(len(K.bullet_entries(b)) for b in K.section_bullets(self.CONTRACT)), 9)  # tokens.dart twice
         allowed = K.Allowed(entries)
-        for path in ("lib/reader/reader_screen.dart", "core/client/lib/reader/reader_screen.dart", "web/a/b/c.js",
+        for path in ("lib/reader/reader_screen.dart", "app/client/lib/reader/reader_screen.dart", "web/a/b/c.js",
                      "test/reader/new_thing_test.dart", "pkg/docs/reader.md"):
             self.assertIn(path, allowed, path)
         for path in ("lib/reader/my_reader_screen.dart", "lib/reader/reader_screen.dart.bak", "xlib/ui/tokens.dart",
@@ -1393,7 +1393,7 @@ class ContractCheckTests(unittest.TestCase):
                                           "import 'x.dart' as tokens;\nimport 'package:x/tokens/all.dart';\nself.metrics = 1\n"), set())
         self.assertEqual(index.referenced("import metrics as M\nSee docs/reader.md.\nimport 'package:x/ui/tokens.dart' as t;\n"),
                          {"docs/reader.md", "scripts/metrics.py", "lib/ui/tokens.dart"})
-        self.assertEqual(K.kind_of("core/client/integration_test/flow.dart"), "test")
+        self.assertEqual(K.kind_of("app/client/integration_test/flow.dart"), "test")
         self.assertEqual(K.kind_of("src/FooTest.java"), "test")
         self.assertEqual(K.kind_of("lib/contest/latest.dart"), "source")
         self.assertEqual(K.kind_of("docs/reader.md"), "doc")
@@ -1548,9 +1548,11 @@ class ContractCheckTests(unittest.TestCase):
                               base["median_listed_files_per_contract"], base["contracts_checked_rate"]), (2, 0.0, 0.0, 0, 1.0))
             det = json.loads((out / "details.json").read_text(encoding="utf-8"))
             t1 = next(p for p in det["per_contract"] if p["task"] == "TASK-001")
-            self.assertEqual({o["path"]: (o["listed"], o["rank"]) for o in t1["outside"]},
-                             {"README.md": (False, None), "lib/b.dart": (True, 2), "test/a_test.dart": (True, 1)})
-            self.assertEqual(t1["outside_not_existing_at_replay"], ["lib/c.dart"])
+            self.assertEqual({o["file"]: (o["kind"], o["listed"], o["rank"]) for o in t1["outside"]}, {
+                C.sha256_text("README.md")[:12]: ("doc", False, None), C.sha256_text("lib/b.dart")[:12]: ("source", True, 2),
+                C.sha256_text("test/a_test.dart")[:12]: ("test", True, 1)})
+            self.assertEqual(t1["outside_not_existing_at_replay"], 1)  # lib/c.dart
+            self.assertNotIn("a_test.dart", (out / "details.json").read_text(encoding="utf-8"))  # no path of the project
             self.assertEqual(det["missed"], {"not_a_referrer": 1, "referrer_below_the_limit": 0, "by_kind": {"doc": 1}})
             self.assertFalse(next(p for p in det["per_contract"] if p["task"] == "TASK-003")["replayed"])
             # With a list of one file per contract, the file below the limit is counted, not listed.
