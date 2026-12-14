@@ -105,16 +105,16 @@
       "category": "quality",
       "severity": "medium",
       "scope": "framework",
-      "metric": "ratio:events.needs_clarification/events.tasks_with_rounds",
+      "metric": "executor_runs.stops_per_task",
       "op": ">",
       "threshold": 0.3,
       "evidence": [
-        "events.needs_clarification",
-        "events.tasks_with_rounds",
+        "executor_runs.tasks",
         "executor_runs.by_kind",
-        "executor_runs.stops"
+        "executor_runs.stops",
+        "executor_runs.stop_reason_recorded_rate"
       ],
-      "hint": "Contracts leave decidable gaps open; check whether the gap classes are covered by delegated choices."
+      "hint": "Contracts leave decidable gaps open; check whether the gap classes are covered by delegated choices. The stops are split by reason (scope, spec) under executor_runs.stops.by_reason."
     },
     {
       "id": "DET-Q-01",

@@ -13,7 +13,8 @@ Added
 
 Changed
 - `EXECUTOR_PROMPT.md` (Working Rules, Completion), `ORCHESTRATOR_PROMPT.md` (Dispatch Rules), `templates/EXECUTOR_REPORT_TEMPLATE.md`: the reason code and where it is written.
-- `detectors.json`: DET-REWORK-01 and DET-CLAR-01 carry `executor_runs.by_kind` and `executor_runs.stops` as evidence. Their metrics and thresholds are unchanged; DET-CLAR-01 still divides the old mention count by tasks.
+- `detectors.json`, DET-CLAR-01 (HUMAN_OWNER, 2026-12-14): the metric is `executor_runs.stops_per_task` instead of `events.needs_clarification` divided by tasks, which counted a stop two to three times (70 mentions for 28 stops over the pilot's history). The threshold stays 0.3 and now means what it says: more than three stops per ten tasks. On the pilot it still fires on the whole history (0.354, 79 tasks; old ratio 0.933), on the job before the trial (0.353; 0.765) and on the two jobs after it (0.833; 1.308). The history before 2026-12-07 alone (0.255, 47 tasks) no longer fires, where the old ratio (0.952) did.
+- `detectors.json`, DET-REWORK-01: `executor_runs.by_kind` and `executor_runs.stops` added as evidence; metric and threshold unchanged.
 - `framework/improvements/proposals/IP-0002.md`: stage 1 recorded, with the pilot's two windows re-measured by the script. Status stays PROPOSED.
 
 Limits

@@ -115,7 +115,7 @@
     },
     ".ai-collab/improve/detectors.json": {
       "owner": "framework",
-      "sha256": "f77d223ea6ab6bcc4720f349d9c0ae916f871c248d8a556fd879a717cab954d5"
+      "sha256": "a9122bfabb1acd2985c3cc38c1de6d3a7f677013d7c59b5e3173698d056e50a4"
     },
     ".ai-collab/improve/event-types.json": {
       "owner": "framework",
@@ -399,7 +399,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "ad647ec6718839269b24a593d282289177db7d3017393e41d2681f77725b78c3"
+      "sha256": "aae0b89c3c0084cd1675471e99ece200298e701a7934ac3ddbf98b4a67d68594"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

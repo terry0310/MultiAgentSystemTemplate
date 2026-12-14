@@ -1310,10 +1310,16 @@ class ExecutorRunKindTests(unittest.TestCase):
         for det in ("DET-REWORK-01", "DET-CLAR-01"):
             self.assertIn("executor_runs.by_kind", dets[det]["evidence"])
             self.assertIn("executor_runs.stops", dets[det]["evidence"])
+        # DET-CLAR-01 counts a stop once per run (HUMAN_OWNER, 2026-12-14); it used the mention count before.
+        clar = dets["DET-CLAR-01"]
+        self.assertEqual((clar["metric"], clar["op"], clar["threshold"]), ("executor_runs.stops_per_task", ">", 0.3))
         with tempfile.TemporaryDirectory() as td:
             snap = {"executor_runs": metrics.collect_executor_runs(self._project(td), None, None)}
-            for path in ("executor_runs.by_kind", "executor_runs.stops"):
-                self.assertIsNotNone(detect.dig(snap, path))
+            for path in set(clar["evidence"]) | set(dets["DET-REWORK-01"]["evidence"][-2:]):
+                self.assertIsNotNone(detect.dig(snap, path), path)
+            self.assertEqual(detect.value_of(snap, clar["metric"]), 0.6)  # 3 stops over 5 tasks
+            self.assertTrue(detect.fires(detect.value_of(snap, clar["metric"]), clar["op"], clar["threshold"]))
+        self.assertFalse(detect.fires(detect.value_of({"executor_runs": {"present": False}}, clar["metric"]), clar["op"], clar["threshold"]))
 
 
 class MetricsTests(unittest.TestCase):
