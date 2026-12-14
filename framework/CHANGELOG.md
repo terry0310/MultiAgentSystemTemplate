@@ -1,5 +1,24 @@
 # Framework changelog
 
+## 1.2.5 (2026-12-14)
+
+Follow-ups to IP-0005 after its second production reading, and IP-0002 reopened (HUMAN_OWNER, 2026-12-14). No protected path changed and no proposal released.
+
+The pilot's two jobs after the trial (514 events) showed no drop in event anomalies (3.31 per 100, baseline 3.32): the executors wrote every event with `event.py`, the orchestrator still appended about two thirds of its lines with `printf`, and the log could not tell the two apart. Details in `framework/improvements/proposals/IP-0005.md`.
+
+Added
+- `event.py add` marks its lines with `"via":"event.py"` (`--set via=...` is refused). `event.py check` reports `tool_written`, `hand_written` (lines without the mark after the first marked line of the file; older lines are not judged) and `lines_since_mark`, prints the hand-written line numbers, and `--strict` now also fails on a hand-written line. The anomaly count is unchanged.
+- Snapshot `events.event_writer_counts` and `events.event_tool_written_rate` (reported from 50 lines since the first mark); detector DET-EVT-03 (< 0.9), a third monitor for IP-0005.
+- Event vocabulary: canonical `verification.ready`, `human.feedback`, `cleanup.done`, `arbitration.done`, `branch.created`, `task.updated`; aliases `close.push` -> `branch.pushed`, `task.drafted` -> `task.created`. These are the types the pilot's orchestrator needed and wrote by hand.
+
+Changed
+- `ORCHESTRATOR_PROMPT.md` Event Logging: hand-writing includes `printf`/`echo` with the time from `date`. Close Check: `event.py check --strict --since <time of the job's first event>` must exit 0 and runs at the start of the close check; on failure the lines are recorded with `event.corrected` and named in the handoff (past lines are never rewritten).
+- `release_evidence.py IP-0005`: the HUMAN_OWNER's 300-event condition counts lines carrying the mark, not every line in the window; the draft reports `events_written_by_tool` and `events_hand_written`.
+- `metrics.py` bookkeeping-fix rule: a subject that ends with the fix word may name the record up to 30 characters earlier (`STATE question number fix`). Pilot history: 19 of 1092 collab commits instead of 18. Still a lower bound.
+- `framework/improvements/proposals/IP-0002.md`: DEFERRED -> PROPOSED. The reopening condition is met (multi-round rate 0.692 after the trial, environment failures 0); new cause mix and options D to H, waiting for the HUMAN_OWNER's choice and experiment approval.
+
+Upgrade: `python scripts/collab/fwversion.py upgrade --template <template> [--apply]`. Events written before the upgrade carry no mark and are not counted as hand-written.
+
 ## 1.2.4 (2026-12-11)
 
 Release-route directions for IP-0007 and a recorded decision for IP-0006. One protected path changed (HUMAN_OWNER decision FD-0007); no proposal released.

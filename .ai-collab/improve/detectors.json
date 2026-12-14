@@ -66,6 +66,21 @@
       "hint": "Production monitoring for IP-0005 (event.py). Same count as `event.py check` (parse errors, bad times, unknown or alias types, missing fields); reported only with >= 50 events in the window. Pilot: 4.29 per 100 when events were hand-written, 1.41 on the first job with event.py, 0.59 in the replay. Above 2 means events are again written by hand or the vocabulary drifted."
     },
     {
+      "id": "DET-EVT-03",
+      "title": "Events are appended by hand instead of through event.py",
+      "category": "workflow",
+      "severity": "low",
+      "scope": "framework",
+      "metric": "events.event_tool_written_rate",
+      "op": "<",
+      "threshold": 0.9,
+      "evidence": [
+        "events.event_writer_counts",
+        "events.event_anomaly_counts"
+      ],
+      "hint": "Production monitoring for IP-0005 (HUMAN_OWNER 2026-12-14). Share of lines carrying event.py's mark (`via`), counted from the first marked line of the log and reported only with >= 50 such lines. Not calibrated: the mark is new in 1.2.5. In the pilot's first two jobs after the trial the executors wrote all 165 of their events through the tool, while the orchestrator's transcripts show about 75 `event.py add` calls against about 140 lines appended with printf; all 17 anomalies of that window were in orchestrator or human lines. Below 0.9 means the Event Logging rule is not followed; `event.py check --since <job start>` lists the lines."
+    },
+    {
       "id": "DET-REWORK-01",
       "title": "Most tasks need more than one round",
       "category": "quality",
