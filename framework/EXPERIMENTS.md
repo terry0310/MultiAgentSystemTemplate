@@ -14,7 +14,7 @@ Cycle run 2026-12-10 on the pilot project's records. All result files are in `fr
 | IP-0004 | DET-OUT-01 command output volume | Accepted on attempt 2 (attempt 1 Rejected); **Conditional** after evaluator hardening (provenance); **Released** on framework trial 1 evidence (FD-0003) |
 | IP-0005 | DET-BOOK-01 bookkeeping | Conditional (replay passed; pilot metric missing) |
 | IP-0006 | manual (HUMAN_OWNER feedback) attribution | Conditional (2 of 4 targets, all guardrails; attempt 1 Rejected); **Released** on the evidence of the pilot's two jobs after the trial (FD-0008, 2026-12-14) |
-| IP-0008 | Manual: contract scout (option F of IP-0002) | Approved for experiment; spec frozen 2026-12-14, measured on the pilot's next two jobs together with the released scope pre-check; candidate not built yet |
+| IP-0008 | Manual: contract scout (option F of IP-0002) | Deferred (HUMAN_OWNER, 2026-12-14) until the scope pre-check of IP-0002 has been measured on two pilot jobs; the merged spec is withdrawn and must be replaced before any candidate is built |
 
 ## IP-0004 Tool-output summarisation (replay-measured)
 

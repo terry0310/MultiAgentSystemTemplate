@@ -16,7 +16,7 @@
 | IP-0004 | DET-OUT-01 命令輸出量 | 第 2 次嘗試 Accepted（第 1 次 Rejected）；評估器強化後因來源問題改為 **Conditional**；依 framework trial 1 的證據 **Released**（FD-0003） |
 | IP-0005 | DET-BOOK-01 帳務 | Conditional（重播通過；缺 pilot 指標） |
 | IP-0006 | 手動（使用者回饋）歸屬 | Conditional（4 個目標達成 2 個，護欄全過；第 1 次 Rejected）；依試行後兩個 job 的實測證據 **Released**（FD-0008，2026-12-14） |
-| IP-0008 | 手動：合約偵察（IP-0002 的選項 F） | 已核准實驗；規格在 2026-12-14 凍結，在試點接下來的兩個 job 上與已發布的範圍預先檢查一起量測；candidate 還沒做 |
+| IP-0008 | 手動：合約偵察（IP-0002 的選項 F） | 延後（HUMAN_OWNER，2026-12-14），等 IP-0002 的範圍預先檢查在試點的兩個 job 上量測完；已合併的規格已撤回，做任何 candidate 之前必須換掉 |
 
 ## IP-0004 工具輸出摘要化（重播實測）
 
