@@ -8,11 +8,15 @@ Usage:
 
 `add` stamps the CURRENT local time itself (never an estimate), rewrites known
 aliases to the canonical type from .ai-collab/improve/event-types.json, refuses
-unknown types unless --allow-new, and appends one line atomically. Write the
-event when the action has happened; to record a plan, use STATE.md instead.
+unknown types unless --allow-new, marks the line as its own (`"via":"event.py"`)
+and appends it atomically. Write the event when the action has happened; to
+record a plan, use STATE.md instead.
 
 `check` reports parse errors, unparseable timestamps, unknown or alias types and
-missing required fields. Exit code 1 with --strict when anything is found.
+missing required fields (the anomalies), and counts hand-written lines: lines
+without the mark that come after the first marked line of the file (older lines
+predate the mark and are not judged). Exit code 1 with --strict when an anomaly
+or a hand-written line is found.
 """
 from __future__ import annotations
 
@@ -28,6 +32,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _collab as C  # noqa: E402
 
 REQUIRED = ("ts", "type", "actor", "summary")
+# Mark of a line written by `add` (framework 1.2.5, IP-0005): in the pilot the orchestrator kept appending
+# events with printf, and nothing in the log told those lines from the tool's.
+VIA_KEY, VIA = "via", "event.py"
 ACTORS = {"ORCHESTRATOR", "EXECUTOR", "REVIEWER", "VERIFIER", "SCRIBE", "HUMAN_OWNER", "IMPROVER", "EVALUATOR", "SYSTEM"}
 
 
@@ -63,11 +70,12 @@ def build_event(root: Path, etype: str, summary: str, actor: str, task=None, job
     if rnd is not None:
         ev["round"] = rnd
     for k, v in (extra or {}).items():
-        if k in REQUIRED:
+        if k in REQUIRED or k == VIA_KEY:
             raise ValueError(f"--set may not override '{k}'")
         ev[k] = v
     if original != etype:
         ev["alias_of"] = original
+    ev[VIA_KEY] = VIA
     return ev
 
 
@@ -85,12 +93,20 @@ def append(path: Path, event: dict) -> None:
 
 def check(root: Path, path: Path, job=None, since=None, until=None) -> dict:
     """Anomalies of the whole log, or of one job / time window. A line that cannot be parsed or has no
-    usable time belongs to the selection of the last parseable line before it."""
+    usable time belongs to the selection of the last parseable line before it.
+
+    Writer counts: `tool_written` lines carry the mark of `add`; `hand_written` lists the selected lines
+    without it that come after the first marked line of the whole file (in file order), unparseable lines
+    included; `lines_since_mark` is how many selected lines come from that first marked line on."""
     types, aliases = vocabulary(root)
-    res = {"lines": 0, "parse_errors": [], "bad_ts": [], "unknown_types": {}, "alias_types": {}, "missing_fields": []}
+    res = {"lines": 0, "parse_errors": [], "bad_ts": [], "unknown_types": {}, "alias_types": {}, "missing_fields": [],
+           "tool_written": 0, "hand_written": [], "lines_since_mark": 0}
     filtered = bool(job or since or until)
     selected = not filtered
+    mark_seen = False
     for n, ev in C.iter_jsonl(path):
+        marked = isinstance(ev, dict) and ev.get(VIA_KEY) == VIA
+        mark_seen = mark_seen or marked
         if ev is not None and filtered:
             ts = C.parse_ts(ev.get("ts"))
             if ts is not None or job:
@@ -99,6 +115,12 @@ def check(root: Path, path: Path, job=None, since=None, until=None) -> dict:
         if not selected:
             continue
         res["lines"] += 1
+        if mark_seen:
+            res["lines_since_mark"] += 1
+            if marked:
+                res["tool_written"] += 1
+            else:
+                res["hand_written"].append(n)
         if ev is None:
             res["parse_errors"].append(n)
             continue
@@ -162,8 +184,11 @@ def main(argv=None) -> int:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:
         print(f"{path}: lines={res['lines']} anomalies={res['anomalies']} per_100={res['anomalies_per_100']} parse_errors={len(res['parse_errors'])} "
-              f"bad_ts={len(res['bad_ts'])} unknown={res['unknown_types']} aliases={res['alias_types']} missing={len(res['missing_fields'])}")
-    return 1 if (args.strict and res["anomalies"]) else 0
+              f"bad_ts={len(res['bad_ts'])} unknown={res['unknown_types']} aliases={res['alias_types']} missing={len(res['missing_fields'])} "
+              f"tool_written={res['tool_written']} hand_written={len(res['hand_written'])}"
+              + (f" (lines {', '.join(map(str, res['hand_written'][:20]))}{' ...' if len(res['hand_written']) > 20 else ''})"
+                 if res["hand_written"] else ""))
+    return 1 if (args.strict and (res["anomalies"] or res["hand_written"])) else 0
 
 
 if __name__ == "__main__":

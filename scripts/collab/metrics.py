@@ -61,7 +61,12 @@ FAILURE_PATTERNS = {
 _RECORD = (r"(STATE|CONTEXT|BOARD|WORKTREES|Active Runs|Files Currently Touched|事件|時間|時刻|路徑|紀錄|文字|"
            r"\bevents?\b|\btimes?\b|\btimestamps?\b|\bpaths?\b|\brecords?\b|\btext\b|\bhandoff\b|接手)")
 _FIX = r"(修正|補正|更正|\bfix(?:ed|es)?\b|\bcorrect(?:ed|s)?\b|\brepair(?:ed|s)?\b)"
-BOOKKEEPING_FIX_RE = re.compile(rf"^collab:.*({_FIX}[^；;，,]{{0,40}}?{_RECORD}|{_RECORD}[^；;，,]{{0,12}}?{_FIX})", re.I)
+# Widened 2026-12-14 (HUMAN_OWNER, IP-0005): a subject that ENDS with the fix word may name the record up to 30
+# characters earlier ("STATE question number fix"). Not ending there, "CONTEXT digest AC15 feedback and fix tasks"
+# records product fix tasks and must not match. Still a lower bound: a correction whose subject does not say so
+# ("STATE next numbers") cannot be found from the subject.
+BOOKKEEPING_FIX_RE = re.compile(rf"^collab:.*({_FIX}[^；;，,]{{0,40}}?{_RECORD}|{_RECORD}[^；;，,]{{0,12}}?{_FIX}"
+                                rf"|{_RECORD}[^；;，,]{{0,30}}?{_FIX}\s*$)", re.I)
 
 
 def in_window(ts, since, until) -> bool:
@@ -87,6 +92,7 @@ def known_event_types(root: Path) -> set:
 
 
 EVENT_ANOMALY_MIN_LINES = 50  # below this the per-100 rate is not reported (DET-EVT-02)
+EVENT_WRITER_MIN_LINES = 50  # lines since the first line marked by event.py; below this no rate (DET-EVT-03)
 
 
 def collect_events(root: Path, since, until) -> dict:
@@ -102,6 +108,11 @@ def collect_events(root: Path, since, until) -> dict:
                                    "missing_fields": len(chk["missing_fields"])}
     out["event_anomalies_per_100"] = (round(100 * chk["anomalies"] / chk["lines"], 3)
                                       if chk["lines"] >= EVENT_ANOMALY_MIN_LINES else None)
+    # IP-0005 adoption: who wrote the lines since event.py started marking its own (framework 1.2.5).
+    out["event_writer_counts"] = {"lines_since_mark": chk["lines_since_mark"], "tool_written": chk["tool_written"],
+                                  "hand_written": len(chk["hand_written"])}
+    out["event_tool_written_rate"] = (round(chk["tool_written"] / chk["lines_since_mark"], 4)
+                                      if chk["lines_since_mark"] >= EVENT_WRITER_MIN_LINES else None)
     known = known_event_types(root)
     types = collections.Counter()
     bad = placeholder = backwards = 0

@@ -396,11 +396,15 @@ Use the local event schema from `events.ndjson`: one JSON object per line with
 Write events with `python scripts/collab/event.py add <type> "<summary>"
 [--task T] [--job J] [--round N] [--set key=value]`. It takes the time from
 the system clock, maps aliases to the canonical vocabulary in
-`improve/event-types.json`, and refuses unknown types. Do not hand-write
-event lines: in the pilot, hand-written timestamps needed six correction
-commits after the lesson "use the system clock" had already been recorded.
-If Python is unavailable, hand-write the line and run `event.py check`
-later.
+`improve/event-types.json`, refuses unknown types and marks the line as its
+own (`"via":"event.py"`). Do not hand-write event lines, and that includes
+`printf`/`echo` with the time taken from `date`: in the pilot, hand-written
+timestamps needed six correction commits after the lesson "use the system
+clock" had already been recorded, and in the first two jobs after `event.py`
+shipped every one of the 17 type anomalies sat in a line the orchestrator had
+appended by hand, none in the 165 lines the executors wrote with the tool.
+`event.py check` lists the lines without the mark. If Python is unavailable,
+hand-write the line and name it in the handoff.
 
 Never write `.ai-collab/` files through the shell (`echo`, `printf`,
 `cat <<EOF`, `Set-Content`): backticks, `$` and backslashes in Markdown get
@@ -433,7 +437,13 @@ Before closing, verify:
   tool; on this machine `scripts/collab-lint.sh`).
 - `CONTEXT.md` is reset to `NO ACTIVE JOB` as part of closing.
 - Human Owner acceptance is requested if needed.
-- `python scripts/collab/event.py check` reports no new anomalies.
+- `python scripts/collab/event.py check --strict --since <time of the job's
+  first event>` exits 0: no anomaly and no hand-written line in this job's
+  events. Run it at the start of the close check, not as the last step. Past
+  lines are never rewritten (README "Event Log"), so on exit 1 append one
+  `event.py add event.corrected "<line numbers>: <what is wrong>"` and state
+  the anomaly and hand-written counts in the handoff as a known defect of the
+  job; do not hide them by widening `--since`.
 - Improvement cycle: `python scripts/collab/improve.py cycle` (metrics +
   detectors, no model call). Mention new drafted proposals in the handoff;
   analysing them is IMPROVER work in a separate session
