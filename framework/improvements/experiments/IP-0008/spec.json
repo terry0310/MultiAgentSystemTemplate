@@ -1,0 +1,45 @@
+{
+  "proposal": "IP-0008",
+  "experiment": "Contract scout (option F of IP-0002) on pilot jobs, run together with the released scope pre-check (IP-0002 option E, framework 1.2.8). The verdict is about the two used together against jobs that had neither.",
+  "hypothesis": "If, before a contract is confirmed, a read-only run of the executor's agent reads the draft contract and returns only blocking questions and scope conflicts, and the orchestrator settles them before the first executor dispatch, then executor runs that stop with NEEDS_CLARIFICATION fall by at least half per task and executor runs per task fall by at least 0.4, while the tokens spent on asking, the rework runs and the human questions per task do not rise.",
+  "data_kind": "measured",
+  "datasets": {
+    "baseline": "pilot project, the two jobs after the framework trial (framework 1.2.4; no scope pre-check, no scout): events from 2026-12-11 up to, not including, the first event of the first job started on the candidate. 12 tasks with an executor run when this spec was written.",
+    "candidate": "pilot project, whole jobs started on the candidate framework version (scope pre-check rule of 1.2.8 plus the scout step), from the first event of the first such job; only jobs that are closed when the measurement is made."
+  },
+  "candidate_rule": {
+    "scout_run": "One run per task before its first executor dispatch, by the agent and model assigned as that task's executor, in a read-only sandbox, on the draft contract and the commit the task's worktree starts from. It may return only blocking questions and scope conflicts, each with a reason code (scope, spec, other), or state that it has none. It writes no file and implements nothing.",
+    "events": "A scout run is logged like any dispatched run (agent.dispatched and agent.exited) with role SCOUT. It is not an executor run: it is in none of the executor-run metrics, and its exit is not a clarification stop.",
+    "orchestrator": "Every returned question or conflict is settled before dispatch: decided by the orchestrator and written into the contract, or asked to the HUMAN_OWNER in the same batch as the contract confirmation. A contract revised after its scout may be scouted again; every scout run counts in the token metric."
+  },
+  "metric_definitions": {
+    "samples": "tasks with at least one executor run dispatched in the window (bench/run_kinds.py)",
+    "tasks_measured": "the same count, reported as a metric so that the candidate window can be required to hold at least 20 tasks",
+    "clarification_stops_per_task": "executor runs that ended NEEDS_CLARIFICATION, per task (bench/run_kinds.py; a stop counts once per run)",
+    "executor_runs_per_task": "executor dispatches per task (bench/run_kinds.py); scout runs are not counted here",
+    "rework_runs_per_task": "executor runs that ended REPORT_READY after the task's first such run, per task (bench/run_kinds.py)",
+    "spec_stops_per_task": "clarification stops with reason code spec, per task; 0 when the window has no stop; not reported, so the guardrail fails, when any stop of the window lacks a valid reason code",
+    "ask_input_tokens_per_task": "input tokens of the executor runs that ended NEEDS_CLARIFICATION plus input tokens of all scout runs, from the agents' run logs, divided by tasks; a run without a log makes the metric not reported",
+    "human_questions_per_task": "events of type intake.questions, planning.questions or question.asked in the window, divided by tasks",
+    "scout_coverage_rate": "tasks whose first executor dispatch comes after the exit of a scout run for the same task, divided by tasks; 1.0 for the baseline (not applicable)",
+    "scouts_not_read_only": "scout dispatch events whose sandbox field is not read-only; 0 for the baseline",
+    "existing_tests_pass_rate": "share of scripts/collab unit tests passing on the candidate"
+  },
+  "min_samples": 12,
+  "targets": [
+    {"metric": "clarification_stops_per_task", "direction": "decrease", "min_change": 50, "mode": "rel"},
+    {"metric": "executor_runs_per_task", "direction": "decrease", "min_change": 0.4, "mode": "abs"}
+  ],
+  "guardrails": [
+    {"metric": "tasks_measured", "min": 20},
+    {"metric": "scout_coverage_rate", "min": 0.9},
+    {"metric": "spec_stops_per_task", "max": 0.25},
+    {"metric": "ask_input_tokens_per_task", "no_worse_than_baseline": true, "higher_is_better": false, "tolerance": 0},
+    {"metric": "rework_runs_per_task", "no_worse_than_baseline": true, "higher_is_better": false, "tolerance": 0.1},
+    {"metric": "human_questions_per_task", "no_worse_than_baseline": true, "higher_is_better": false, "tolerance": 0.3},
+    {"metric": "scouts_not_read_only", "max": 0},
+    {"metric": "existing_tests_pass_rate", "min": 1.0}
+  ],
+  "max_attempts": 2,
+  "note": "Seen before this spec, all from the baseline window: clarification_stops_per_task 0.833 (10 stops, 12 tasks), executor_runs_per_task 2.833, rework_runs_per_task 1.0, 20.81 M input tokens in the 10 stops (1.73 M per task; one stop that implemented first took 10.6 M, the median stop 1.13 M), 32 question events (2.67 per task), and every number in IP-0002. No stop of the baseline carries a reason code, so there is no measured baseline by reason: the bound 0.25 on spec_stops_per_task comes from the IMPROVER's reading of the baseline's stops (5 of 9 read as spec, about 0.42 per task) and asks for about half of that; it is the only check that is about the scout alone. The two targets cannot tell the scout from the scope pre-check, because the candidate jobs use both and the baseline jobs neither. min_samples is 12 because the baseline holds 12 tasks; the candidate must hold at least 20 (guardrail tasks_measured), which is two pilot jobs. The baseline and candidate jobs differ in kind (features of different size), and that alone moves the number of stops: a result that meets the targets is consistent with the hypothesis, not proof of it. An attempt is one measurement of a candidate window by evaluate.py."
+}

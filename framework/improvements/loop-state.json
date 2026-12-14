@@ -278,6 +278,20 @@
       "release_route": "evaluated",
       "decision": "FD-0009",
       "release_mode": "on_merge"
+    },
+    {
+      "ts": "2026-12-14T17:14:41+08:00",
+      "proposal": "IP-0008",
+      "from": "DRAFT",
+      "to": "PROPOSED",
+      "note": "manual proposal: option F of IP-0002 (contract scout), stage 3 of the plan of 2026-12-14"
+    },
+    {
+      "ts": "2026-12-14T17:14:42+08:00",
+      "proposal": "IP-0008",
+      "from": "PROPOSED",
+      "to": "APPROVED_FOR_EXPERIMENT",
+      "note": "HUMAN_OWNER asked for option F before the pilot upgrades; the frozen spec is approved by its merge to main"
     }
   ]
 }
