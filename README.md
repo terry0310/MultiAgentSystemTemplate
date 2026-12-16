@@ -47,15 +47,18 @@ step lost.
 
 ## Quick Start
 
-1. Install the framework into your repository from a checkout of this
-   template (Python 3.8+):
-   `python <template>/scripts/collab/fwversion.py upgrade --template <template> --project <your repo> --apply`,
-   then commit. It copies `.ai-collab/`, the entry files (`CLAUDE.md`,
-   `AGENTS.md`, `GEMINI.md`), `.gitattributes`, `.claude/settings.json` and
-   `scripts/`, and records the framework version. Copying those by hand also
-   works. If you create the repository with GitHub's "Use this template",
-   remove `framework/` afterwards: it is this template's own history, and the
-   improvement scripts stop until it is gone (or `COLLAB_IMPROVE_DIR` is set).
+1. Set your repository up from a checkout of this template (Python 3.8+):
+   in your repository, run `python <template>/scripts/collab/init.py`. It
+   shows what it will change, asks once, then does it; commit the result.
+   What you already have is kept: your entry files (`CLAUDE.md`, `AGENTS.md`,
+   `GEMINI.md`) get the protocol added after their text, and your agent
+   tools' settings files get the framework's hooks added. Files outside the
+   repository are touched only when you say yes to a question of their own.
+   Running it again changes only what is still missing; `--yes` skips the
+   question for scripts. If you create the repository with GitHub's "Use
+   this template", remove `framework/` afterwards: it is this template's own
+   history, and the improvement scripts stop until it is gone (or
+   `COLLAB_IMPROVE_DIR` is set).
 2. Open your preferred agentic CLI at the repo root and state your request.
    The entry file routes the agent into the protocol: intake → confirmed job
    → narrow tasks → isolated worktrees → verify → review → arbitrate → close.
@@ -97,7 +100,7 @@ CLAUDE.md / AGENTS.md / GEMINI.md   entry files (route any agent in)
   templates/         job/task/report/review/verify/handoff templates
 scripts/             tier-2 adapters (e.g. ollama-review.sh) and optional UI runners
   collab/            deterministic tools: metrics, detect, evaluate, event,
-                     summarize, memory, fwversion, context_guard (Python 3.8+, stdlib)
+                     summarize, memory, fwversion, init, context_guard (Python 3.8+, stdlib)
   vm/                VMware guest runner for UI checks (screen-off, no host mouse)
 framework/           the template's own history (not copied into projects):
   CHANGELOG.md, improvements/ (proposals, experiments, snapshots), docs

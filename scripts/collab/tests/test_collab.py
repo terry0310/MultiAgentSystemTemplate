@@ -704,6 +704,133 @@ class ContextGuardTests(unittest.TestCase):
         p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input="not json", text=True, capture_output=True)
         self.assertEqual(p.returncode, 0)
 
+    CODEX_LINE = {"timestamp": "2026-01-01T00:00:00Z", "type": "event_msg", "payload": {
+        "type": "token_count", "info": {"total_token_usage": {"input_tokens": 9000000},
+                                        "last_token_usage": {"input_tokens": 239432, "cached_input_tokens": 238097, "output_tokens": 369},
+                                        "model_context_window": 258400}}}
+    CLAUDE_LINE = {"type": "assistant", "message": {"role": "assistant", "usage": {
+        "input_tokens": 12, "cache_read_input_tokens": 180000, "cache_creation_input_tokens": 3000, "output_tokens": 50}}}
+
+    def test_each_tools_transcript_is_read(self):
+        with tempfile.TemporaryDirectory() as td:
+            codex, claude = Path(td) / "rollout.jsonl", Path(td) / "claude.jsonl"
+            codex.write_text(json.dumps({"type": "session_meta", "payload": {}}) + "\n" + json.dumps(self.CODEX_LINE) + "\n"
+                             + json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": None}}) + "\n", encoding="utf-8")
+            claude.write_text(json.dumps({"type": "user", "message": {"role": "user"}}) + "\n" + json.dumps(self.CLAUDE_LINE) + "\n", encoding="utf-8")
+            self.assertEqual(context_guard.read_context(codex), (239432, "codex", 258400))
+            self.assertEqual(context_guard.read_context(claude), (183012, "claude", None))
+            self.assertEqual(context_guard.read_context(Path(td) / "missing.jsonl"), (None, None, None))
+
+    def test_each_tool_has_its_own_limits_and_an_unreachable_limit_is_lowered(self):
+        shared = {"orchestrator_session": {"context_soft_limit_tokens": 150000, "context_hard_limit_tokens": 300000}}
+        self.assertEqual(context_guard.limits(shared, "claude"), (150000, 300000))
+        self.assertEqual(context_guard.limits(shared, "codex", 258400), (150000, 219640))  # 300 K is past the window
+        own = {"orchestrator_session": dict(shared["orchestrator_session"], tools={
+            "codex": {"context_soft_limit_tokens": 120000, "context_hard_limit_tokens": 200000},
+            "claude": {"context_soft_limit_tokens": 400000, "context_hard_limit_tokens": 600000}})}
+        self.assertEqual(context_guard.limits(own, "codex", 258400), (120000, 200000))
+        self.assertEqual(context_guard.limits(own, "claude"), (400000, 600000))   # changing one tool leaves the other
+        self.assertEqual(context_guard.limits(own, "gemini"), (150000, 300000))   # a tool without its own pair
+
+    def test_codex_hook_end_to_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".ai-collab" / "logs").mkdir(parents=True)
+            (root / "sub").mkdir()
+            rollout = root / "rollout.jsonl"
+            rollout.write_text(json.dumps(self.CODEX_LINE) + "\n", encoding="utf-8")
+            hook = {"session_id": "s", "turn_id": "t", "transcript_path": str(rollout), "cwd": str(root / "sub"),
+                    "hook_event_name": "PostToolUse", "tool_name": "Bash",
+                    "tool_input": {"command": "git commit -m 'collab: enter REVIEW'"}}
+            env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "COLLAB_CONTEXT_GUARD")}
+            p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input=json.dumps(hook), text=True,
+                               capture_output=True, env=env)
+            self.assertEqual(p.returncode, 0)
+            out = json.loads(p.stdout)["hookSpecificOutput"]
+            self.assertEqual(out["hookEventName"], "PostToolUse")
+            self.assertIn("hard limit 219,640 for codex", out["additionalContext"])
+            self.assertTrue((root / ".ai-collab" / "logs" / "context-guard.json").exists())  # found from a subfolder
+
+    def test_check_finds_the_sessions_own_transcript_without_a_hook(self):
+        with tempfile.TemporaryDirectory() as td:
+            root, home = Path(td) / "proj", Path(td) / "codex-home"
+            (root / ".ai-collab").mkdir(parents=True)
+            day = home / "sessions" / "2026" / "01" / "01"
+            day.mkdir(parents=True)
+
+            def session(name, source, cwd, tokens):
+                line = json.loads(json.dumps(self.CODEX_LINE))
+                line["payload"]["info"]["last_token_usage"]["input_tokens"] = tokens
+                (day / name).write_text(json.dumps({"type": "session_meta", "payload": {"cwd": str(cwd), "source": source}}) + "\n"
+                                        + json.dumps(line) + "\n", encoding="utf-8")
+
+            session("rollout-2026-01-01T01-00-00-a.jsonl", "vscode", root, 90000)
+            session("rollout-2026-01-01T02-00-00-b.jsonl", "vscode", root, 180000)                  # the newest by a person
+            session("rollout-2026-01-01T03-00-00-c.jsonl", {"subagent": {"other": "guardian"}}, root, 5000)
+            session("rollout-2026-01-01T04-00-00-d.jsonl", "exec", root, 6000)                      # a dispatched agent
+            session("rollout-2026-01-01T05-00-00-e.jsonl", "vscode", Path(td) / "other", 7000)      # another project
+            env = dict({k: v for k, v in os.environ.items() if k != "COLLAB_CONTEXT_GUARD"}, CODEX_HOME=str(home))
+            p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py"), "--check"], cwd=str(root), text=True,
+                               capture_output=True, env=env, encoding="utf-8")
+            self.assertEqual(p.returncode, 0)
+            self.assertIn("About 180,000 tokens of context (soft limit 150,000 for codex)", p.stdout)
+
+    def test_gemini_cli_session_and_event_name(self):
+        # Shapes taken from the Gemini CLI documentation; not checked against a file written by the tool.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".ai-collab" / "logs").mkdir(parents=True)
+            lines = root / "session-2026-01-01T00-00-abcd1234.jsonl"
+            lines.write_text(json.dumps({"type": "user", "content": "go"}) + "\n" + json.dumps(
+                {"type": "gemini", "model": "m", "tokens": {"input": 400000, "output": 900, "cached": 380000, "thoughts": 100, "total": 401000}}) + "\n",
+                encoding="utf-8")
+            self.assertEqual(context_guard.read_context(lines), (400000, "gemini", None))
+            whole = root / "session-old.json"
+            whole.write_text(json.dumps({"messages": [{"type": "user"}, {"type": "gemini", "tokens": {"input": 20000, "cached": 150000}}]}), encoding="utf-8")
+            self.assertEqual(context_guard.read_context(whole), (170000, "gemini", None))   # no total: cached is added when larger
+            hook = {"session_id": "g", "transcript_path": str(lines), "cwd": str(root), "hook_event_name": "AfterTool",
+                    "tool_name": "run_shell_command", "tool_input": {"command": "git commit -m 'collab: enter REVIEW'"}}
+            env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "COLLAB_CONTEXT_GUARD")}
+            p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input=json.dumps(hook), text=True, capture_output=True, env=env)
+            out = json.loads(p.stdout)["hookSpecificOutput"]
+            self.assertEqual(out["hookEventName"], "AfterTool")   # named back as the tool named it
+            self.assertIn("hard limit 300,000 for gemini", out["additionalContext"])
+
+    def test_the_seed_hook_command_is_silent_where_the_script_is_absent(self):
+        for name, event in ((".codex/hooks.json", "PostToolUse"), (".gemini/settings.json", "AfterTool")):
+            cmd = json.loads((COLLAB.parents[1] / name).read_text(encoding="utf-8"))["hooks"][event][0]["hooks"][0]["command"]
+            with tempfile.TemporaryDirectory() as td:
+                p = subprocess.run(cmd, shell=True, input="{}", text=True, capture_output=True, cwd=td)
+                self.assertEqual((p.returncode, p.stdout), (0, ""), name)
+
+    def test_a_commit_wrapped_in_another_tools_input_is_still_a_boundary(self):
+        wrapped = {"session_id": "w", "tool_input": {"code": "await run(`git commit -m \"collab: dispatch\"`)"}}
+        msg, _ = context_guard.decide(wrapped, 200000, 150000, 300000, {}, "codex")
+        self.assertIn("Phase boundary", msg)
+        self.assertIn("for codex", msg)
+
+    def test_the_projects_own_limits_file_comes_before_budgets(self):
+        pair = lambda soft, hard: {"context_soft_limit_tokens": soft, "context_hard_limit_tokens": hard}  # noqa: E731
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            C.write_json(root / ".ai-collab" / "improve" / "budgets.json",
+                         {"orchestrator_session": dict(pair(150000, 300000), tools={"codex": pair(120000, 200000)})})
+            self.assertEqual(context_guard.limits(context_guard.session_budgets(root), "claude"), (150000, 300000))
+            own = root / ".ai-collab" / context_guard.LIMITS_FILE
+            C.write_json(own, {"note": "mine", "tools": {"claude": pair(250000, 400000)}})
+            budgets = context_guard.session_budgets(root)
+            self.assertEqual(context_guard.limits(budgets, "claude"), (250000, 400000))
+            self.assertEqual(context_guard.limits(budgets, "codex", 258400), (120000, 200000))  # what the file leaves out
+            self.assertEqual(context_guard.limits(budgets, "gemini"), (150000, 300000))
+            C.write_json(own, dict(pair(180000, 350000), tools={"codex": pair(100000, 210000)}))
+            budgets = context_guard.session_budgets(root)
+            self.assertEqual(context_guard.limits(budgets, "gemini"), (180000, 350000))   # a shared pair of the project's own
+            self.assertEqual(context_guard.limits(budgets, "codex", 258400), (100000, 210000))
+            own.write_text("{ not json", encoding="utf-8")                               # a broken file never breaks the hook
+            self.assertEqual(context_guard.limits(context_guard.session_budgets(root), "claude"), (150000, 300000))
+        self.assertIn(".ai-collab/context-limits.json", fwversion.SEED_GLOBS)  # the project's file: an upgrade never overwrites it
+        self.assertNotIn(".ai-collab/context-limits.json", C.load_json(FRAMEWORK / ".ai-collab" / "improve" / "gate.json")["protected_paths"])
+
 
 class MemoryTests(unittest.TestCase):
     def test_lint_flags_validated_without_enforcement(self):

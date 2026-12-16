@@ -117,9 +117,17 @@ per turn — see `README.md` "Tiered Reading"). Therefore:
   Session Recovery (Tier 0) over continuing a single very long session.
   This is measured, not optional: in the pilot project the orchestrator
   averaged 320 K tokens of context per call, the largest item of its cost.
-  `scripts/collab/context_guard.py` (a Claude Code PostToolUse hook) reminds
-  you at a `collab` commit once context passes the soft limit in
-  `improve/budgets.json`, and repeatedly above the hard limit. When it fires,
+  `scripts/collab/context_guard.py` (an after-tool hook, wired for Claude Code
+  in `.claude/settings.json`, for Codex in `.codex/hooks.json` and for Gemini
+  CLI in `.gemini/settings.json`) reminds
+  you at a `collab` commit once context passes the soft limit, and repeatedly
+  above the hard limit. The limits are the project's to set, per agent tool,
+  in `.ai-collab/context-limits.json`; what that file leaves out comes from
+  `improve/budgets.json`. A hook may not be running in your tool (not
+  wired, not trusted, or the tool has none): if no reminder has ever reached
+  you in this session, run `python scripts/collab/context_guard.py --check`
+  after every `collab` commit and do what it prints.
+  When it fires,
   make `STATE.md` / `CONTEXT.md` current, commit, and end the session (or
   compact if the next step needs this conversation's details).
 - Large evidence files (screenshots, logs, diffs) are read once, summarized

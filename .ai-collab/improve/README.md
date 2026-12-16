@@ -69,4 +69,4 @@ The template repository keeps its own framework history in `framework/improvemen
 
 ## Adding another project
 
-Install the framework with `fwversion.py upgrade --template <template> --project <repo> --apply` (or copy it by hand; do not keep the template's `framework/` folder). Its own ledgers start empty under `.ai-collab/improve/`. Its improvement proposals with `Scope: framework` are offered upstream by opening a proposal in the template's `framework/improvements/` that cites the project's snapshot and result files.
+Install the framework by running `python <template>/scripts/collab/init.py` in the repository (it shows the changes and asks once; `--yes` for scripts; do not keep the template's `framework/` folder). Its own ledgers start empty under `.ai-collab/improve/`. Its improvement proposals with `Scope: framework` are offered upstream by opening a proposal in the template's `framework/improvements/` that cites the project's snapshot and result files.

@@ -71,4 +71,4 @@ Template repository 把自己的框架歷史存在 `framework/improvements/`（`
 
 ## 加入其他專案
 
-用 `fwversion.py upgrade --template <template> --project <repo> --apply` 安裝框架（也可以手動複製，但不要保留 template 的 `framework/` 資料夾）。該專案自己的帳本會從 `.ai-collab/improve/` 下的空資料開始。其中 `Scope: framework` 的改善提案，以在 template 的 `framework/improvements/` 開一份提案的方式回饋上游，並引用該專案的 snapshot 與結果檔。
+在該 repo 裡執行 `python <template>/scripts/collab/init.py` 安裝框架（它會列出要改的內容並問一次；給腳本用時加 `--yes`；不要保留 template 的 `framework/` 資料夾）。該專案自己的帳本會從 `.ai-collab/improve/` 下的空資料開始。其中 `Scope: framework` 的改善提案，以在 template 的 `framework/improvements/` 開一份提案的方式回饋上游，並引用該專案的 snapshot 與結果檔。

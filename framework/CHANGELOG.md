@@ -1,5 +1,39 @@
 # Framework changelog
 
+## 1.2.9 (2026-12-16)
+
+Three things asked by the HUMAN_OWNER as framework features (not drafted by a detector; no proposal, spec or verdict): the context guard for Codex and Gemini CLI, limits a project can change, and a set-up script. No protected path changed and no proposal is released.
+
+Context guard for every agent tool. The reminder to end a long orchestrator session existed for Claude Code only, so an orchestrator run with Codex carried its whole context to the edge of the model's window with nothing telling it.
+
+- `scripts/collab/context_guard.py` serves Claude Code, Codex and Gemini CLI. It learns the size of the context, and which tool is running, from the session's own transcript: the last assistant `usage` of Claude Code, the last `token_count` event of Codex (which also gives the model's window), the `tokens` of the last `gemini` message of Gemini CLI.
+- `.codex/hooks.json` and `.gemini/settings.json` (seed files, copied once) wire the same script as a `PostToolUse` hook for Codex and an `AfterTool` hook for Gemini CLI. Their commands run in the session's working directory and do nothing where the script is absent.
+- A limit the model's window makes unreachable is lowered: when the window is known, the hard limit is at most 85 % of it and the soft limit at most 60 %. With 150 K / 300 K, Codex on a 258 K window gets 150 K / 219 K.
+- A commit run through a tool that wraps its command (not a plain shell call) counts as a phase boundary too; the project folder is found from a subfolder.
+- `context_guard.py --check [--transcript PATH]` prints the same advice with no hook: for a tool that has none, for a hook the person has not trusted, or when the tool looks for hooks elsewhere. Codex reads the hooks of a linked Git worktree from the root checkout's `.codex/` folder, so a `hooks.json` placed in the worktree is never read. The orchestrator prompt tells an orchestrator that never got a reminder to run the check after every `collab` commit.
+
+Limits a project can change. The limits lived only in `improve/budgets.json`, a protected path and a framework file, so a developer who wanted other numbers needed a decision row and then carried a local change that upgrades leave for review.
+
+- `.ai-collab/context-limits.json` (seed file: copied once, then the project's; not a protected path): one pair of limits per agent tool under `tools`, and a shared pair when the project wants its own. `context_guard.py` reads it first; what it leaves out comes from `orchestrator_session` in `improve/budgets.json`, which is unchanged (a pair per tool under `orchestrator_session.tools` is read there too). A file that cannot be read is ignored.
+- The file ships with limits for Claude Code of 250,000 (soft) and 400,000 (hard), chosen by the HUMAN_OWNER after past sessions were measured: of 66 orchestrator sessions with Claude Code, the context was about 50 K at the first answer, the median at the first `collab` commit was 130 K (90th percentile 257 K), and 63 passed 150 K, after a median of 32 answers. Codex has no pair of its own and keeps the shared one. The guard cannot read the window of a Claude Code session: with a model whose window is below these limits, lower them in the file.
+
+Set-up script. A developer who adopts the framework had to run `fwversion.py upgrade`, then add the hooks, the entry-file text and the ignore entries by hand wherever the repository already had such a file, because an upgrade never touches a file the project owns.
+
+- `python <template>/scripts/collab/init.py`, run in the repository. It prints one line per step (`ok`, `would`, `note`, `FAIL`), asks once, makes the changes, and ends with a list of what is left for the person. No option is needed; `--yes` makes the changes without asking (scripts, agents), and with no terminal and no `--yes` only the plan is printed. A second run changes nothing, `FRAMEWORK.json` included.
+- Checks: git repository, first commit, Python, bash, whether `python` is a command (the hook commands call it), which agent tools are on PATH and which role presets that allows.
+- Entry files: `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` of the project keeps its text and line endings and gets the protocol added after it; where the project's files agree, the absent ones are created with the same text. Files that already differ from each other each get the protocol and are named for the person to merge.
+- Hooks: the framework's hooks are added to `.claude/settings.json`, `.codex/hooks.json` or `.gemini/settings.json` that the project already has. A hook is known by the script it runs, so one that is there under another matcher or path is not added twice; nothing is replaced or removed; a file that is not JSON is left alone and named. A file git does not track is copied to `<name>.before-collab-init` first.
+- Framework files: `fwversion.py upgrade`, skipped when the version and every file are current. Files the project changed are left and named. `fwversion.py` `upgrade_plan()` holds the rule for what an upgrade copies, used by both scripts; no behaviour change.
+- `.gitignore`: the entries for run logs, local settings and Python caches are added when absent. Then `collab-lint`.
+- Files outside the repository are changed only after a question of their own (or the option that answers it in advance): the Codex hook in the root checkout of a linked worktree, the only place Codex reads it from (`--root-hooks`).
+
+Not verified
+- Set-up script: run on Windows only (Git for Windows, Python 3.10).
+- Codex: the hook has not been seen running inside Codex (the transcript reader and `--check` were run against real Codex sessions; the hook input and answer follow the Codex source). Codex runs a hook only after the person trusts it (`/hooks`).
+- Gemini CLI: nothing was run with Gemini CLI. The hook configuration, its input, the session file and its `tokens` record are taken from the Gemini CLI documentation; whether `input` already counts cached tokens is not documented, and the folder name under `~/.gemini/tmp` used by `--check` is assumed. Someone who uses Gemini CLI should check the first reminder against the tool's own token display.
+
+Upgrade: in the project, run `python <template>/scripts/collab/init.py` (the template's copy; the `fwversion.py` installed by an earlier version does not know the new seed files). It copies the scripts and the prompt, creates `.codex/hooks.json`, `.gemini/settings.json` and `.ai-collab/context-limits.json` where absent, and adds the hooks to such a file the project already has. Rollback: `git revert` of the upgrade commit.
+
 ## 1.2.8 (2026-12-14)
 
 IP-0002 option E released (HUMAN_OWNER decision FD-0009, evaluated route: attempt 1 Accepted under the frozen spec). The orchestrator now runs the scope pre-check of framework 1.2.7 before a contract is confirmed. No protected path changed.
