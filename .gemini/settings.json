@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "AfterTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "name": "collab-context-guard",
+            "type": "command",
+            "command": "python -c \"import os,runpy; p='scripts/collab/context_guard.py'; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')\""
+          }
+        ]
+      }
+    ]
+  }
+}

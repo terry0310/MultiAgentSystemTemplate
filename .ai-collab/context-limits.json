@@ -1,0 +1,9 @@
+{
+  "note": "How large an orchestrator session may grow before the context guard reminds it to end at a phase boundary (soft) and keeps reminding (hard). Yours to change: this file belongs to the project, an upgrade never overwrites it, and it is not a protected path. One pair per agent tool (claude, codex, gemini); a tool that is not listed uses the shared pair of improve/budgets.json, or a pair written here at the top level (context_soft_limit_tokens, context_hard_limit_tokens). Keep a tool's limits below its model's context window.",
+  "tools": {
+    "claude": {
+      "context_soft_limit_tokens": 250000,
+      "context_hard_limit_tokens": 400000
+    }
+  }
+}

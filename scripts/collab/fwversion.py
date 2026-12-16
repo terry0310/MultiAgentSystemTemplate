@@ -49,8 +49,8 @@ FRAMEWORK_GLOBS = [
 SEED_GLOBS = [
     ".ai-collab/STATE.md", ".ai-collab/BOARD.md", ".ai-collab/CONTEXT.md", ".ai-collab/JOB.md",
     ".ai-collab/DECISIONS.md", ".ai-collab/UI-DECISIONS.md", ".ai-collab/MEMORY.md", ".ai-collab/ASSIGNMENT.md",
-    ".ai-collab/RUNBOOK.md", ".ai-collab/WORKTREES.md", ".ai-collab/events.ndjson",
-    "CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/settings.json",
+    ".ai-collab/RUNBOOK.md", ".ai-collab/WORKTREES.md", ".ai-collab/events.ndjson", ".ai-collab/context-limits.json",
+    "CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json",
 ]
 EXCLUDE = ["scripts/vm/vm-ui.config.json", "*/__pycache__/*", "*.pyc", ".ai-collab/improve/proposals/*",
            ".ai-collab/improve/experiments/*", ".ai-collab/improve/metrics/*", ".ai-collab/improve/signals.ndjson",
@@ -136,6 +136,14 @@ def classify(project: Path, template: Path):
     return tman, rows
 
 
+def upgrade_plan(rows):
+    """(files an upgrade copies, files it leaves for a person) from the rows of classify()."""
+    todo = [(rel, own, st) for rel, own, st in rows
+            if (own == "framework" and st in ("outdated", "missing")) or (own == "seed" and st == "missing")]
+    blocked = [(rel, st) for rel, _, st in rows if st in ("conflict", "unknown-base", "local")]
+    return todo, blocked
+
+
 def main(argv=None) -> int:
     C.force_utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -171,8 +179,7 @@ def main(argv=None) -> int:
             print(f"  {st:13} {own:9} {rel}")
     if args.cmd == "status":
         return 0
-    todo = [(rel, own, st) for rel, own, st in rows if (own == "framework" and st in ("outdated", "missing")) or (own == "seed" and st == "missing")]
-    blocked = [(rel, st) for rel, _, st in rows if st in ("conflict", "unknown-base", "local")]
+    todo, blocked = upgrade_plan(rows)
     print(f"upgrade plan: copy {len(todo)} file(s); leave {len(blocked)} for review (local/conflict/unknown-base)")
     if not args.apply:
         print("dry run; pass --apply to copy")
