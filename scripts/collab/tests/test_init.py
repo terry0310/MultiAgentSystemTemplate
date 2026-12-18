@@ -92,6 +92,37 @@ class InitTests(unittest.TestCase):
         self.assertIn("nothing to change", out)
         self.assertEqual(snapshot(self.proj), after)  # FRAMEWORK.json included: no new install time
 
+    def test_worktrees_folder_is_added_to_gitignore_once(self):
+        (self.proj / ".gitignore").write_text("build/\n", encoding="utf-8")
+        self.commit()
+        rc, out = self.run_init("--yes")
+        self.assertEqual(rc, 0, out)
+        lines = (self.proj / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines.count(".worktrees/"), 1)
+        self.assertIn("build/", lines)
+        rc, out = self.run_init("--yes")
+        self.assertEqual(rc, 0, out)
+        lines = (self.proj / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines.count(".worktrees/"), 1)
+
+    def test_gitignore_upgrade_inserts_into_the_existing_block(self):
+        old = [".claude/settings.local.json", ".ai-collab/logs/*", "!.ai-collab/logs/.gitkeep",
+               "scripts/vm/vm-ui.config.json", "__pycache__/", "*.pyc"]
+        for nl in ("\n", "\r\n"):
+            with self.subTest(newline="CRLF" if nl == "\r\n" else "LF"):
+                src = nl.join(["mine/", init.IGNORE_HEAD, *old, "other/"]) + nl
+                (self.proj / ".gitignore").write_bytes(src.encode("utf-8"))
+                self.commit()
+                rc, out = self.run_init("--yes")
+                self.assertEqual(rc, 0, out)
+                data = (self.proj / ".gitignore").read_bytes()
+                want = nl.join(["mine/", init.IGNORE_HEAD, *old, ".worktrees/", "other/"]) + nl
+                self.assertEqual(data, want.encode("utf-8"))
+                self.assertEqual(data.decode("utf-8").count(init.IGNORE_HEAD), 1)
+                rc, out = self.run_init("--yes")
+                self.assertEqual(rc, 0, out)
+                self.assertEqual((self.proj / ".gitignore").read_bytes(), data)
+
     def test_hooks_are_added_to_a_settings_file_the_project_already_has(self):
         mine = {"permissions": {"allow": ["Bash(ls:*)"]},
                 "hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": [{"type": "command", "command": "my-format.sh"}]}]}}

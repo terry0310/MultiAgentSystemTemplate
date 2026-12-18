@@ -56,7 +56,7 @@ agent/TASK-XXX
 
 ## Worktree
 
-../project.TASK-XXX
+../project.worktrees/TASK-XXX
 
 ## Objective
 

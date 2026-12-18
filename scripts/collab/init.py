@@ -51,7 +51,7 @@ AGENT_TOOLS = ("claude", "codex", "gemini", "cursor-agent", "ollama")
 BACKUP_SUFFIX = ".before-collab-init"
 IGNORE_HEAD = "# Multi-agent collaboration framework (added by scripts/collab/init.py)"
 IGNORE_LINES = (".claude/settings.local.json", ".ai-collab/logs/*", "!.ai-collab/logs/.gitkeep",
-                "scripts/vm/vm-ui.config.json", "__pycache__/", "*.pyc")
+                "scripts/vm/vm-ui.config.json", "__pycache__/", "*.pyc", ".worktrees/")
 POINTER_MARK = "## Shared memory across projects (every agent, every project)"
 POINTER = POINTER_MARK + """
 
@@ -418,8 +418,20 @@ def settings_step(rep: Report, project: Path, found) -> None:
         rep.do(f".gitignore: add {', '.join(missing)}")
         if rep.apply:
             nl = "\r\n" if "\r\n" in text else "\n"
-            lead = (text.rstrip("\r\n") + nl + nl) if text.strip() else ""
-            write_raw(path, lead + nl.join([IGNORE_HEAD, *missing]) + nl)
+            lines = text.splitlines(keepends=True)
+            heads = [i for i, line in enumerate(lines) if line.strip() == IGNORE_HEAD]
+            if heads:
+                # The framework block exists: add the missing entries right after its last line, no second header.
+                end = heads[0] + 1
+                while end < len(lines) and lines[end].strip() in IGNORE_LINES:
+                    end += 1
+                if not lines[end - 1].endswith(("\n", "\r")):
+                    lines[end - 1] += nl
+                lines[end:end] = [line + nl for line in missing]
+                write_raw(path, "".join(lines))
+            else:
+                lead = (text.rstrip("\r\n") + nl + nl) if text.strip() else ""
+                write_raw(path, lead + nl.join([IGNORE_HEAD, *missing]) + nl)
     else:
         rep.ok(".gitignore has the framework's entries")
     tier1 = [t for t in found if t != "ollama"]
