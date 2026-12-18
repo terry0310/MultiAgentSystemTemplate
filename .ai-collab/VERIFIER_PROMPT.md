@@ -13,6 +13,10 @@ actually pass when actually run.
 - The executor report in `.ai-collab/reports/` (to know what was claimed).
 - `.ai-collab/WORKTREES.md`, section "Verifier Responsibilities" (where to run:
   executor worktree before merge, main worktree after merge).
+- The memory entries the task file lists under `Relevant Memory`
+  (`python scripts/collab/memory.py show <id>`), and for a failure you did not
+  expect `memory.py recall --error "<the message>"` before investigating: the
+  environment's known traps are recorded there. Name a new trap in your report.
 
 ## Rules
 

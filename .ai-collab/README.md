@@ -38,7 +38,7 @@ worktrees inside one job), not at the job level.
 | `JOB.md` | Current job brief, scope, non-goals, and success criteria. |
 | `STATE.md` | Current state, blockers, ownership, and timestamps. |
 | `CONTEXT.md` | Tier-0 job digest: one-line task ledger, decision summaries, pointers. Read this INSTEAD of the archive when resuming or amending. |
-| `MEMORY.md` | Cross-project lessons: recurring problems with proven fixes (symptom → root cause → solution → asset). Check when a symptom looks familiar; update at every retrospective. Travels with the template. |
+| `memory/` | Rules of the shared memory, one entry per file: the person's preferences for this project, project knowledge, experience, workflow and environment notes that every agent and session can find with `scripts/collab/memory.py`. The entries are kept outside the repository (`~/.ai-collab/projects/<project id>/memory/`) unless the project chose to commit them here (`memory.py location`). Rules: [memory/README.md](memory/README.md). |
 | `BOARD.md` | Task board for cross-agent status tracking. |
 | `DECISIONS.md` | General project decisions and approvals. |
 | [UI-POLICY.md](UI-POLICY.md) | Delegation, evidence and repair rules for opt-in UI tasks. |
@@ -72,8 +72,10 @@ proposals. A model analyses a proposal, a spec is frozen, a candidate is
 built on its own branch and measured, and `scripts/collab/evaluate.py`
 decides by rules in `improve/gate.json` that the improver cannot edit.
 Releases need the human owner. Validated framework lessons go to
-`improve/LESSONS.md` (shipped with upgrades), project lessons to `MEMORY.md`,
-each with the tool that enforces it.
+`improve/LESSONS.md` (shipped with upgrades), project lessons to the shared
+memory (`memory/`), each with the tool that enforces it. A project lesson
+that would help every project is marked as a framework candidate
+(`memory.py candidates`) and enters the loop as a proposal.
 
 ## Standard Flow
 
@@ -231,6 +233,29 @@ Rules that make this work:
   full re-intake, and not a full archive read.
 - Detail files stay self-sufficient (Contract Files rule below); the digest
   holds conclusions and pointers, never copies of content.
+
+## Shared Memory
+
+Knowledge must survive a change of session, model, account or tool, so it is
+kept in files that every agent reads the same way, not in one tool's own
+memory. Each kind has one source: rules in the entry files (`AGENTS.md`, `CLAUDE.md`
+and `GEMINI.md` hold the same text, because a tool loads only its own),
+decisions in
+`DECISIONS.md` / `UI-DECISIONS.md`, job state in `STATE.md` / `CONTEXT.md`,
+everything else worth keeping in the shared memory (the project's entries,
+outside the repository by default or in `memory/` when the project chose so;
+the person's cross-project preferences in `~/.ai-collab/memory/`; framework
+lessons in `improve/LESSONS.md`).
+
+Memory is never loaded whole. `scripts/collab/memory.py recall` returns the
+few entries that match the task, the files, the error or the role, one line
+each; `show` opens one entry. The orchestrator looks up once per task and
+lists the IDs under `Relevant Memory` in the contract; the assigned agents
+read those. Capture happens at steps that already exist (a human correction,
+a report's `Memory Candidates`, arbitration, job close), and an entry carries
+its source, status and evidence, so an unverified observation is never read
+as a rule. Formats, the life of an entry, concurrency and the path from a
+project lesson to a framework proposal are in [memory/README.md](memory/README.md).
 
 ## Custom Skills
 

@@ -35,7 +35,7 @@ Use a bench under `scripts/collab/bench/` or a pilot job. Write `attempt-N/basel
 - Accepted: ask the HUMAN_OWNER for release (see `improve/README.md` "Release").
 - Conditional: name the pilot measurement still needed.
 - Rejected / Inconclusive: keep the files; they stop the next session from repeating the experiment.
-- Consolidate: when a lesson is validated, add or update an entry with `Status`, `Evidence` and `Enforced by` (the script, hook, lint or rule that makes it executable): framework lessons in `improve/LESSONS.md` (`F-###`, shipped with upgrades), project lessons in the project's `MEMORY.md` (`M-###`).
+- Consolidate: when a lesson is validated, add or update an entry with `Status`, `Evidence` and `Enforced by` (the script, hook, lint or rule that makes it executable): framework lessons in `improve/LESSONS.md` (`F-###`, shipped with upgrades), project lessons as entries of the project's shared memory (`memory.py add`).
 
 ## Budget
 

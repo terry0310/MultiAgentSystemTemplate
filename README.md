@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-![framework](https://img.shields.io/badge/framework-1.2.9-blue)
+![framework](https://img.shields.io/badge/framework-1.3.0-blue)
 ![python](https://img.shields.io/badge/python-3.8%2B%20stdlib-informational)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Gemini%20CLI%20%7C%20Ollama-lightgrey)
 
@@ -27,7 +27,7 @@ run commands in a directory, it can participate.
 | **Context guard** | A hook for Claude Code, Codex and Gemini CLI that tells a long orchestrator session when to hand off, with limits each project can set ([`context-limits.json`](.ai-collab/context-limits.json)). |
 | **Self-improvement loop** | Metrics, detectors, proposals, frozen-spec experiments, an acceptance gate and human-approved releases ([`improve/`](.ai-collab/improve/README.md)). |
 | **UI workflow** | Opt-in delegation for design and interaction work: a `UD-####` decision ledger, per-defect repair counts, checkpoints, and an optional VMware guest runner. |
-| **Shared skills & memory** | Tool-neutral skills in [`.ai-collab/skills/`](.ai-collab/skills/README.md) and a lesson store searched by `memory.py`. |
+| **Shared skills & memory** | Tool-neutral skills in [`.ai-collab/skills/`](.ai-collab/skills/README.md) and one memory for every agent tool: the person's preferences, project facts and lessons, one Markdown file per entry, found with `memory.py recall` ([`memory/`](.ai-collab/memory/README.md)). |
 | **Versioned framework** | `FRAMEWORK.json` + per-file hashes, a one-command set-up/upgrade script, and CI that guards protected files and re-verifies every release. |
 
 ## Why
@@ -161,7 +161,7 @@ All scripts are in `scripts/collab/` (Python 3.8+, standard library):
 | `context_guard.py` | Context-size hook for Claude Code, Codex and Gemini CLI; `--check` without a hook. |
 | `event.py` | Append and check events in `events.ndjson`. |
 | `contract_check.py` | Scope pre-check: files that name a contract's allowed files but are not allowed. |
-| `memory.py` | List, search and lint project lessons (`MEMORY.md`) and framework lessons (`LESSONS.md`). |
+| `memory.py` | Shared memory: recall, add, update and check entries of the person's layer and the project's; search framework lessons (`LESSONS.md`) and decision ledgers. |
 | `summarize.py` | Run a noisy command, keep the full log in a file, print only a faithful summary. |
 | `metrics.py`, `attribution.py`, `detect.py` | Observe the process and draft proposals. |
 | `improve.py`, `evaluate.py`, `release_evidence.py` | Run the loop, judge experiments, verify releases. |
@@ -190,7 +190,7 @@ CLAUDE.md / AGENTS.md / GEMINI.md   entry files (route any agent in)
   WORKFLOW_ROUTING.md task lanes and pre-dispatch checks
   UI-POLICY.md UI-DECISIONS.md   opt-in UI workflow and its decision ledger
   STATE.md CONTEXT.md BOARD.md DECISIONS.md events.ndjson   live state
-  MEMORY.md          project lessons (project-owned after set-up)
+  memory/            shared memory rules (a project's entries live outside the repository unless it chooses the repository)
   context-limits.json  context guard limits per agent tool (project-owned)
   FRAMEWORK.json     framework version (+ framework-manifest.json hashes)
   improve/           self-improvement loop: config, gate, budgets, templates

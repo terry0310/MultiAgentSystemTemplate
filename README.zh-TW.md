@@ -2,7 +2,7 @@
 
 [English](README.md) | **繁體中文**
 
-![framework](https://img.shields.io/badge/framework-1.2.9-blue)
+![framework](https://img.shields.io/badge/framework-1.3.0-blue)
 ![python](https://img.shields.io/badge/python-3.8%2B%20stdlib-informational)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Gemini%20CLI%20%7C%20Ollama-lightgrey)
 
@@ -22,7 +22,7 @@
 | **Context guard** | 給 Claude Code、Codex 與 Gemini CLI 用的 hook，在 orchestrator 的 session 太長時提醒交接；門檻可由各專案自訂（[`context-limits.json`](.ai-collab/context-limits.json)）。 |
 | **自我改善閉環** | 指標、偵測器、改善提案、凍結規格的實驗、驗收關卡，以及由人核准的發布（[`improve/`](.ai-collab/improve/README.md)）。 |
 | **UI 工作流程** | 設計與互動工作的選用授權：`UD-####` 決策帳本、逐一缺陷計算修復次數、定期檢查點，以及選用的 VMware 虛擬機執行器。 |
-| **共用技能與記憶** | 與工具無關的技能放在 [`.ai-collab/skills/`](.ai-collab/skills/README.md)，經驗教訓由 `memory.py` 搜尋。 |
+| **共用技能與記憶** | 與工具無關的技能放在 [`.ai-collab/skills/`](.ai-collab/skills/README.md)；所有 agent 工具共用同一份記憶：使用者的偏好、專案事實與經驗，一筆一個 Markdown 檔，用 `memory.py recall` 查詢（[`memory/`](.ai-collab/memory/README.md)）。 |
 | **版本化的框架** | `FRAMEWORK.json` 加上每個檔案的雜湊、一行指令完成安裝與升級，以及守護受保護檔案並重新驗證每次發布的 CI。 |
 
 ## 為什麼需要它
@@ -107,7 +107,7 @@ Session 隨時可能中斷，下一個 session 接手時最多只損失一個步
 | `context_guard.py` | 給 Claude Code、Codex 與 Gemini CLI 的 context 大小 hook；`--check` 可在沒有 hook 時使用。 |
 | `event.py` | 在 `events.ndjson` 追加並檢查事件。 |
 | `contract_check.py` | 範圍預檢：列出提到合約允許檔案、但本身不在允許範圍內的檔案。 |
-| `memory.py` | 列出、搜尋、檢查專案教訓（`MEMORY.md`）與框架教訓（`LESSONS.md`）。 |
+| `memory.py` | 共用記憶：查詢、新增、更新、檢查使用者層與專案的條目；搜尋框架教訓（`LESSONS.md`）與決策帳本。 |
 | `summarize.py` | 執行輸出很多的指令，完整紀錄存檔，只印出忠實的摘要。 |
 | `metrics.py`、`attribution.py`、`detect.py` | 觀測過程並起草提案。 |
 | `improve.py`、`evaluate.py`、`release_evidence.py` | 執行閉環、判定實驗、驗證發布。 |
@@ -134,7 +134,7 @@ CLAUDE.md / AGENTS.md / GEMINI.md   入口檔（把任何 agent 帶進協定）
   WORKFLOW_ROUTING.md 任務分流與派工前檢查
   UI-POLICY.md UI-DECISIONS.md   選用的 UI 工作流程與決策帳本
   STATE.md CONTEXT.md BOARD.md DECISIONS.md events.ndjson   即時狀態
-  MEMORY.md          專案教訓（安裝後歸專案所有）
+  memory/            共用記憶的規則（專案條目預設放在 repo 外，除非專案選擇放在 repo 裡）
   context-limits.json  各 agent 工具的 context guard 門檻（歸專案所有）
   FRAMEWORK.json     框架版本（+ framework-manifest.json 雜湊）
   improve/           自我改善閉環：設定、關卡、預算、範本

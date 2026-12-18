@@ -32,12 +32,19 @@ Tier 2 — only when the digest or the current step points you there:
 - `.ai-collab/DECISIONS.md`, `BOARD.md`, `WORKTREES.md`, `README.md`,
   `ROLES.md`, `AGENT_REGISTRY.md`, `INTAKE.md`.
 - `.ai-collab/skills/` frontmatter scan (during task planning).
-- `.ai-collab/MEMORY.md` (cross-project lessons) — do not read it whole:
-  `python scripts/collab/memory.py list` for titles and status, then
-  `memory.py search <words>` for the entries that match the task's risk
-  surface or a familiar failure symptom; reference matching entries (and the
-  skills/scripts they point to) in the task contract instead of re-deriving
-  the solution.
+- Shared memory (the project's entries, kept outside the repository unless
+  the project chose `.ai-collab/memory/`;
+  the framework's `improve/LESSONS.md` and the person's own layer) — never
+  read whole and never opened as folders: `python scripts/collab/memory.py recall <words> [--task TASK-###]
+  [--error "<message>"] --role ORCHESTRATOR` prints the entries that match
+  the work, one line each with the reason; `memory.py show <id>` prints one
+  in full. Reference matching entries (and the skills or scripts they point
+  to) in the task contract instead of re-deriving the solution. Past
+  decisions: `memory.py decisions <words>` instead of opening the ledgers.
+  Once per session, before your first question or report to the human:
+  `memory.py index --type user` (what the person wants in every
+  conversation, one line each; the words of a task do not find these).
+  Rules and checkpoints: `.ai-collab/memory/README.md`.
 - `.ai-collab/WORKFLOW_ROUTING.md` when choosing a task's lane during planning.
 - `.ai-collab/improve/README.md` at job close and when the human gives
   feedback about how the work is done (not about the product).
@@ -190,11 +197,24 @@ per turn — see `README.md` "Tiered Reading"). Therefore:
 - When drafting a task, scan `.ai-collab/skills/` and fill the task's
   `Relevant Skills` section with every applicable skill, or `None`. Assigned
   agents follow listed skills; they are not expected to guess which apply.
-  Also scan `.ai-collab/MEMORY.md` for lessons matching the task's risk
-  surface and cite the entry IDs in the contract.
-- When closing a job, fold new retrospective lessons into
-  `.ai-collab/MEMORY.md` (one entry per recurring problem, pointing at the
-  reusable asset) so the next project does not re-solve them.
+  Also run `python scripts/collab/memory.py recall --task TASK-###` once the
+  draft has its objective and allowed files, and list the entry IDs that
+  apply under `Relevant Memory`, or `None`. Assigned agents read the listed
+  entries and do not search on their own, so one lookup serves the whole task.
+- Shared memory checkpoints (`.ai-collab/memory/README.md`), all at steps
+  that already exist: at intake, `memory.py recall <words of the request>
+  --role ORCHESTRATOR --phase intake` before asking the human anything the
+  memory may already answer; when the human corrects how the work is done,
+  capture it at once (`memory.py add --type user` or `workflow`, `--source
+  "human <date>"` with their words); at arbitration, accept or drop each
+  item under `Memory Candidates` in the report and `add` the accepted ones.
+  An agent's own conclusion is stored `unverified`; a user preference only
+  from what the person said. Decisions never go into memory.
+- When closing a job, run `memory.py lint`, then `verify`, `supersede` or
+  `archive` the entries the job proved or disproved, and list
+  `memory.py candidates` (lessons proposed for the framework) in the handoff.
+  A candidate changes nothing by itself: the framework changes only through
+  a released proposal (`improve/README.md`).
 - Request reviews by writing a review request from
   `templates/REVIEW_REQUEST_TEMPLATE.md` to
   `reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md`, naming the concrete focus areas
@@ -254,6 +274,9 @@ These rules keep every run recorded, bounded, and impossible to start twice.
   passes: the task file exists, the worktree is registered and is not the main
   worktree, the branch matches, no other run is active in that worktree, and
   the output path is an allowed one that does not exist yet.
+- The sentence that starts the agent, whatever its role, ends with: "Read the
+  skills and memory entries the task file lists." A verifier or reviewer that
+  is only pointed at its prompt file tends to leave them unread.
 - Before the first dispatch into a new checkout (a task worktree, a trial
   checkout), list the git-ignored local data it lacks: `python
   scripts/collab/ignored_diff.py --target <worktree>` (source: the main
@@ -459,6 +482,10 @@ Before closing, verify:
   `event.py add event.corrected "<line numbers>: <what is wrong>"` and state
   the anomaly and hand-written counts in the handoff as a known defect of the
   job; do not hide them by widening `--since`.
+- Shared memory: `python scripts/collab/memory.py lint` exits 0 (no
+  duplicate, no entry without a source, no secret, nothing unverified for
+  too long), and every `Memory Candidates` item of the job's reports was
+  accepted or dropped.
 - Improvement cycle: `python scripts/collab/improve.py cycle` (metrics +
   detectors, no model call). Mention new drafted proposals in the handoff;
   analysing them is IMPROVER work in a separate session

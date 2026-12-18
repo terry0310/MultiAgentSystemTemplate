@@ -12,6 +12,10 @@ orchestrator arbitrates every finding you raise.
 - The task file in `.ai-collab/tasks/`.
 - The executor report in `.ai-collab/reports/`.
 - The verification report in `.ai-collab/verification/`, if it exists.
+- The memory entries the review request or the task file lists under
+  `Relevant Memory` (`python scripts/collab/memory.py show <id>`). A lesson
+  the diff repeats is a finding; a listed entry the diff proves wrong goes in
+  your report so the orchestrator can correct it.
 - The actual diff. Use the commit range named in the review request; without
   one, diff the task branch against the default branch:
 

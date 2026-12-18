@@ -42,6 +42,7 @@ See `.ai-collab/ASSIGNMENT.md`.
 - `<worktree>/.ai-collab/reports/TASK-XXX-R1-EXECUTOR-REPORT.md`
 - `<repo>/.ai-collab/verification/TASK-XXX-R1-VERIFY.md` (if available)
 - Diff: the Commit Range above
+- Relevant memory entries, if any: `python <repo>/scripts/collab/memory.py show <id> [<id> ...]`
 
 ## Review Focus
 

@@ -102,6 +102,16 @@ None / [exact command and exact error for each denied action]
 
 None
 
+## Memory Candidates
+
+None
+
+<!-- Only what another agent would otherwise have to find out again: a root
+     cause, a fix that did not work, an environment trap, a listed memory
+     entry that turned out wrong or out of date (name its ID). One line each:
+     what happened -> what to do, and where the evidence is. Most tasks have
+     none. The orchestrator decides what is stored. -->
+
 ## Suggested Next Step
 
 [Review / Verify / Follow-up task / Human decision]

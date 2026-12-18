@@ -844,7 +844,6 @@ class MemoryTests(unittest.TestCase):
             self.assertEqual([e["status"] for e in entries], ["validated-project", "obsolete"])
 
     def test_framework_memory_is_clean(self):
-        self.assertEqual(memory.main(["lint", "--file", str(FRAMEWORK / ".ai-collab" / "MEMORY.md")]), 0)
         self.assertEqual(memory.main(["lint", "--file", str(FRAMEWORK / ".ai-collab" / "improve" / "LESSONS.md")]), 0)
 
 

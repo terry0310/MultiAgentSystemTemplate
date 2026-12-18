@@ -18,7 +18,7 @@ Read the task's grant and the [UI policy](../../UI-POLICY.md). The task contract
 5. **Verify.** The verifier runs the round's tier (T1 or T2), selects [evidence appropriate to each claim](testing.md), and follows the [interaction testing guide](references/interaction-testing.md) when the task needs real input. On Windows desktop, the optional runner is `scripts/ui-input-windows.ps1` when `RUNBOOK.md` binds it.
 6. **Review.** The reviewer follows the [QA guide](references/qa-review.md) and uses [design-critique](../design-critique/SKILL.md) for heuristics.
 7. **Arbitrate.** The orchestrator arbitrates every finding, updates the defect ledger and repair counts, and records each UI ruling in [UI-DECISIONS.md](../../UI-DECISIONS.md). Link each confirmed defect to its regression test and evidence in the task.
-8. **Keep knowledge.** Add a reusable, framework-neutral rule to [interaction-patterns.md](references/interaction-patterns.md). Framework- or project-specific notes go to the project's `RUNBOOK.md` or `MEMORY.md`.
+8. **Keep knowledge.** Add a reusable, framework-neutral rule to [interaction-patterns.md](references/interaction-patterns.md). Framework- or project-specific notes go to the project's `RUNBOOK.md` or its shared memory (`memory.py add`).
 
 Resume from the standard state and task files.
 

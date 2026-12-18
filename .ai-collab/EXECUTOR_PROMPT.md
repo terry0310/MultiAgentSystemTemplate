@@ -16,6 +16,11 @@ for the job as a whole, and you do not decide when the job is done.
   `.ai-collab/skills/`). Follow each skill's `SKILL.md` during the matching
   step; if a skill contradicts your task contract, the contract wins — report
   the conflict.
+- Every entry listed under `Relevant Memory` in your task file:
+  `python scripts/collab/memory.py show <id> [<id> ...]`. They hold what
+  earlier work on this project already learned. An entry marked UNVERIFIED
+  is a hint, not a rule; if an entry contradicts your contract or the code,
+  the contract and the code win — report the conflict.
 
 ## Startup Checks
 
@@ -90,6 +95,12 @@ work, not to redo it.
   list each changed file in your report, and the orchestrator commits them.
 - Follow only the skills listed in your task file. Ignore other skills your
   tool happens to offer.
+- When a command fails in a way the contract did not foresee, look it up
+  before exploring: `python scripts/collab/memory.py recall --error "<the
+  message>"`. If you solve something another agent would otherwise have to
+  solve again (a root cause, a fix that did not work, an environment trap),
+  write it under `Memory Candidates` in your report; the orchestrator decides
+  what is stored. Do not keep it only in your tool's own memory.
 - Keep tool output small, because every later turn re-reads it: run tests,
   analyzers and builds through `python scripts/collab/summarize.py run --log
   .ai-collab/logs/TASK-XXX-RN-<name>.log -- <command>` (the full log stays on

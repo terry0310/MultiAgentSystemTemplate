@@ -80,7 +80,8 @@ class InitTests(unittest.TestCase):
         rc, out = self.run_init("--yes")
         self.assertEqual(rc, 0, out)
         for rel in (".ai-collab/STATE.md", ".ai-collab/framework-manifest.json", "scripts/collab/init.py", "CLAUDE.md",
-                    "AGENTS.md", "GEMINI.md", ".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json", ".gitattributes"):
+                    "AGENTS.md", "GEMINI.md", ".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json", ".gitattributes",
+                    ".ai-collab/logs/.gitkeep"):  # the logs folder exists, so the memory usage log is written
             self.assertTrue((self.proj / rel).is_file(), rel)
         self.assertIn(".ai-collab/logs/*", (self.proj / ".gitignore").read_text(encoding="utf-8").splitlines())
         self.assertFalse((self.proj / "framework").exists())

@@ -37,6 +37,7 @@ Record shell, filesystem, encoding, sandbox, dependency, browser, or CI constrai
 | Verification | `VERIFIER_PROMPT.md` | Run the exact commands listed in the task's Required Verification. |
 | Review | `REVIEWER_PROMPT.md` | Use a different model family when possible. |
 | State and events | `README.md` | Edit files directly; never keep state only in chat. |
+| Shared memory | `memory/README.md` | `python scripts/collab/memory.py recall \| show \| add \| lint \| location`. The project's entries are in `~/.ai-collab/projects/<project id>/memory/` unless the project chose `.ai-collab/memory/` (`memory.py location` prints and sets it). The person's own layer is `~/.ai-collab/memory/` (`COLLAB_USER_MEMORY` moves or disables it). A tool's own memory (Claude Code auto memory under `~/.claude/projects/<folder>/memory/`, Codex memories under `~/.codex/`) is keyed by folder and account, so another tool, account or worktree does not see it: keep there at most a pointer to the shared memory. |
 | Permission denial | `ORCHESTRATOR_PROMPT.md` "Permission Denials" | See "Permission Denials (Claude Code)" below. |
 
 ## UI verification tools
@@ -97,14 +98,14 @@ Known pitfalls (found while building the runner):
 
 ### Same-Session Subagent
 
-Use when the harness supports subagents. The prompt must include the role, prompt file, task file, and worktree path.
+Use when the harness supports subagents. The prompt must include the role, prompt file, task file, and worktree path, and tell the agent to read the skills and memory entries the task file lists.
 
 ### Separate Session / Different Tool
 
 Start the assigned tool in the correct directory with a bootstrap prompt:
 
 ```text
-You are <ROLE> for <TASK-ID>. Read the repository entry file and follow your role contract in .ai-collab/.
+You are <ROLE> for <TASK-ID>. Read the repository entry file and follow your role contract in .ai-collab/. Read the skills and memory entries the task file lists.
 ```
 
 ### Text-Only Model Via Adapter
@@ -153,7 +154,7 @@ EXECUTOR:
 ```bash
 <codex> exec <common arguments> -s workspace-write \
   -o '<repo>/.ai-collab/logs/<run>.last.md' \
-  "You are the EXECUTOR for TASK-XXX round <n>. Read <repo>/.ai-collab/tasks/TASK-XXX.md and follow <repo>/.ai-collab/EXECUTOR_PROMPT.md." \
+  "You are the EXECUTOR for TASK-XXX round <n>. Read <repo>/.ai-collab/tasks/TASK-XXX.md and follow <repo>/.ai-collab/EXECUTOR_PROMPT.md. Read the skills and memory entries the task file lists." \
   < /dev/null > '<repo>/.ai-collab/logs/<run>.jsonl' 2> '<repo>/.ai-collab/logs/<run>.stderr.log'
 ```
 
@@ -162,14 +163,14 @@ REVIEWER:
 ```bash
 <codex> exec <common arguments> -s read-only \
   -o '<repo>/.ai-collab/logs/<run>.last.md' \
-  "You are the REVIEWER for TASK-XXX round <n>. Read <repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md and follow <repo>/.ai-collab/REVIEWER_PROMPT.md. Your final message is the complete review." \
+  "You are the REVIEWER for TASK-XXX round <n>. Read <repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md and follow <repo>/.ai-collab/REVIEWER_PROMPT.md. Read the skills and memory entries the task file lists. Your final message is the complete review." \
   < /dev/null > '<repo>/.ai-collab/logs/<run>.jsonl' 2> '<repo>/.ai-collab/logs/<run>.stderr.log'
 ```
 
 Dispatch rules:
 
 - Run the pre-dispatch check first and dispatch only when it exits 0.
-- Keep the bootstrap to one or two sentences. Details belong in the task file or review request, never in a long shell argument.
+- Keep the bootstrap to a few short sentences: who the agent is, what to read, and that it reads the skills and memory entries the task file lists (every role, the verifier included). Details belong in the task file or review request, never in a long shell argument.
 - Start the command directly: no `cd ... &&` prefix and no wrapper script, so the harness sees the complete command and its sandbox flags. Run it in the background (Claude Code: `run_in_background`); the completion notification carries the exit code.
 - Redirect stdin (`< /dev/null`), otherwise `codex exec` waits for input.
 - `-o` is written by the Codex process itself, outside the sandbox, so it can write wherever the user can. Use only `<repo>/.ai-collab/logs/<run>.last.md`; the pre-dispatch check enforces it.

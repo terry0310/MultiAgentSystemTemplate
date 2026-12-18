@@ -82,6 +82,14 @@ agent/TASK-XXX
 
 - None
 
+## Relevant Memory
+
+<!-- Entry IDs from `python scripts/collab/memory.py recall --task TASK-XXX`
+     that apply to this task, each with a few words on why. The assigned agent
+     reads them with `memory.py show <id>`. Write "None" if nothing applies. -->
+
+- None
+
 ## Sandbox / Permissions
 
 <!-- Profile from RUNBOOK.md "Agent Permission Profiles". Changing it needs
@@ -128,6 +136,7 @@ agent/TASK-XXX
 
 - [ ] Read task file.
 - [ ] Read skills listed under Relevant Skills.
+- [ ] Read entries listed under Relevant Memory.
 - [ ] Confirm current branch.
 - [ ] Inspect allowed files.
 - [ ] Make minimal change.
