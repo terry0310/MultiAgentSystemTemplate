@@ -138,10 +138,10 @@ def parse(text: str):
         m = re.match(r"([MF]-\d+)\s+(.*)", head.strip())
         if not m or "[Short Title]" in head:
             continue
+        body = body.split("\n## ", 1)[0]
         fields = {}
         for fm in re.finditer(r"(?m)^- ([A-Za-z ]+):[ \t]*(.*)$", body):
             fields[fm.group(1).strip()] = fm.group(2).strip()
-        body = body.split("\n## ", 1)[0]
         entries.append({"id": m.group(1), "title": m.group(2).strip(), "body": body.strip(), "fields": fields,
                         "status": fields.get("Status", "unverified").strip("`"), "scope": fields.get("Scope", "?")})
     return entries

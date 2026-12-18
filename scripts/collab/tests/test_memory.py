@@ -977,6 +977,15 @@ class LedgerAndFrameworkTests(Project):
             self.assertEqual((e["tags"], e["roles"]), ([], []))
         self.assertEqual((tagged["tags"], tagged["roles"]), (["git", "build"], ["VERIFIER"]))
 
+    def test_legacy_lesson_ignores_lists_in_the_next_section(self):
+        path = self.root / ".ai-collab/MEMORY.md"
+        for fields, expected in [("", ([], [])), ("- Tags: git\n- Roles: EXECUTOR\n", (["git"], ["EXECUTOR"]))]:
+            with self.subTest(fields=fields):
+                path.write_text("### M-001 Lesson\n- Scope: project\n" + fields +
+                                "\n## Appendix\n- Tags: ui\n- Roles: VERIFIER\n", encoding="utf-8")
+                entry, = memory.legacy_entries(path)
+                self.assertEqual((entry["tags"], entry["roles"]), expected)
+
     def test_legacy_lessons_are_found_by_the_same_tool(self):
         (self.root / ".ai-collab" / "MEMORY.md").write_text(
             "## Lessons\n\n### M-001 Sandbox cannot commit in a linked worktree\n\n- Symptom: index.lock denied\n"
