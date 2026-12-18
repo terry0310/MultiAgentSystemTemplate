@@ -73,6 +73,11 @@ it, and `tags` for the kind of work and the subject. Reuse a small vocabulary
 such as `bugfix`, `build`, `test` or `docs`, plus the module or tool.
 An entry can serve several roles and tasks without being copied.
 
+Framework lessons in `improve/LESSONS.md` and older `MEMORY.md` lessons
+accept optional comma-separated lists such as `- Tags: git, worktree` and
+`- Roles: ORCHESTRATOR, EXECUTOR`. Missing lists are empty. These fields
+help with indexing and recall. They never make a lesson mandatory.
+
 ```text
 python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite
 python scripts/collab/memory.py recall --task TASK-110

@@ -946,6 +946,37 @@ class LedgerAndFrameworkTests(Project):
         self.assertIn("D-0001 (2026-01-01 HUMAN_OWNER accepted; DECISIONS.md): Keep the old language pack backup.", out)
         self.assertNotIn("D-0002", out)
 
+    def test_framework_lesson_roles_and_tags(self):
+        lessons = Path(".ai-collab/improve/LESSONS.md")
+        (self.root / lessons.parent).mkdir()
+        shutil.copyfile(FRAMEWORK / lessons, self.root / lessons)
+        entries = {e["id"]: e for e in memory.legacy_entries(self.root / lessons)}
+        for n in range(1, 15):
+            e = entries[f"F-{n:03}"]
+            self.assertTrue(e["tags"] and all(t.isascii() for t in e["tags"]), e["id"])
+            self.assertTrue(e["roles"], e["id"])
+            self.assertLessEqual(set(e["roles"]), {"ORCHESTRATOR", "EXECUTOR", "REVIEWER", "VERIFIER", "SCRIBE"})
+
+        out = run(self.root, "index", "--layer", "framework", "--tags", "sandbox", "--role", "executor")[1]
+        self.assertIn("F-005", out)
+        self.assertNotIn("F-004", out)
+        task = self.root / ".ai-collab/tasks/TASK-001.md"
+        task.write_text("# TASK-001\n\n## Memory Tags\n\n- sandbox\n", encoding="utf-8")
+        out = run(self.root, "recall", "--task", task.stem, "--role", "EXECUTOR")[1]
+        self.assertIn("F-005 [experience, framework UNVERIFIED]", out)
+        self.assertIn("tag sandbox", out)
+        self.assertNotIn("F-004", out)
+        self.assertIn("F-004", run(self.root, "recall", "--task", task.stem, "--role", "ORCHESTRATOR")[1])
+
+    def test_legacy_lesson_optional_lists(self):
+        path = self.root / ".ai-collab/MEMORY.md"
+        path.write_text("### M-001 Original\n- Scope: project\n### M-002 Empty\n- Tags:\n- Roles:\n"
+                        "- Source: test\n### M-003 Tagged\n- Tags: git, build\n- Roles: VERIFIER\n", encoding="utf-8")
+        original, empty, tagged = memory.legacy_entries(path)
+        for e in (original, empty):
+            self.assertEqual((e["tags"], e["roles"]), ([], []))
+        self.assertEqual((tagged["tags"], tagged["roles"]), (["git", "build"], ["VERIFIER"]))
+
     def test_legacy_lessons_are_found_by_the_same_tool(self):
         (self.root / ".ai-collab" / "MEMORY.md").write_text(
             "## Lessons\n\n### M-001 Sandbox cannot commit in a linked worktree\n\n- Symptom: index.lock denied\n"

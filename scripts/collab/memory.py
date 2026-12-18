@@ -139,7 +139,7 @@ def parse(text: str):
         if not m or "[Short Title]" in head:
             continue
         fields = {}
-        for fm in re.finditer(r"(?m)^- ([A-Za-z ]+):\s*(.*)$", body):
+        for fm in re.finditer(r"(?m)^- ([A-Za-z ]+):[ \t]*(.*)$", body):
             fields[fm.group(1).strip()] = fm.group(2).strip()
         body = body.split("\n## ", 1)[0]
         entries.append({"id": m.group(1), "title": m.group(2).strip(), "body": body.strip(), "fields": fields,
@@ -155,7 +155,8 @@ def legacy_entries(path: Path):
         out.append({
             "id": e["id"], "layer": "framework" if e["id"].startswith("F-") else "project", "store": "file",
             "path": path, "type": "experience", "title": e["title"],
-            "summary": e["title"], "tags": [], "paths": [], "roles": [],
+            "summary": e["title"], "tags": split_list(f.get("Tags", "")), "paths": [],
+            "roles": split_list(f.get("Roles", "")),
             "status": status, "source": f.get("Source", ""), "source_sha": "", "created": "",
             "verified": f.get("Last validated", ""), "evidence": f.get("Evidence", ""),
             "enforced_by": f.get("Enforced by", ""), "supersedes": [], "superseded_by": "", "promote": "",
