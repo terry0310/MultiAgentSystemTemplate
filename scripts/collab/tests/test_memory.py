@@ -324,6 +324,41 @@ class SourceTests(Project):
 
 
 class AddTests(Project):
+    def test_missing_tags_and_unknown_role_warn_but_write(self):
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            rc, out = add(self.root, "role-check", roles="executor,WRITER")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("tags", warnings.getvalue())
+        self.assertIn("unknown role 'WRITER'", warnings.getvalue())
+        self.assertEqual(self.entry("role-check")["roles"], ["executor", "WRITER"])
+
+    def test_known_roles_and_exact_tags_are_quiet(self):
+        roles = "human_owner,Orchestrator,executor,REVIEWER,verifier,scribe"
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(add(self.root, "custom-tool", tags="Build,MyTool", roles=roles)[0], 0)
+            self.assertEqual(add(self.root, "shared-hint", tags="MYTOOL")[0], 0)
+        self.assertEqual(warnings.getvalue(), "")
+
+    def test_tag_suggestions_use_common_framework_and_same_layer_only(self):
+        lessons = self.root / ".ai-collab/improve/LESSONS.md"
+        lessons.parent.mkdir()
+        lessons.write_text("### F-001 Example\n- Tags: sandbox\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"COLLAB_USER_MEMORY": str(self.root.parent / "user")}):
+            self.assertEqual(add(self.root, "personal-hint", layer="user", tags="privateword")[0], 0)
+            self.assertEqual(add(self.root, "local-tool", allow_similar=True, tags="widget")[0], 0)
+            tags = "bugifx,sandbx,WIDGT,privatewrd"
+            with contextlib.redirect_stderr(io.StringIO()) as warnings:
+                rc, out = add(self.root, "spelling", tags=tags, allow_similar=True)
+            self.assertEqual(rc, 0, out)
+            for suggestion in ("bugfix", "sandbox", "widget"):
+                self.assertIn(suggestion, warnings.getvalue())
+            self.assertNotIn("privateword", warnings.getvalue())
+            self.assertEqual(self.entry("spelling")["tags"], tags.split(","))
+            with contextlib.redirect_stderr(io.StringIO()) as warnings:
+                rc, out = add(self.root, "personal-note", layer="user", tags="widgte", allow_similar=True)
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(warnings.getvalue(), "")
+
     def test_add_writes_one_file_per_entry_and_starts_unverified(self):
         rc, out = add(self.root, "build-drive-case", tags="build, windows", paths="core/client/**")
         self.assertEqual(rc, 0, out)

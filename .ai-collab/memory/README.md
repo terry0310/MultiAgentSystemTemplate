@@ -65,13 +65,30 @@ Two rules keep the list for a contract short and different from one task to the 
 - A term counts by how few of the project's own contracts carry it. A tag that nearly every contract mentions, or a path pattern that covers the whole code base, matches every task and says nothing about this one: its weight falls from full (one contract) to nothing (all of them). This applies to what `recall` reads by itself (the text of a task or of an error, and paths), once the project has 8 contracts; `--tags` and the words you give always count in full. `recall --task` may therefore return nothing; then write `None` under `Relevant Memory`.
 - A contract's list is read by the assigned agents. `recall --task` without `--role` leaves out the entries whose `roles` name neither EXECUTOR, REVIEWER nor VERIFIER, and names them on one closing line for the one who writes the contract; `--role ORCHESTRATOR` lists them.
 
-### Find by role and task category
+### Classify a new entry
 
-Keep each entry in its existing layer. Its `type` describes the knowledge
-(for example `environment`). Use `roles` for the people or agents who need
-it, and `tags` for the kind of work and the subject. Reuse a small vocabulary
-such as `bugfix`, `build`, `test` or `docs`, plus the module or tool.
-An entry can serve several roles and tasks without being copied.
+1. Choose the audience with `--layer`. Use `project` by default. Reserve
+   `user` for what the person said applies across projects. Choose `--type`
+   separately for a preference (`user`), project fact (`project`), lesson
+   from a mistake (`experience`), practice (`workflow`) or machine detail
+   (`environment`).
+2. Browse `memory.py index --layer project` (or `--layer user` for that layer)
+   and `memory.py index --layer framework` for existing spellings first.
+   Pair a task tag (`bugfix`, `build`, `test`, `docs`, `review`, `dispatch`)
+   with a topic such as `git`, `worktree` or a module name. For example,
+   use `--tags test,sqlite` for a SQLite test. Add a custom tag when needed.
+3. Omit `--roles` for all readers. To narrow the audience, use names from
+   [ROLES.md](../ROLES.md), for example `--roles EXECUTOR,VERIFIER`.
+4. Use optional `--triggers` for specific actions such as `persist-reopen`.
+   A tag helps retrieval. Only a validated rule marked `--enforcement required`
+   can impose an obligation when its conditions match.
+
+`add` warns on stderr about missing tags, unknown roles and possible tag
+typos. It compares tags with the starter terms above, framework lessons
+and active entries in the target layer. These checks ignore case, preserve
+the supplied values and never block a write.
+
+### Find by role and task category
 
 Framework lessons in `improve/LESSONS.md` and older `MEMORY.md` lessons
 accept optional comma-separated lists such as `- Tags: git, worktree` and

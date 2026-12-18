@@ -1003,6 +1003,27 @@ def target_dir(root: Path, layer: str) -> Path:
     return info["dir"]
 
 
+def warn_classification(entry, layer, entries):
+    roles = {"HUMAN_OWNER", "ORCHESTRATOR", *CONTRACT_READERS, "SCRIBE"}
+    for role in entry["roles"]:
+        if role.upper() not in roles:
+            print(f"memory add warning: unknown role '{role}' (see ROLES.md)", file=sys.stderr)
+    if not entry["tags"]:
+        print("memory add warning: no tags supplied. Consider a task and topic tag.", file=sys.stderr)
+        return
+
+    vocabulary = {"bugfix", "build", "test", "docs", "review", "dispatch", "git", "worktree"}
+    for existing in entries:
+        if existing["layer"] in (layer, "framework") and active(existing):
+            vocabulary.update(tag.lower() for tag in existing["tags"])
+    for tag in entry["tags"]:
+        if tag.lower() in vocabulary:
+            continue
+        matches = difflib.get_close_matches(tag.lower(), vocabulary, n=1, cutoff=0.8)
+        if matches:
+            print(f"memory add warning: tag '{tag}' is close to '{matches[0]}'", file=sys.stderr)
+
+
 def cmd_add(args, root: Path, entries) -> int:
     e = build_entry(args)
     e["id"] = args.id
@@ -1033,6 +1054,7 @@ def cmd_add(args, root: Path, entries) -> int:
     except FileExistsError:
         print(f"memory add refused: {path} was created by another process; read it, then `update` it")
         return 1
+    warn_classification(e, args.layer, entries)
     if args.layer == "user":
         write_user_index()
     else:
