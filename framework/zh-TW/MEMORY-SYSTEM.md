@@ -43,4 +43,6 @@
 
 用 `python scripts/collab/memory.py sources` 確認來源是否可用，再用 `python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite` 查詢同時有兩個標籤的驗證者與不限角色條目。沒有指定角色不代表分類錯誤。舊格式經驗可能沒有標籤，可用關鍵字補查。
 
+例如，驗證者可用 `python scripts/collab/memory.py index --layer framework --role VERIFIER --tags ui desktop` 找到 F-007，檢查介面測試是否涵蓋實際使用的輸入方式。
+
 任務範本的 `Memory Tags` 每行列一個任務類型或主題，供 `recall --task` 排序。只有確定要做的動作才寫入 `Memory Triggers`。例如標記 `sqlite` 並不等於要重開資料庫。若驗收要求確認重開後仍保留資料，才列出 `- persist-reopen: AC2`。

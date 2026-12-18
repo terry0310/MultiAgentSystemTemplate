@@ -41,4 +41,6 @@ Knowledge gathered while developing with one agent (preferences of the person, p
 
 Check `python scripts/collab/memory.py sources` before interpreting an empty result. `python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite` lists entries with both tags for verifiers or any role. An empty role list is valid. Legacy lessons may lack tags, so use a keyword lookup when needed.
 
+For example, `python scripts/collab/memory.py index --layer framework --role VERIFIER --tags ui desktop` finds F-007, which explains how to test with the input device used in the real application.
+
 List one task category or topic per bullet in `Memory Tags` to guide `recall --task` ranking. Reserve `Memory Triggers` for explicit actions. A `sqlite` tag alone does not require reopening a database. Add `- persist-reopen: AC2` if the acceptance criterion requires checking persistence after reopening.
