@@ -411,7 +411,7 @@
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
-      "sha256": "30324821155df12457306d46f28c223e3dcb78c94c4b9ee1f3ac3c5483f22c46"
+      "sha256": "341d5c9bae49394ecc39241065581884fb05ee7ac783174540676b4d404e9d2f"
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
@@ -439,7 +439,7 @@
     },
     "scripts/collab/tests/test_memory.py": {
       "owner": "framework",
-      "sha256": "87a9bc509526ff40aa4535d656857d7722fab659e0cc5a0116e047d2601935cc"
+      "sha256": "d353531c01c520f0491f0c46f86c4a5d55bee1c8e90a49767cc824a5d8ca1886"
     },
     "scripts/collab/tests/test_worktree_location.py": {
       "owner": "framework",
