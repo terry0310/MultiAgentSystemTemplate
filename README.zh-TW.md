@@ -153,3 +153,9 @@ framework/           範本自己的歷史（不會複製到專案）：
 - 完整工作流程：[`.ai-collab/README.md`](.ai-collab/README.md)
 - 版本紀錄：[`framework/CHANGELOG.md`](framework/CHANGELOG.md)
 - 中文翻譯（英文版為準）：[分析](framework/zh-TW/ANALYSIS.md)、[設計](framework/zh-TW/DESIGN.md)、[實驗報告](framework/zh-TW/EXPERIMENTS.md)、[自我改善閉環](framework/zh-TW/IMPROVE-README.md)、[改善提案](framework/zh-TW/proposals/)
+
+## 授權
+
+[MIT](LICENSE)。內附的 [`.ai-collab/skills/interaction-design/`](.ai-collab/skills/interaction-design/)
+與 [`.ai-collab/skills/design-critique/`](.ai-collab/skills/design-critique/)
+沿用其上游原本的 MIT 授權。
