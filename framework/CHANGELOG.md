@@ -2,7 +2,9 @@
 
 ## 1.3.0 (2026-12-18)
 
-Shared memory for every agent, requested by the HUMAN_OWNER as a framework feature (not drafted by a detector; no proposal, spec or verdict). The release is the HUMAN_OWNER's merge plus the decision row they authorise. No protected path changed. Design and the reason for each choice: `framework/MEMORY-SYSTEM.md`.
+Shared memory for every agent is a requested framework feature (FD-0010). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. See `framework/MEMORY-SYSTEM.md` for design decisions.
+
+All 14 framework lessons now include tags and applicable roles. Legacy lessons without those fields remain searchable. Tags guide retrieval without making a lesson mandatory.
 
 What an agent learned while working (what the person wants, project facts, a mistake and its fix, an environment trap) lived in that tool's own memory, keyed by tool, account and folder. Another tool, another account or another worktree of the same project did not see it.
 

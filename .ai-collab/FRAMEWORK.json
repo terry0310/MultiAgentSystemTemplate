@@ -3,6 +3,6 @@
   "version": "1.3.0",
   "channel": "stable",
   "previous_stable": "1.2.9 (commit 0a18afe)",
-  "release_decisions": [],
+  "release_decisions": ["FD-0010"],
   "release_notes": "framework/CHANGELOG.md"
 }
