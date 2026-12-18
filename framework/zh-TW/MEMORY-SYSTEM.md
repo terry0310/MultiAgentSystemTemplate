@@ -41,6 +41,8 @@
 
 ## 分類與選讀
 
+新增經驗時，先判斷誰會用到。例如只在本專案出現的 SQLite 測試問題，選專案層、類型 `experience` 和標籤 `test,sqlite`。若所有角色都適用，角色留空即可。優先沿用[共用記憶指南](../../.ai-collab/memory/README.md)裡的常用標籤。`memory.py add` 遇到缺少標籤、未知角色或拼法相近的標籤會提醒，仍保留你輸入的值。
+
 用 `python scripts/collab/memory.py sources` 確認來源是否可用，再用 `python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite` 查詢同時有兩個標籤的驗證者與不限角色條目。沒有指定角色不代表分類錯誤。舊格式經驗可能沒有標籤，可用關鍵字補查。
 
 例如，驗證者可用 `python scripts/collab/memory.py index --layer framework --role VERIFIER --tags ui desktop` 找到 F-007，檢查介面測試是否涵蓋實際使用的輸入方式。

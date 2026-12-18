@@ -39,6 +39,8 @@ Knowledge gathered while developing with one agent (preferences of the person, p
 
 ## Classifying and reading entries
 
+When adding a lesson, choose its audience first. A SQLite test failure specific to this project belongs in the project layer with type `experience` and tags `test,sqlite`. Leave roles empty if everyone should see it. Reuse the starter tags in the [shared memory guide](../.ai-collab/memory/README.md) where they fit. `memory.py add` warns about missing tags, unfamiliar roles and similar spellings. It keeps the values you supply.
+
 Check `python scripts/collab/memory.py sources` before interpreting an empty result. `python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite` lists entries with both tags for verifiers or any role. An empty role list is valid. Legacy lessons may lack tags, so use a keyword lookup when needed.
 
 For example, `python scripts/collab/memory.py index --layer framework --role VERIFIER --tags ui desktop` finds F-007, which explains how to test with the input device used in the real application.
