@@ -339,6 +339,22 @@ class AddTests(Project):
             self.assertEqual(add(self.root, "shared-hint", tags="MYTOOL")[0], 0)
         self.assertEqual(warnings.getvalue(), "")
 
+    def test_unicode_tag_comparison_matches_index_and_preserves_spelling(self):
+        original = "Hauptstra\u00dfe"
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(add(self.root, "custom-tool", tags=original)[0], 0)
+            self.assertEqual(add(self.root, "shared-hint", tags="HAUPTSTRASSE")[0], 0)
+        self.assertEqual(warnings.getvalue(), "")
+        self.assertEqual(self.entry("custom-tool")["tags"], [original])
+        self.assertEqual(self.entry("shared-hint")["tags"], ["HAUPTSTRASSE"])
+        rc, out = run(self.root, "index", "--tags", "hauptstrasse")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("custom-tool", out)
+        self.assertIn("shared-hint", out)
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            self.assertEqual(add(self.root, "typo", tags="Hauptstrase", allow_similar=True)[0], 0)
+        self.assertIn(original, warnings.getvalue())
+
     def test_tag_suggestions_use_common_framework_and_same_layer_only(self):
         lessons = self.root / ".ai-collab/improve/LESSONS.md"
         lessons.parent.mkdir()

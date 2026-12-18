@@ -1012,16 +1012,20 @@ def warn_classification(entry, layer, entries):
         print("memory add warning: no tags supplied. Consider a task and topic tag.", file=sys.stderr)
         return
 
-    vocabulary = {"bugfix", "build", "test", "docs", "review", "dispatch", "git", "worktree"}
+    starter = ("bugfix", "build", "test", "docs", "review", "dispatch", "git", "worktree")
+    vocabulary = {tag: tag for tag in starter}
     for existing in entries:
         if existing["layer"] in (layer, "framework") and active(existing):
-            vocabulary.update(tag.lower() for tag in existing["tags"])
+            for tag in existing["tags"]:
+                vocabulary.setdefault(tag.casefold(), tag)
     for tag in entry["tags"]:
-        if tag.lower() in vocabulary:
+        key = tag.casefold()
+        if key in vocabulary:
             continue
-        matches = difflib.get_close_matches(tag.lower(), vocabulary, n=1, cutoff=0.8)
+        matches = difflib.get_close_matches(key, vocabulary, n=1, cutoff=0.8)
         if matches:
-            print(f"memory add warning: tag '{tag}' is close to '{matches[0]}'", file=sys.stderr)
+            suggestion = vocabulary[matches[0]]
+            print(f"memory add warning: tag '{tag}' is close to '{suggestion}'", file=sys.stderr)
 
 
 def cmd_add(args, root: Path, entries) -> int:
