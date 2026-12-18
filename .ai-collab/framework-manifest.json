@@ -87,7 +87,7 @@
     },
     ".ai-collab/WORKTREES.md": {
       "owner": "seed",
-      "sha256": "5c658cc16d0d2064bc37223718cbf7ee536595498e65a5c9d6aa7c8e49312bbf"
+      "sha256": "19bb13776dfceb94aef73021edcc6d53cf3d3c865f141e39ce5c3c04931fec99"
     },
     ".ai-collab/context-limits.json": {
       "owner": "seed",
@@ -191,7 +191,7 @@
     },
     ".ai-collab/skills/git-worktree-design/SKILL.md": {
       "owner": "framework",
-      "sha256": "59e5de2662627eb5e6924b6141124b9b563da763a2042649427369f3297d6d35"
+      "sha256": "fe0657f33b27c08de794963bae3551e08c8fdcc1b918e7f7e085947bc2d79f8c"
     },
     ".ai-collab/skills/interaction-design/LICENSE": {
       "owner": "framework",
@@ -287,7 +287,7 @@
     },
     ".ai-collab/templates/TASK_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "f914d9c5594b637068a7239c132514ca023603b640dfc7aada788798b22034a7"
+      "sha256": "a8762c4a461a7def838b4f104edf8e660f1d4f613d658e8924f7dde3b0fd8ccd"
     },
     ".ai-collab/templates/UI_CHECK_REQUEST_TEMPLATE.md": {
       "owner": "framework",
@@ -327,11 +327,11 @@
     },
     "scripts/codex-preflight.sh": {
       "owner": "framework",
-      "sha256": "40ec8b07fe35f10c82a2b5c3f0bd52898bf5f468c7fc950bd3e2fa3f2b51f6d1"
+      "sha256": "3ce39f09e76f7c5b9fb7e6e71371a75182b88f2d81b748cf770852e5a813fc10"
     },
     "scripts/collab-lint.sh": {
       "owner": "framework",
-      "sha256": "3f5517587b2d70af8f6a160c173454155b09149c770b8730e2f9ab0a143628d2"
+      "sha256": "1240d4595a99094576ebb52b214625f737bc5e3a7a723fa37fbb4533e68dcfcf"
     },
     "scripts/collab/_collab.py": {
       "owner": "framework",
@@ -403,7 +403,7 @@
     },
     "scripts/collab/init.py": {
       "owner": "framework",
-      "sha256": "f546fb858e1b4f97fc226977373489c4566b36d09d1ec549a3c1de49bb3f47dd"
+      "sha256": "631e0b42bb8de60d89720986d8039b42e685891ed81674ed287f5e0178616ba1"
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
@@ -423,11 +423,19 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "c268640f683f63eaff1efc9db8a42459f6b6929b22c0b66f166a94f60d7cb207"
+      "sha256": "ff738561128f7217d1b6b2b850ae451cf727acf9bd8f0f17e77f5120390b1286"
     },
     "scripts/collab/tests/test_init.py": {
       "owner": "framework",
-      "sha256": "97b99c862a34bf0bb7cb2716b0e9463da8bae42898c2d92ccd5e10c0c1e95a64"
+      "sha256": "cafc27c004b326fd31c64dec3ef82d46b606361fb71071e44d17419b0a950826"
+    },
+    "scripts/collab/tests/test_worktree_location.py": {
+      "owner": "framework",
+      "sha256": "b542d61090fe6df88d9400418524988e276ac6d5988ad46b915ba80cd8790195"
+    },
+    "scripts/collab/worktree_location.py": {
+      "owner": "framework",
+      "sha256": "d23285d74a80e86ef8b83fa3d7da4f7d41078ada5a5a1779ca25d32a0ee03e7d"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

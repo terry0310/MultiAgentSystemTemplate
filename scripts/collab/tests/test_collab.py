@@ -1229,13 +1229,15 @@ class PreflightControlCheckoutTests(unittest.TestCase):
             main = make_repo(Path(td) / "main")
             (main / "scripts").mkdir()
             shutil.copy(FRAMEWORK / "scripts" / "codex-preflight.sh", main / "scripts" / "codex-preflight.sh")
+            (main / "scripts" / "collab").mkdir()
+            shutil.copy(COLLAB / "worktree_location.py", main / "scripts" / "collab" / "worktree_location.py")
             (main / ".ai-collab" / "STATE.md").write_text("# STATE\n", encoding="utf-8")
             # Real projects carry the template's .gitattributes; without it Git for Windows checks shell scripts out with CRLF.
             shutil.copy(FRAMEWORK / ".gitattributes", main / ".gitattributes")
             git(main, "add", "-A")
             git(main, "commit", "-q", "-m", "base")
             pilot = Path(td) / "main.fw-pilot"
-            task = Path(td) / "task"
+            task = Path(td) / "main.worktrees" / "task"  # an allowed location (worktree_location.py)
             git(main, "worktree", "add", "-q", "-b", "trial/fw-x", str(pilot))
             git(main, "worktree", "add", "-q", "-b", "agent/TASK-001", str(task))
             msg = "run this from the"

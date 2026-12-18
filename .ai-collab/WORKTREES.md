@@ -31,13 +31,23 @@ Recommended directory layout:
 
 ```text
 workspace/
-  project/              # Main control worktree
-  project.TASK-001/     # Executor worktree for TASK-001
-  project.TASK-002/     # Executor worktree for TASK-002
-  project.TASK-003/     # Executor worktree for TASK-003
+  project/                  # Main control worktree
+  project.worktrees/        # Collection folder for all task worktrees
+    TASK-001/               # Executor worktree for TASK-001
+    TASK-002/               # Executor worktree for TASK-002
+    TASK-003/               # Executor worktree for TASK-003
 ```
 
-Do not place worktrees inside the main repo directory.
+The collection folder `../<project>.worktrees/` sits next to the main checkout,
+so the parent folder does not fill up with one folder per task. Git creates it
+with the first `git worktree add`.
+
+Legacy layout: the older sibling layout `../project.TASK-001` is still accepted
+by the location check (see "Worktree Location Check"). Existing worktrees do
+not have to move; new worktrees use the collection folder.
+
+Do not place worktrees inside the main repo directory, except under the
+conditions in "Worktrees inside the project (exception)".
 
 Avoid this:
 
@@ -158,7 +168,7 @@ Use this when verification should run against the executor's actual working
 directory.
 
 ```bash
-cd ../project.TASK-001
+cd ../project.worktrees/TASK-001
 npm test
 npm run typecheck
 ```
@@ -208,12 +218,93 @@ Use predictable directory names.
 Executor worktrees:
 
 ```text
-../project.TASK-001
-../project.TASK-002
-../project.TASK-003
+../project.worktrees/TASK-001
+../project.worktrees/TASK-002
+../project.worktrees/TASK-003
 ```
 
-Replace `project` with the actual repository directory name.
+Replace `project` with the actual repository directory name. The legacy
+sibling layout (see "Recommended Layout") is still accepted, but new worktrees
+use the collection folder.
+
+## Worktree Location Check
+
+`scripts/collab/worktree_location.py` checks where a worktree lives. A worktree
+is allowed in four locations (`<repo>` is the main checkout's folder name,
+`<parent>` its parent folder):
+
+1. The main checkout itself.
+2. Inside the collection folder `<parent>/<repo>.worktrees/`.
+3. A direct child of `<parent>` named `<repo>.<something>`: the legacy sibling
+   layout, also control and trial checkouts such as `<repo>.fw-pilot`. The
+   collection folder name `<repo>.worktrees` itself is not a legacy sibling:
+   a worktree at that exact folder would block `<repo>.worktrees/<TASK-ID>`.
+4. A path inside the main checkout that git ignores (the in-repo exception,
+   see "Worktrees inside the project (exception)").
+
+Refused, for example:
+
+- A folder a tool picked on its own, such as Codex's
+  `~/.codex/worktrees/<id>/<repo>`.
+- Any other path, such as `D:/temp/wt1`.
+- An unignored path inside the main checkout, such as `.claude/worktrees/<name>`
+  (also refused when git cannot decide whether the path is ignored).
+- A worktree at the collection folder itself, `<parent>/<repo>.worktrees`.
+
+Paths that exist are judged by their resolved real location, for both the main
+checkout and the worktree: symlinks, junctions and Windows 8.3 short names are
+resolved. Paths that do not exist are compared as written. On Windows, Git Bash
+forms `/h/...` and `/cygdrive/h/...` are accepted; other POSIX-style paths are
+converted with `cygpath` when it is available.
+
+Commands:
+
+```bash
+python scripts/collab/worktree_location.py check <worktree-path>
+python scripts/collab/worktree_location.py check-all
+```
+
+`check` exits 0 when the location is allowed, 1 when it is not (it prints the
+path, the reason and a suggested location) and 2 on a usage error. `check-all`
+checks every worktree in `git worktree list`; prunable or missing folders are
+skipped.
+
+Enforcement: `scripts/codex-preflight.sh` refuses a dispatch into a disallowed
+worktree, and `scripts/collab-lint.sh` fails when any existing worktree is
+disallowed.
+
+When a worktree is refused, either:
+
+- move it to the collection folder with
+  `git worktree move <old-path> ../project.worktrees/TASK-001`, or
+- remove it after its work is merged.
+
+Never delete a refused worktree without checking for unmerged work first, for
+example `git log --oneline main..agent/TASK-001` and `git status --short` inside
+it.
+
+## Worktrees inside the project (exception)
+
+Some projects require all work to stay inside the project folder. A worktree
+may then live in `<repo>/.worktrees/<TASK-ID>`. This is an exception to the
+rule in "Recommended Layout", allowed only when all of these hold:
+
+1. A HUMAN_OWNER decision for it is recorded in `.ai-collab/DECISIONS.md`.
+2. `.worktrees/` is ignored by git. It is in the template `.gitignore` and in
+   `init.py` by default; confirm with `git check-ignore -v .worktrees/TASK-001`.
+3. Root-level search, test, format and analyse commands exclude `.worktrees/`
+   or run in subfolders only, so they never scan nested worktrees (the risks
+   listed under "Recommended Layout" apply).
+4. Dispatch contracts give the full absolute worktree path.
+
+Example:
+
+```bash
+git worktree add -b agent/TASK-001 .worktrees/TASK-001 main
+```
+
+The location check accepts such a worktree only while git ignores its path. If
+the ignore line is removed, `check` refuses it and lint fails.
 
 ## Active Worktrees
 
@@ -251,13 +342,13 @@ git worktree list
 Use this when starting a new executor task.
 
 ```bash
-git worktree add -b agent/TASK-001 ../project.TASK-001 main
+git worktree add -b agent/TASK-001 ../project.worktrees/TASK-001 main
 ```
 
 If the default branch is `master`, use:
 
 ```bash
-git worktree add -b agent/TASK-001 ../project.TASK-001 master
+git worktree add -b agent/TASK-001 ../project.worktrees/TASK-001 master
 ```
 
 ### Create Executor Worktree From Current HEAD
@@ -265,7 +356,7 @@ git worktree add -b agent/TASK-001 ../project.TASK-001 master
 Use this when the new task should start from the current checked-out commit.
 
 ```bash
-git worktree add -b agent/TASK-001 ../project.TASK-001 HEAD
+git worktree add -b agent/TASK-001 ../project.worktrees/TASK-001 HEAD
 ```
 
 ### Check Executor Branch Diff From Main
@@ -315,7 +406,7 @@ git merge --no-ff agent/TASK-001
 ### Remove Completed Executor Worktree
 
 ```bash
-git worktree remove ../project.TASK-001
+git worktree remove ../project.worktrees/TASK-001
 ```
 
 ### Delete Branch After Merge
@@ -472,7 +563,7 @@ Before a verifier marks verification as `PASS`:
 Verification can be run from the executor worktree:
 
 ```bash
-cd ../project.TASK-001
+cd ../project.worktrees/TASK-001
 npm test
 npm run lint
 npm run typecheck
@@ -530,7 +621,7 @@ packs, machine-specific configs, downloaded assets. List what the main
 worktree has and the new one lacks before the first dispatch:
 
 ```bash
-python scripts/collab/ignored_diff.py --target ../project.TASK-001
+python scripts/collab/ignored_diff.py --target ../project.worktrees/TASK-001
 ```
 
 It skips regenerable output (dependencies, build output, caches, run logs;
@@ -540,7 +631,7 @@ is missing. It only lists; copying is a decision per file.
 Options:
 
 ```bash
-cp ../project/.env ../project.TASK-001/.env
+cp ../project/.env ../project.worktrees/TASK-001/.env
 ```
 
 ```text
@@ -586,8 +677,8 @@ write contention.
 Example:
 
 ```text
-../project.TASK-001/.ai-collab/reports/TASK-001-R1-EXECUTOR-REPORT.md
-../project.TASK-001/.ai-collab/events.ndjson
+../project.worktrees/TASK-001/.ai-collab/reports/TASK-001-R1-EXECUTOR-REPORT.md
+../project.worktrees/TASK-001/.ai-collab/events.ndjson
 ```
 
 The orchestrator reads them from the worktree and commits them with the
@@ -624,7 +715,7 @@ the same moment.
 Example:
 
 ```json
-{"ts":"YYYY-MM-DDTHH:mm:ss+08:00","type":"task.started","actor":"EXECUTOR","summary":"Started TASK-001 in worktree ../project.TASK-001","job":"JOB-YYYY-MM-DD-001","task":"TASK-001","agent":"Agent B"}
+{"ts":"YYYY-MM-DDTHH:mm:ss+08:00","type":"task.started","actor":"EXECUTOR","summary":"Started TASK-001 in worktree ../project.worktrees/TASK-001","job":"JOB-YYYY-MM-DD-001","task":"TASK-001","agent":"Agent B"}
 ```
 
 ## Merge Policy
@@ -656,7 +747,7 @@ After merge, run final verification from the main worktree.
 After successful merge and final verification:
 
 ```bash
-git worktree remove ../project.TASK-001
+git worktree remove ../project.worktrees/TASK-001
 git branch -d agent/TASK-001
 git worktree prune
 ```
@@ -691,10 +782,10 @@ For a simple task:
 ```bash
 # In main worktree
 git status --short
-git worktree add -b agent/TASK-001 ../project.TASK-001 main
+git worktree add -b agent/TASK-001 ../project.worktrees/TASK-001 main
 
 # In executor worktree
-cd ../project.TASK-001
+cd ../project.worktrees/TASK-001
 git branch --show-current
 git status --short
 
@@ -713,7 +804,7 @@ git switch main
 git merge --no-ff agent/TASK-001
 
 # Cleanup
-git worktree remove ../project.TASK-001
+git worktree remove ../project.worktrees/TASK-001
 git branch -d agent/TASK-001
 git worktree prune
 ```
