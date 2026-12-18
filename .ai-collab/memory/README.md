@@ -65,6 +65,33 @@ Two rules keep the list for a contract short and different from one task to the 
 - A term counts by how few of the project's own contracts carry it. A tag that nearly every contract mentions, or a path pattern that covers the whole code base, matches every task and says nothing about this one: its weight falls from full (one contract) to nothing (all of them). This applies to what `recall` reads by itself (the text of a task or of an error, and paths), once the project has 8 contracts; `--tags` and the words you give always count in full. `recall --task` may therefore return nothing; then write `None` under `Relevant Memory`.
 - A contract's list is read by the assigned agents. `recall --task` without `--role` leaves out the entries whose `roles` name neither EXECUTOR, REVIEWER nor VERIFIER, and names them on one closing line for the one who writes the contract; `--role ORCHESTRATOR` lists them.
 
+### Find by role and task category
+
+Keep each entry in its existing layer. Its `type` describes the knowledge
+(for example `environment`). Use `roles` for the people or agents who need
+it, and `tags` for the kind of work and the subject. Reuse a small vocabulary
+such as `bugfix`, `build`, `test` or `docs`, plus the module or tool.
+An entry can serve several roles and tasks without being copied.
+
+```text
+python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite
+python scripts/collab/memory.py recall --task TASK-110
+python scripts/collab/memory.py recall --task TASK-110 reopen --role VERIFIER
+```
+
+The first command browses summaries with **both** tags, including entries
+without a role restriction. Role and tag comparisons ignore case. Combine
+these filters with `--type` to narrow the index further.
+
+For a task, put one single-word tag per bullet under `Memory Tags`.
+Punctuation in names such as `C#` and `.NET` is supported. Unlike the index
+filter, each matching tag raises relevance independently. Tags never make
+an entry mandatory. The second command reads the task's tags and triggers.
+Use the third only if the first task lookup leaves a specific question open.
+Open an optional entry with `show` when its summary lacks details needed
+to act. Stop when the question is answered. It is fine to assign no optional
+entries. Required rules and full reads of assigned IDs still apply.
+
 ## When to recall and when to capture
 
 These are existing checkpoints, not extra steps.
@@ -158,3 +185,32 @@ A candidate changes nothing. Remembering a problem does not solve it; proposing 
 ## Moving a tool's own memory here
 
 `memory.py import-claude --source <the tool's memory folder> --draft plan.json` lists every file with a proposed id, type and status. Review the plan: `migrate`, `merge` into another entry, or `exclude` with a reason; mark as `validated` only what has a human source or evidence; write a question under `confirm` for anything unsure. Then `memory.py import-claude --plan plan.json --apply --report <file>`. The source files are only read. Each entry records its source and the source's hash, so running the plan again adds nothing, and a source that changed later is reported instead of overwritten.
+
+## Review the assignment before dispatch
+
+When AC2 requires a persistence and reopen test, write
+`- persist-reopen: AC2` under `Memory Triggers`. Both task recall and the
+dispatch check read that declaration. Additional `--trigger` arguments
+supplement task recall. Record positive actions in the contract before
+dispatch so the checker sees them too.
+A prohibition on schema changes alone supplies no trigger. Use --role
+ORCHESTRATOR --trigger ask for the coordinator's own action.
+
+Optional entry fields --triggers persist-reopen,write-test and
+--enforcement required (default advisory) supplement --roles and --paths.
+Any named trigger and any declared path must match, with paths optional.
+Validated required rules come first, outside the recommendation limit.
+For task or trigger lookups, layer and type filters narrow the optional
+results only. Check the full contract without a role filter before using
+a role-specific lookup, especially if an older entry has incomplete roles.
+Keep old entries intact. Classify roleless hits manually before assigning.
+A conflicts-OTHERID tag flags a known conflict. Inspect both sources via
+show, including untagged contradictions, and pause only the affected action
+until resolved. Current human instructions take precedence. Never infer
+authority from score or date. Preserve source, ID and version.
+
+When the contract and rule both use globs, a concrete example matching
+both establishes overlap. Unresolved pairs appear under scope_review in
+contract_check.py and as a manual review notice in recall. Check those
+IDs against the planned files before dispatch. They do not block by
+themselves. Record any manual assignment with its reason.

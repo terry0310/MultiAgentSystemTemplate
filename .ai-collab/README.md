@@ -249,9 +249,10 @@ lessons in `improve/LESSONS.md`).
 
 Memory is never loaded whole. `scripts/collab/memory.py recall` returns the
 few entries that match the task, the files, the error or the role, one line
-each; `show` opens one entry. The orchestrator looks up once per task and
-lists the IDs under `Relevant Memory` in the contract; the assigned agents
-read those. Capture happens at steps that already exist (a human correction,
+each. The orchestrator reviews summaries using task tags and explicit
+triggers, then checks a specific keyword once if a requirement is uncovered.
+Assigned agents use `show` for Shared and their own role's IDs under
+`Relevant Memory`. Capture happens at steps that already exist (a human correction,
 a report's `Memory Candidates`, arbitration, job close), and an entry carries
 its source, status and evidence, so an unverified observation is never read
 as a rule. Formats, the life of an entry, concurrency and the path from a

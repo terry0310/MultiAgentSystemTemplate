@@ -8,6 +8,7 @@
 #   - the task file exists
 #   - the worktree is a linked worktree of this repository (not the main one),
 #     is registered on the task's row in WORKTREES.md, and is on that row's branch
+#   - the worktree sits in an allowed location (scripts/collab/worktree_location.py)
 #   - the worktree has no uncommitted changes (an executor of a RESUMING task
 #     is the exception)
 #   - no row under "Active Runs" in STATE.md mentions the worktree
@@ -79,6 +80,22 @@ while IFS= read -r line; do
 done < <(git worktree list --porcelain)
 [ "$WT_N" = "$TOP_N" ] && fail "the worktree is the main worktree; dispatch only into a task worktree"
 [ "$FOUND" = 1 ] || fail "$WT_ARG is not a worktree of this repository (git worktree list)"
+
+# The worktree must sit in an allowed location (.ai-collab/WORKTREES.md, "Worktree Location Check").
+PY=""
+for c in python3 python py; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then PY="$c"; break; fi
+done
+if [ -z "$PY" ]; then
+  fail "no working python found; cannot check the worktree location"
+elif [ ! -f scripts/collab/worktree_location.py ]; then
+  fail "scripts/collab/worktree_location.py is missing; cannot check the worktree location"
+else
+  LOC=$("$PY" scripts/collab/worktree_location.py check "$WT_ARG" --repo "$TOP" 2>&1); LOC_RC=$?
+  if [ "$LOC_RC" -ne 0 ]; then
+    fail "worktree location not allowed: $LOC"
+  fi
+fi
 
 # The task's row in WORKTREES.md must name this worktree and its branch.
 ROW=$(grep -E "^\|[[:space:]]*$TASK[[:space:]]*\|" .ai-collab/WORKTREES.md 2>/dev/null | head -1)

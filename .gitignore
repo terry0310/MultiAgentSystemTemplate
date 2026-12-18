@@ -17,3 +17,6 @@ scripts/vm/vm-ui.config.json
 # Python caches of scripts/collab
 __pycache__/
 *.pyc
+
+# Task worktrees kept inside the repository (allowed exception); never track them
+.worktrees/

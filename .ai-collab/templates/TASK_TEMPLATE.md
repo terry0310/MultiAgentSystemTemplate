@@ -56,7 +56,7 @@ agent/TASK-XXX
 
 ## Worktree
 
-../project.TASK-XXX
+../project.worktrees/TASK-XXX
 
 ## Objective
 
@@ -82,13 +82,30 @@ agent/TASK-XXX
 
 - None
 
-## Relevant Memory
+## Memory Tags
 
-<!-- Entry IDs from `python scripts/collab/memory.py recall --task TASK-XXX`
-     that apply to this task, each with a few words on why. The assigned agent
-     reads them with `memory.py show <id>`. Write "None" if nothing applies. -->
+<!-- Optional. One task category or topic per bullet, e.g. bugfix and
+     sqlite on separate lines. Use existing tags. Tags affect ranking only. -->
 
 - None
+
+## Memory Triggers
+
+- None
+
+One positive trigger per bullet, e.g. persist-reopen: AC2.
+Record scope and reasons for manual corrections.
+
+## Relevant Memory
+
+- Shared: None
+- Executor: None
+- Reviewer: None
+- Verifier: None
+
+Use comma-separated IDs before an optional " - reason". Keep the
+reviewed ID, layer and version snapshot with the dispatch evidence.
+Each role reads only Shared plus its own list via memory.py show.
 
 ## Sandbox / Permissions
 

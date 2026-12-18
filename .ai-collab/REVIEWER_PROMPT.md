@@ -79,3 +79,11 @@ Keep confirmed findings and uncertain questions in separate sections.
 - Instruct the executor directly.
 - Demand refactors beyond the task's scope.
 - Treat your own preferences as defects.
+
+## Reading a scoped contract
+
+Read only Shared plus Reviewer in Relevant Memory, once per ID.
+Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK.
+Return per-ID results to the dispatcher before dependent work. A missing
+hint is advisory. For required content pause the affected action until
+retrieval or documented confirmation from the authoritative source.

@@ -77,3 +77,11 @@ message the complete review, and the dispatcher saves it to that path.
 
 Follow `.ai-collab/REVIEWER_PROMPT.md`, including severity definitions.
 Reviewer reports findings only; arbitration belongs to the orchestrator.
+
+## Relevant Memory
+
+- Shared: None
+- Reviewer: None
+
+Copy these two groups from the checked task. Include task hash and
+read evidence location. Legacy flat lists are shared.

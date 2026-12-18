@@ -61,7 +61,7 @@ Naming):
 ```text
 Task ID:   TASK-001, TASK-002, ...
 Branch:    agent/TASK-001
-Worktree:  ../<repo-dir-name>.TASK-001   # sibling of the main repo, never inside it
+Worktree:  ../<repo-dir-name>.worktrees/TASK-001   # collection folder next to the main repo, never inside it
 ```
 
 ### 3. Design Each Task Contract
@@ -91,8 +91,8 @@ current state of the project (never hand out blank templates), using
 
 | # | Task | Branch | Worktree | Feature | Depends on |
 |---|------|------|----------|----------|------|
-| 1 | TASK-001 | agent/TASK-001 | ../project.TASK-001 | Config parsing module | None |
-| 2 | TASK-002 | agent/TASK-002 | ../project.TASK-002 | CLI interface | Interface agreement from TASK-001 |
+| 1 | TASK-001 | agent/TASK-001 | ../project.worktrees/TASK-001 | Config parsing module | None |
+| 2 | TASK-002 | agent/TASK-002 | ../project.worktrees/TASK-002 | CLI interface | Interface agreement from TASK-001 |
 
 📝 Task contract summaries:
 (per task: objective, acceptance criteria, dependencies)
@@ -118,7 +118,7 @@ After confirmation, **register first, create second**:
    Commands):
 
    ```bash
-   git worktree add -b agent/TASK-001 ../project.TASK-001 main
+   git worktree add -b agent/TASK-001 ../project.worktrees/TASK-001 main
    ```
 
 4. Flip the registry status to `CREATED`, append the matching events to

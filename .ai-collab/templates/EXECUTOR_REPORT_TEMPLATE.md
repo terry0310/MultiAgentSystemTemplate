@@ -80,6 +80,18 @@ None / [exact command and exact error for each denied action]
 
 ## Test Results
 
+<!-- Add one row for each applicable rule, even when unassigned.
+- Rule | ID@version | read/missing/unassigned | PASS/FAIL/UNKNOWN | test: command, result and evidence path
+Use test:, review: or output: for behavioral evidence. Check the actual
+artifact independently. A successful show alone leaves behavior UNKNOWN.
+An in-memory database alone fails a disk reopen rule. An unassigned rule
+can pass when the test proves a persisted row survives reopening.
+
+Record observations below or in Memory Candidates. Link each candidate
+to evidence. The orchestrator records a decision at arbitration or close.
+- Candidate | ID | adopt/merge/defer/reject | reason and target if applicable
+Leave unresolved decisions pending. No private text. -->
+
 - [command 1]: PASS / FAIL / NOT RUN
 - [command 2]: PASS / FAIL / NOT RUN
 

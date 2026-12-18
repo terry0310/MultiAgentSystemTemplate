@@ -64,6 +64,265 @@ class Project(unittest.TestCase):
         return memory.read_entry(self.root / ".ai-collab" / "memory" / f"{eid}.md", "project")
 
 
+class AssignmentTests(Project):
+    def rule(self, eid="real-db", **kw):
+        fields = dict(status="validated", source="human 2026-01-01", roles="EXECUTOR,VERIFIER",
+                      triggers="persist-reopen", enforcement="required", allow_similar=True)
+        fields.update(kw)
+        self.assertEqual(add(self.root, eid, **fields)[0], 0)
+        return self.entry(eid)
+
+    def test_task_triggers_survive_focused_lookup(self):
+        self.rule()
+        add(self.root, "hint", tags="sqlite", allow_similar=True)
+        add(self.root, "target", title="Inspect transactions", roles="EXECUTOR", allow_similar=True)
+        task = self.root / ".ai-collab/tasks/TASK-020.md"
+        task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Memory Tags\n- sqlite\n")
+        args = ["recall", "--task", task.stem]
+        first = run(self.root, *args)[1]
+        self.assertIn("required EXECUTOR", first)
+        self.assertIn("Classify roles manually: hint", first)
+        self.assertNotIn("target", first)
+        self.assertNotIn("Body of", first)
+        focused = run(self.root, *args, "transactions")[1]
+        self.assertIn("- target ", focused)
+        self.assertIn("- real-db ", focused)
+        review = run(self.root, *args, "transactions", "--role", "REVIEWER")[1]
+        self.assertNotIn("target", review)
+        self.assertNotIn("real-db", review)
+
+    def test_trigger_union_preserves_mandatory_rules_outside_filters(self):
+        self.rule(tags="conflicts-check")
+        self.rule("check", triggers="write-test")
+        self.rule("deploy", triggers="publish", roles="REVIEWER")
+        self.rule("unscoped", roles="")
+        self.rule("other", roles="", triggers="unrelated")
+        task = self.root / ".ai-collab/tasks/TASK-020.md"
+        task.write_text("## Memory Triggers\n- persist-reopen: AC2\n")
+        merged = run(self.root, "recall", "--task", task.stem, "--role", "executor",
+                     "--trigger", "write-test", "--trigger", "publish", "--trigger", "write-test",
+                     "--type", "user", "--layer", "user", "--limit", "0")[1]
+        self.assertEqual(merged.count("- real-db "), 1)
+        self.assertIn("- check ", merged)
+        self.assertIn("CONFLICT:", merged)
+        self.assertNotIn("deploy", merged)
+        self.assertIn("Classify roles manually: unscoped", merged)
+        self.assertNotIn("other", merged)
+
+    def test_task_tags_boost_only_and_no_implicit_triggers(self):
+        self.rule(tags="sqlite")
+        for name in ("bugfix", "tests", "omit"):
+            add(self.root, name, tags=name, allow_similar=True)
+        task = self.root / ".ai-collab/tasks/TASK-020.md"
+        task.write_text("## Objective\npersist-reopen\n## Memory Triggers\n- None\n"
+                        "<!--\n- persist-reopen\n-->\n~~~\n- persist-reopen\n~~~\n"
+                        "## Memory Tags\n- BUGFIX\n- persist-reopen\n- sqlite\n")
+        out = run(self.root, "recall", "--task", task.stem, "--tags", "tests")[1]
+        self.assertIn("tag bugfix", out)
+        self.assertIn("tag tests", out)
+        self.assertNotIn("real-db", out)
+        self.assertNotIn("omit", out)
+
+    def test_task_punctuation_and_annotated_paths_match_enforcement(self):
+        import contract_check as cc
+        from types import SimpleNamespace
+
+        self.rule(triggers="ci/deploy", paths="src/*.py")
+        add(self.root, "runtime", tags="C#,.NET", allow_similar=True)
+        task = self.root / ".ai-collab/tasks/TASK-020.md"
+        task.write_text("## Allowed Files\n- src/main.py (edit only)\n"
+                        "## Memory Triggers\n- ci/deploy: AC2\n## Memory Tags\n- C#\n- .NET\n")
+        args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
+        diff = cc.check_memory(self.root, task, args)
+        self.assertEqual(diff["unassigned"], ["real-db"])
+        self.assertTrue(diff["would_block"])
+        for words in ([], ["runtime"]):
+            out = run(self.root, "recall", "--task", task.stem, *words)[1]
+            self.assertIn("required EXECUTOR", out)
+            self.assertIn("trigger ci/deploy", out)
+            self.assertIn("tag C#", out)
+            self.assertIn("tag .NET", out)
+
+    def test_standalone_task_recall_without_contract_checker(self):
+        self.rule(triggers="ci/deploy", paths="src/main.py")
+        task = self.root / ".ai-collab/tasks/TASK-020.md"
+        task.write_text("## Allowed Files\n- src/main.py (edit only)\n## Memory Triggers\n- ci/deploy: AC2\n")
+        for script in ("memory.py", "_collab.py"):
+            shutil.copy(COLLAB / script, self.root)
+        result = subprocess.run([sys.executable, "-B", "memory.py", "--root", ".", "recall", "--task", task.stem],
+                                cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("required EXECUTOR", result.stdout)
+
+    def test_synthetic_109_110(self):
+        rule = self.rule(tags="schema")
+        for task, work, triggers in [("109", "Calculate ranges", []),
+                                     ("110", "Persist and reopen", ["--trigger", "persist-reopen"])]:
+            path = self.root / ".ai-collab/tasks" / f"TASK-{task}.md"
+            path.write_text(f"## Objective\n{work}\n## Forbidden Files\nDo not touch schema\n")
+            output = run(self.root, "recall", "--task", path.stem, *triggers)[1]
+            self.assertEqual("real-db" in output, task == "110")
+        self.assertIn(rule["sha"], output)
+        self.assertNotIn("real-db", run(self.root, "recall", "--trigger", "persist-reopen",
+                                        "--role", "REVIEWER", "schema")[1])
+        for role in ("EXECUTOR", "VERIFIER"):
+            self.assertIn("real-db", run(self.root, "recall", "--trigger", "persist-reopen",
+                                         "--role", role)[1])
+            self.assertEqual(run(self.root, "show", "real-db")[0], 0)
+
+
+    def test_exclusions_conflict_and_classification(self):
+        e = self.rule(tags="conflicts-other")
+        entries = [e, self.rule("other"), self.rule("old", roles="")]
+        for status in ("obsolete", "unverified", "superseded"):
+            entries.append(dict(e, status=status, id=status))
+        entries.append(dict(e, id="advice", enforcement=""))
+        plan = memory.rule_plan(entries, ["persist-reopen"], ["EXECUTOR"])
+        self.assertEqual(set(plan["required"]), {"real-db", "other"})
+        self.assertEqual(plan["classify"], ["old"])
+        self.assertEqual(plan["conflicts"], [["other", "real-db"]])
+        self.assertIn("required needs validated", memory.check_entry(dict(e, status="unverified")))
+
+    def test_required_outside_limit_and_deduplicated(self):
+        for n in range(10):
+            self.rule(f"rule-{n}", tags="schema")
+        output = run(self.root, "recall", "schema", "--trigger", "persist-reopen")[1]
+        for n in range(10):
+            self.assertEqual(sum(line.startswith(f"- rule-{n} ") for line in output.splitlines()), 1)
+
+
+    def test_synthetic_110_cli_dispatch(self):
+        import contract_check
+        task = self.root / ".ai-collab/tasks/TASK-110.md"
+        task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Relevant Memory\n- Verifier: real-db\n")
+        self.rule()
+        with mock.patch.object(contract_check.C, "repo_root", return_value=self.root), \
+                mock.patch.dict(os.environ, COLLAB_JOB="job", COLLAB_ROLE="VERIFIER", COLLAB_ROUND="1",
+                                COLLAB_RUN="verify", COLLAB_TASK="TASK-110",
+                                COLLAB_CONTRACT=contract_check.hashlib.sha256(task.read_bytes()).hexdigest().upper(),
+                                COLLAB_MEMORY_LOG=str(self.root / ".ai-collab/logs/memory-usage.ndjson")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            args = ["TASK-110", "--memory", "VERIFIER", "--reads"]
+            run(self.root, "recall", "--task", "TASK-110", "--trigger", "persist-reopen")
+            self.assertEqual(contract_check.main(args), 0)
+            self.assertEqual(contract_check.main(args + ["--enforce"]), 1)
+            run(self.root, "dispatch", "real-db")
+            self.assertEqual(run(self.root, "show", "real-db")[0], 0)
+            self.assertEqual(contract_check.main(args + ["--enforce"]), 0)
+
+
+    def test_round3_scope_in_recall_and_contract(self):
+        import contract_check as cc
+        from types import SimpleNamespace
+
+        self.rule(paths="src/*.py")
+        task = self.root / ".ai-collab/tasks/TASK-110.md"
+        args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
+        for path, expected in [("src/**", "required"), ("src/*", "required"),
+                               ("src/**/*.py", "required"), ("src/module.py", "required"),
+                               ("src/*.md", "excluded"), ("src/readme.md", "excluded"),
+                               ("src/z*", "review")]:
+            with self.subTest(path=path):
+                task.write_text(f"## Allowed Files\n- {path}\n## Memory Triggers\n- persist-reopen: AC2\n")
+                out = run(self.root, "recall", "--task", task.stem, "--trigger", "persist-reopen")[1]
+                diff = cc.check_memory(self.root, task, args)
+                self.assertEqual("required EXECUTOR" in out, expected == "required")
+                self.assertEqual("real-db" in diff["required"], expected == "required")
+                self.assertEqual(diff["would_block"], expected == "required")
+                self.assertEqual("Review scope manually: real-db" in out, expected == "review")
+                self.assertEqual("real-db" in diff["scope_review"], expected == "review")
+                if expected == "review":
+                    self.assertNotIn("No entry is specific", out)
+
+    def test_round2_scope(self):
+        rule = self.rule(paths="src/*.py")
+        for path in ["src/readme.md", "src/*.md", "src/sub/file.py"]:
+            self.assertFalse(memory.rule_plan([rule], rule["triggers"], rule["roles"], [path])["required"])
+        for path in ["src/module.py", "src/*.py"]:
+            self.assertIn("real-db", memory.rule_plan([rule], rule["triggers"], rule["roles"], [path])["required"])
+        self.assertTrue(memory.path_hit("src/readme.md", "src/*.py"))
+
+
+    def test_round2_unavailable_user(self):
+        import contract_check as cc
+        from types import SimpleNamespace
+
+        task = self.root / ".ai-collab/tasks/TASK-112.md"
+        task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Relevant Memory\n- None\n")
+        args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
+        self.rule()
+        with mock.patch.object(memory, "user_dir", side_effect=PermissionError):
+            result = cc.check_memory(self.root, task, args)
+            self.assertTrue(result["would_block"])
+            self.assertEqual(result["unassigned"], ["real-db"])
+            self.assertEqual(result["sources"]["user"], "permission")
+            self.assertEqual(result["coverage"], "partial")
+            args.memory = "REVIEWER"
+            self.assertFalse(cc.check_memory(self.root, task, args)["would_block"])
+
+    def test_round2_matrix(self):
+        import contract_check as cc
+        from types import SimpleNamespace
+
+        db = self.rule()
+        self.rule("ask-first", roles="ORCHESTRATOR")
+        folder = self.root / "user"
+        folder.mkdir()
+        shadow = folder / "real-db.md"
+        shadow.write_text(memory.render_entry(dict(db, enforcement="hint", body="different")))
+        self.assertNotEqual(db["sha"], memory.read_entry(shadow, "user")["sha"])
+        passed = 0
+        with mock.patch.dict(os.environ, COLLAB_JOB="job", COLLAB_ROUND="1", COLLAB_USER_MEMORY=str(folder),
+                             COLLAB_MEMORY_LOG=str(self.root / ".ai-collab/logs/memory-usage.ndjson")):
+            for number in ("109", "110", "112", "119"):
+                task = self.root / f".ai-collab/tasks/TASK-{number}.md"
+                applies = number != "109"
+                for role in ("EXECUTOR", "VERIFIER"):
+                    task.write_text("## Forbidden Files\n- schema\n## Memory Triggers\n" +
+                                    ("- persist-reopen: AC2\n" if applies else "- None\n"))
+                    args = SimpleNamespace(task=task.stem, memory=role, reads=False)
+                    if number in ("112", "119"):
+                        self.assertEqual(cc.check_memory(self.root, task, args)["unassigned"], ["real-db"])
+                    if applies:
+                        task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Relevant Memory\n"
+                                        "- Executor: real-db\n- Verifier: real-db\n")
+                    os.environ.update(COLLAB_ROLE=role, COLLAB_TASK=task.stem, COLLAB_RUN=number + role,
+                                      COLLAB_CONTRACT=cc.hashlib.sha256(task.read_bytes()).hexdigest().upper())
+                    triggers = ["--trigger", "persist-reopen"] if applies else []
+                    out = run(self.root, "recall", "--task", task.stem, *triggers)[1]
+                    self.assertEqual(out.count("- real-db "), int(applies))
+                    self.assertNotIn("ask-first", out)
+                    check = cc.check_memory(self.root, task, args)
+                    self.assertEqual(check["ids"], ["real-db"] if applies else [])
+                    self.assertEqual(list(check["required"]), check["ids"])
+                    if applies:
+                        self.assertEqual(check["required"]["real-db"]["version"], db["sha"])
+                        run(self.root, "dispatch", *check["ids"])
+                        args.reads = True
+                        self.assertTrue(cc.check_memory(self.root, task, args)["would_block"])
+                        self.assertIn(db["sha"], run(self.root, "show", *check["ids"])[1])
+                        self.assertFalse(cc.check_memory(self.root, task, args)["would_block"])
+                        passed += 1
+        self.assertEqual(passed, 6)
+
+
+class SourceTests(Project):
+    def test_reentry_and_legacy_instructions(self):
+        for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".ai-collab/ORCHESTRATOR_PROMPT.md",
+                     ".ai-collab/RUNBOOK.md"):
+            text = (FRAMEWORK / name).read_text(encoding="utf-8").lower()
+            for token in ("startup", "resume", "compaction", "background", "example", "outcome",
+                          "benefit", "cost", "follow-up", "--help", "search", "list", "lint", "index.md"):
+                self.assertTrue(token in text, name + " missing " + token)
+
+    def test_source_diagnostics(self):
+        with mock.patch.object(memory, "dir_entries", side_effect=PermissionError):
+            self.assertIn("permission", run(self.root, "sources")[1])
+        for shallow, expected in [("true", "shallow"), ("false", "missing-id"), ("", "uninitialized")]:
+            with mock.patch.object(memory.C, "git", return_value=shallow):
+                self.assertEqual(memory.git_problem(self.root), expected)
+
+
 class AddTests(Project):
     def test_add_writes_one_file_per_entry_and_starts_unverified(self):
         rc, out = add(self.root, "build-drive-case", tags="build, windows", paths="core/client/**")
@@ -120,6 +379,19 @@ class RecallTests(Project):
             title="Database tasks need tests on a real file", summary="Write, read back, reopen, stable ids, write failure")
         add(self.root, "ui-tokens", type="project", tags="ui, tokens", paths="core/client/lib/ui/**",
             title="Sizes come from shared constants", summary="No hard-coded numbers in UI code")
+
+    def test_index_filters_roles_and_all_exact_tags(self):
+        add(self.root, "both", type="workflow", tags="BugFix,sqlite", allow_similar=True)
+        add(self.root, "partial", type="workflow", tags="bugfix,sqlite3", allow_similar=True)
+        out = run(self.root, "index", "--role", "executor", "--layer", "project",
+                  "--type", "workflow", "--tags", "SQLITE")[1]
+        self.assertIn("EXECUTOR,REVIEWER", out)
+        self.assertIn("both", out)
+        self.assertNotIn("partial", out)
+        self.assertNotIn("db-real-file-tests", run(self.root, "index", "--role", "verifier")[1])
+        out = run(self.root, "index", "--tags", "bugfix", "sqlite")[1]
+        self.assertIn("both", out)
+        self.assertIn("[1 of 5 entries]", out)
 
     def test_recall_by_tag_path_and_word(self):
         rc, out = run(self.root, "recall", "--tags", "vm")
@@ -257,6 +529,292 @@ class RecallTests(Project):
         data = json.loads(out)
         self.assertEqual((data["active"], data["usage"]["recalls"], data["usage"]["feedback"]["helped"]), (3, 1, 1))
         self.assertEqual(data["usage"]["entries_never_recalled"], 2)
+
+
+class EvidenceTests(Project):
+    def setUp(self):
+        super().setUp()
+        self.log = self.root / ".ai-collab/logs/memory-usage.ndjson"
+        self.worker = self.root.parent / "worker"
+        (self.worker / ".ai-collab/logs").mkdir(parents=True)
+        add(self.worker, "real-file", tags="sqlite", body="\u96fb\u8166")
+        env = mock.patch.dict(os.environ, COLLAB_JOB="JOB-1", COLLAB_TASK="TASK-001",
+                              COLLAB_ROUND="1", COLLAB_RUN="first", COLLAB_ROLE="EXECUTOR",
+                              COLLAB_AGENT="codex", COLLAB_CONTRACT="v1", COLLAB_MEMORY_LOG=str(self.log))
+        env.start()
+        self.addCleanup(env.stop)
+
+    def rows(self):
+        return [json.loads(line) for line in self.log.read_text(encoding="utf8").splitlines()]
+
+    def test_cross_worktree_partial_show_and_retry(self):
+        rc, out = run(self.worker, "show", "real-file", "missing")
+        self.assertEqual(rc, 1)
+        self.assertIn(bytes.fromhex("e99bbbe885a6"), out.encode())
+        os.environ.update(COLLAB_ROLE="REVIEWER", COLLAB_RUN="review")
+        run(self.worker, "recall", "sqlite", "--error", "private text")
+        os.environ["COLLAB_RUN"] = "review-a2"
+        run(self.worker, "show", "real-file")
+        a, b, c = self.rows()
+        self.assertEqual([a["run"], b["run"], c["run"]], ["first", "review", "review-a2"])
+        self.assertEqual((a["role"], b["role"], a["agent"]), ("EXECUTOR", "REVIEWER", "codex"))
+        self.assertEqual([x["result"] for x in a["items"]], ["ok", "missing"])
+        self.assertEqual(a["bytes"], len(out.encode()))
+        self.assertEqual(b["items"][0]["version"], a["items"][0]["version"])
+        self.assertEqual(b["action"], "error")
+        self.assertEqual(len({x["event_id"] for x in (a, b, c)}), 3)
+        for value in ("sqlite", "private text", "\u96fb\u8166", str(self.worker)):
+            self.assertNotIn(value, self.log.read_text(encoding="utf8"))
+
+    def stats(self):
+        return json.loads(run(self.root, "stats", "--job", "JOB-1", "--json")[1])
+
+    def events(self, *pairs):
+        path = self.root / ".ai-collab/events.ndjson"
+        with path.open("a", encoding="utf8") as f:
+            for name, event in pairs:
+                row = dict(job="JOB-1", task="TASK-001", round=1, role="EXECUTOR", run=name, type=event)
+                f.write(json.dumps(row) + "\n")
+
+    def test_dispatch_dedup_lifecycle_retention_and_legacy(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"),
+                    ("retry", "agent.dispatched"), ("retry", "agent.denied"),
+                    ("queued", "agent.dispatched"), ("live", "agent.dispatched"),
+                    ("", "agent.dispatched"))
+        run(self.worker, "dispatch", "real-file", "absent", "unseen")
+        _, a = run(self.worker, "recall", "sqlite")
+        _, b = run(self.worker, "show", "real-file", "absent")
+        rows = self.rows()
+        with self.log.open("a", encoding="utf8") as f:
+            for row in (rows[-1], {"cmd": "show", "ids": ["unseen"]},
+                        dict(rows[-1], job="another", event_id="other"),
+                        dict(rows[-1], run="", event_id="orphan")):
+                f.write(json.dumps(row) + "\n")
+        os.environ["COLLAB_RUN"] = "live"
+        run(self.worker, "show", "real-file")
+        data = self.stats()
+        self.assertEqual(data["dispatches"], dict(total=5, ended=1, denied=1, running=1,
+                                                  not_started=1, unattributed=1))
+        self.assertEqual((data["legacy_unscoped"], data["unattributed_operations"]), (1, 1))
+        row = data["runs"][0]
+        self.assertEqual(row["bytes"], len((a+b).encode()))
+        self.assertEqual(row["recommended"], ["real-file"])
+        self.assertEqual(row["assigned"], ["real-file", "absent", "unseen"])
+        self.assertEqual(row["obtained"], ["real-file"])
+        self.assertEqual(row["failed"], ["absent"])
+        self.assertEqual(row["unknown"], ["unseen"])
+        self.assertEqual(data["complete_runs"], "0/1")
+        self.assertEqual(data["compliance"], "unknown")
+        self.worker.rename(self.worker.with_name("offline"))
+        self.assertEqual(data, self.stats())
+        self.assertIn("unseen", run(self.root, "stats", "--job", "JOB-1")[1])
+
+    def test_version_and_retry_isolation(self):
+        self.assertEqual(self.stats()["complete_runs"], "n/a")
+        for name in ("first", "retry"):
+            os.environ["COLLAB_RUN"] = name
+            self.events((name, "agent.dispatched"), (name, "agent.exited"))
+            run(self.worker, "dispatch", "real-file")
+            if name == "first":
+                run(self.worker, "show", "real-file")
+        os.environ["COLLAB_CONTRACT"] = "v2"
+        run(self.worker, "show", "real-file")
+        os.environ["COLLAB_CONTRACT"] = "v1"
+        run(self.worker, "update", "real-file", "--body", "changed")
+        run(self.worker, "show", "real-file")
+        data = self.stats()
+        self.assertEqual(data["complete_runs"], "1/2")
+        self.assertEqual(data["runs"][1]["unknown"], ["real-file"])
+        self.assertEqual(data["runs"][1]["obtained"], [])
+
+    def test_readonly_sidecar_and_partial_evidence(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        run(self.worker, "dispatch", "real-file")
+        err = io.StringIO()
+        os.environ["COLLAB_MEMORY_LOG"] = "stderr"
+        with contextlib.redirect_stderr(err):
+            _, text = run(self.worker, "show", "real-file")
+        sidecar = self.log.with_name("memory-evidence-first.ndjson")
+        sidecar.write_text(err.getvalue() * 2, encoding="utf8")
+        row = self.stats()["runs"][0]
+        self.assertEqual(row["obtained"], ["real-file"])
+        self.assertEqual(row["bytes"], len(text.encode()))
+        self.assertEqual(row["operations"][0]["items"][0]["result"], "ok")
+        with self.log.open("a", encoding="utf8") as f:
+            f.write('{"job":"JOB-1","event_id":"broken","cmd":"show","items":null}\n')
+        self.assertEqual(self.stats()["invalid_records"], 1)
+
+    def test_intake_and_unassigned_are_not_false_zeroes(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        os.environ.update(COLLAB_RUN="", COLLAB_TASK="", COLLAB_PHASE="intake")
+        run(self.worker, "recall", "sqlite")
+        data = self.stats()
+        self.assertEqual(data["queries"][0]["recommended"], ["real-file"])
+        self.assertIsNone(data["runs"][0]["bytes"])
+        self.assertIsNone(data["runs"][0]["assigned"])
+        self.assertEqual(data["complete_runs"], "n/a")
+
+    def test_ambiguous_runs_do_not_mix_agents(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        run(self.worker, "show", "real-file")
+        os.environ.update(COLLAB_AGENT="other", COLLAB_CONTRACT="v2")
+        run(self.worker, "show", "real-file")
+        for snapshots in (False, True):
+            if snapshots:
+                run(self.worker, "dispatch", "real-file")
+                os.environ.update(COLLAB_AGENT="codex", COLLAB_CONTRACT="v1")
+                run(self.worker, "dispatch", "real-file")
+            data = self.stats()
+            self.assertEqual(data["unattributed_operations"], 2)
+            self.assertIsNone(data["runs"][0]["bytes"])
+            self.assertEqual(data["runs"][0]["obtained"], [])
+
+    def test_terminal_events_and_permission_denial_after_start(self):
+        for name, kind in (("first", "agent.failed"), ("again", "agent.completed")):
+            self.events((name, "agent.dispatched"), (name, "agent.denied"), (name, kind))
+            os.environ["COLLAB_RUN"] = name
+            run(self.worker, "dispatch", "real-file")
+            run(self.worker, "show", "real-file")
+        self.assertEqual(self.stats()["complete_runs"], "2/2")
+        self.assertEqual(self.stats()["dispatches"]["ended"], 2)
+
+    def test_query_versions_before_launch(self):
+        task = self.worker / ".ai-collab/tasks/TASK-001.md"
+        task.parent.mkdir()
+        task.write_text("# sqlite", encoding="utf8")
+        os.environ.update(COLLAB_RUN="", COLLAB_PHASE="planning", COLLAB_ROLE="ORCHESTRATOR")
+        for version in ("v1", "v2"):
+            os.environ["COLLAB_CONTRACT"] = version
+            run(self.worker, "recall", "--task", "TASK-001")
+        self.assertEqual([x["contract"] for x in self.stats()["queries"]], ["v1", "v2"])
+
+    def test_start_marker_and_incomplete_exit_are_not_queued(self):
+        self.events(("first", "agent.dispatched"), ("other", "agent.dispatched"))
+        with (self.root / ".ai-collab/events.ndjson").open("a", encoding="utf8") as f:
+            for row in (dict(run="first", type="note", role="EXECUTOR", started=True),
+                        dict(run="other", type="agent.exited")):
+                f.write(json.dumps(dict(row, job="JOB-1", task="TASK-001", round=1)) + "\n")
+        self.assertEqual([x["status"] for x in self.stats()["runs"]], ["running", "unattributed"])
+
+    def test_log_bytes_for_index_and_no_query_or_path(self):
+        _, out = run(self.worker, "index")
+        self.assertEqual(self.rows()[0]["bytes"], len(out.encode()))
+        run(self.worker, "show", "C:/private/input.txt")
+        self.assertNotIn("private", self.log.read_text(encoding="utf8"))
+
+    def test_repeated_and_conflicting_snapshots(self):
+        for name in ("first", "retry"):
+            os.environ["COLLAB_RUN"] = name
+            self.events((name, "agent.dispatched"), (name, "agent.exited"))
+            run(self.worker, "dispatch", "real-file", "missing")
+            if name == "first":
+                run(self.worker, "dispatch", "missing", "real-file")
+        self.assertEqual(self.stats()["complete_runs"], "0/2")
+        run(self.worker, "dispatch", "real-file")
+        data = self.stats()
+        self.assertEqual(data["complete_runs"], "unknown")
+        self.assertEqual(data["assessed_runs"], "0/1")
+        self.assertEqual(data["excluded_assignments"], {"missing": 0, "conflict": 1, "empty": 0})
+        self.assertEqual(data["runs"][1]["assignment_status"], "conflict")
+        self.assertIn("conflict", run(self.root, "stats", "--job", "JOB-1")[1])
+
+    def test_two_versions_in_one_snapshot_are_not_an_empty_assignment(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        memory.log_usage(self.worker, {"cmd": "dispatch", "items": [
+            {"id": "real-file", "version": "v1"}, {"id": "real-file", "version": "v2"}]})
+        data = self.stats()
+        self.assertEqual(data["complete_runs"], "unknown")
+        self.assertEqual(data["excluded_assignments"]["conflict"], 1)
+
+    def test_missing_and_empty_assignments_are_distinct(self):
+        for name in ("first", "empty", "legacy"):
+            os.environ["COLLAB_RUN"] = name
+            self.events((name, "agent.dispatched"), (name, "agent.exited"))
+        os.environ["COLLAB_RUN"] = "first"
+        run(self.worker, "dispatch", "real-file")
+        run(self.worker, "show", "real-file")
+        os.environ["COLLAB_RUN"] = "empty"
+        run(self.worker, "dispatch")
+        data = self.stats()
+        self.assertEqual(data["complete_runs"], "unknown")
+        self.assertEqual(data["assessed_runs"], "1/1")
+        self.assertEqual(data["excluded_assignments"], {"missing": 1, "empty": 1, "conflict": 0})
+
+    def test_extra_and_recovered_reads(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        run(self.worker, "dispatch", "real-file")
+        memory.log_usage(self.worker, {"cmd": "show", "items": [
+            {"id": "real-file", "version": "", "result": "missing"}]})
+        run(self.worker, "show", "real-file", "real-file", "other")
+        row = self.stats()["runs"][0]
+        self.assertEqual((row["obtained"], row["failed"], row["unknown"]), (["real-file"], [], []))
+        self.assertEqual(row["extra_reads"], ["other"])
+        self.assertEqual(row["operations"][0]["items"][0]["result"], "missing")
+        self.assertEqual(self.stats()["complete_runs"], "1/1")
+        os.environ["COLLAB_RUN"] = "retry"
+        self.events(("retry", "agent.dispatched"), ("retry", "agent.exited"))
+        run(self.worker, "dispatch", "other")
+        run(self.worker, "show", "real-file")
+        row = self.stats()["runs"][1]
+        self.assertEqual((row["obtained"], row["extra_reads"]), ([], ["real-file"]))
+
+    def test_invalid_sizes_do_not_erase_reads_or_create_totals(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        run(self.worker, "dispatch", "real-file")
+        run(self.worker, "show", "real-file")
+        for size in (-5, True, False, 1.5, "20"):
+            memory.log_usage(self.worker, {"cmd": "recall", "bytes": size})
+        data = self.stats()
+        self.assertEqual(data["invalid_records"], 5)
+        self.assertIsNone(data["runs"][0]["bytes"])
+        self.assertEqual(data["complete_runs"], "1/1")
+        self.assertEqual(json.loads(run(self.root, "stats", "--json")[1])["usage"]["mean_bytes"], 0)
+
+    def test_duplicate_lifecycle_and_unscoped_events(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.dispatched"),
+                    ("first", "agent.exited"), ("retry", "agent.dispatched"))
+        with (self.root / ".ai-collab/events.ndjson").open("a", encoding="utf8") as f:
+            f.write('{"type":"agent.exited","run":"retry"}\n')
+        data = self.stats()
+        self.assertEqual(data["dispatches"]["total"], 2)
+        self.assertEqual(data["dispatches"]["unattributed"], 0)
+        self.assertEqual(data["duplicate_dispatches"], 1)
+        self.assertEqual(data["unscoped_events"], 1)
+        self.assertEqual(data["runs"][1]["status"], "not_started")
+
+    def test_invalid_identity_is_not_a_planning_query(self):
+        with self.log.open("a", encoding="utf8") as f:
+            for n, bad in enumerate(({"run": "bad run"}, {"event_id": "bad id"}, {"phase": "/private"})):
+                row = dict(job="JOB-1", cmd="recall", phase="planning", event_id=f"q{n}", hits=[])
+                f.write(json.dumps({**row, **bad}) + "\n")
+        data = self.stats()
+        self.assertEqual(data["queries"], [])
+        self.assertEqual(data["unattributed_operations"], 3)
+
+    def test_lifecycle_id_cannot_hide_a_memory_operation(self):
+        self.events(("first", "agent.dispatched"), ("first", "agent.exited"))
+        run(self.worker, "dispatch", "real-file")
+        run(self.worker, "show", "real-file")
+        events = self.root / ".ai-collab/events.ndjson"
+        rows = [json.loads(x) for x in events.read_text().splitlines()]
+        rows[0]["event_id"] = self.rows()[-1]["event_id"]
+        events.write_text("".join(json.dumps(x) + "\n" for x in rows), encoding="utf8")
+        self.assertEqual(self.stats()["complete_runs"], "1/1")
+
+    def test_exact_duplicate_incomplete_events_are_not_distinct_runs(self):
+        self.events(("", "agent.dispatched"), ("", "agent.dispatched"))
+        with (self.root / ".ai-collab/events.ndjson").open("a", encoding="utf8") as f:
+            f.write('{"job":"JOB-1","type":"agent.dispatched","round":2,"task":"TASK-001"}\n')
+        data = self.stats()
+        self.assertEqual(data["dispatches"]["unattributed"], 2)
+        self.assertEqual(data["duplicate_dispatches"], 1)
+
+    def test_read_only_emits_recoverable_evidence(self):
+        err = io.StringIO()
+        with mock.patch("builtins.open", side_effect=PermissionError), contextlib.redirect_stderr(err):
+            memory.log_usage(self.worker, {"cmd": "show", "items": []})
+        self.assertIn("PermissionError", err.getvalue())
+        self.assertEqual(json.loads(err.getvalue().splitlines()[-1])["run"], "first")
 
 
 class UpdateTests(Project):

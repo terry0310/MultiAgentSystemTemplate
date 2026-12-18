@@ -23,7 +23,7 @@
     },
     ".ai-collab/EXECUTOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "8bd92799572f01df1c3960d0050b96db39623f4422aca591631d819fea417338"
+      "sha256": "dd0c55fe087f5b4ec58adf72ae6d46ba2b1d45462e7006a214523881c57045a0"
     },
     ".ai-collab/INTAKE.md": {
       "owner": "framework",
@@ -43,15 +43,15 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "55295be3ec9fea3372e40256d1070c95ee065917aa300451aca8ab9ef46c6bf2"
+      "sha256": "e0bffaa51aba989a1ae9dbd392cb12bda466ebcd5905f09a6aa2b0ee53a20301"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
-      "sha256": "bc22e006f67464bc126feb2e7a8ab2600425a5356681e117da0252e0d25e41bf"
+      "sha256": "0dfd0b967e4bd4cf58d59c84eab2159cbf7f9b986f4b0c6f84b6f05ed769fca0"
     },
     ".ai-collab/REVIEWER_PROMPT.md": {
       "owner": "framework",
-      "sha256": "85c13c6b60cc4ca781d2cb779dc3394d9fdffb87e51f679030a0ad8bfcd3ff54"
+      "sha256": "93699a792011ea779c823a29ea3e96659f3a502e2672bc99ea8818e5530daec9"
     },
     ".ai-collab/ROLES.md": {
       "owner": "framework",
@@ -59,7 +59,7 @@
     },
     ".ai-collab/RUNBOOK.md": {
       "owner": "seed",
-      "sha256": "4f895c02d538c8213a03627889f5531fb7e3fac0c159ea7fb40e1286c7b07977"
+      "sha256": "c38e7360157aac0d731b9c048c7e4adc4163a1774aabc6abd5f90e7ca28713ef"
     },
     ".ai-collab/STATE.md": {
       "owner": "seed",
@@ -75,7 +75,7 @@
     },
     ".ai-collab/VERIFIER_PROMPT.md": {
       "owner": "framework",
-      "sha256": "235530e1f38393b9425e45622944d6c2e6b01603fb45801b114ffb2c262b3333"
+      "sha256": "00d09514dca5755bfb6fc5a362024287c81a5d99bebd84023510b40d907088d3"
     },
     ".ai-collab/WORKFLOW_ROUTING.md": {
       "owner": "framework",
@@ -83,7 +83,7 @@
     },
     ".ai-collab/WORKTREES.md": {
       "owner": "seed",
-      "sha256": "5c658cc16d0d2064bc37223718cbf7ee536595498e65a5c9d6aa7c8e49312bbf"
+      "sha256": "19bb13776dfceb94aef73021edcc6d53cf3d3c865f141e39ce5c3c04931fec99"
     },
     ".ai-collab/context-limits.json": {
       "owner": "seed",
@@ -139,7 +139,7 @@
     },
     ".ai-collab/memory/README.md": {
       "owner": "framework",
-      "sha256": "5abce7da87699db306668b352d421fe98de81fa7ab2d26814dc9b049dfff3bcf"
+      "sha256": "1a9d8b0d3da2388a0071ea2bd9748e7ce9e6e1add17cb21e4080e425456ed212"
     },
     ".ai-collab/skills/README.md": {
       "owner": "framework",
@@ -195,7 +195,7 @@
     },
     ".ai-collab/skills/git-worktree-design/SKILL.md": {
       "owner": "framework",
-      "sha256": "59e5de2662627eb5e6924b6141124b9b563da763a2042649427369f3297d6d35"
+      "sha256": "fe0657f33b27c08de794963bae3551e08c8fdcc1b918e7f7e085947bc2d79f8c"
     },
     ".ai-collab/skills/interaction-design/LICENSE": {
       "owner": "framework",
@@ -271,7 +271,7 @@
     },
     ".ai-collab/templates/EXECUTOR_REPORT_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "6843191c899730af3e09437d8b451f5233f04431faa0198c67487ffa6308659d"
+      "sha256": "7e66633c9e0f42a0034f028573a2d60c30f783b47f58529f7ac7f045ea82e868"
     },
     ".ai-collab/templates/FINAL_HANDOFF_TEMPLATE.md": {
       "owner": "framework",
@@ -283,15 +283,15 @@
     },
     ".ai-collab/templates/REVIEW_REQUEST_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "1433e5af895dad402c48b092d9fdd59c883c8e0e8f67da8253bced7e32bc41d2"
+      "sha256": "d784a11f2719045a64c8009feb0309804212e32c27b256597432f9540edfffed"
     },
     ".ai-collab/templates/REVIEW_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "d86f7fd718fa70634d704e4d485040165f3276b91cf0774a7247c6582bc8af9b"
+      "sha256": "d5b78aabd5128c8821d9a931898f25089060263fd78d18e711f7703a6730e34c"
     },
     ".ai-collab/templates/TASK_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "2667ec63a85cda76ec39be282411641073b21d7449f5b31d573cf3e4d563b780"
+      "sha256": "01bda27da72a8fe988717c041aa289be8a466d37d89100e801104bbe1997b772"
     },
     ".ai-collab/templates/UI_CHECK_REQUEST_TEMPLATE.md": {
       "owner": "framework",
@@ -299,7 +299,7 @@
     },
     ".ai-collab/templates/VERIFY_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "78c36c2761b411670b5694ab2f5b4e8c8450eeea218dfa31f7ec54cd820f5d84"
+      "sha256": "1d5f46db94048319a88e997365e55025c3ce5f1bffa21454fb2725ab5dbba7dc"
     },
     ".claude/settings.json": {
       "owner": "seed",
@@ -319,23 +319,23 @@
     },
     "AGENTS.md": {
       "owner": "seed",
-      "sha256": "5360e9605d92b3db874dc9e5ef9a7cad5629cf45c60313a804d22aa321d8bf3f"
+      "sha256": "1f78a5ed5bce8474e8d2b75d8a2135c358c887ac77fb3a1d33cf735ad328713e"
     },
     "CLAUDE.md": {
       "owner": "seed",
-      "sha256": "5360e9605d92b3db874dc9e5ef9a7cad5629cf45c60313a804d22aa321d8bf3f"
+      "sha256": "1f78a5ed5bce8474e8d2b75d8a2135c358c887ac77fb3a1d33cf735ad328713e"
     },
     "GEMINI.md": {
       "owner": "seed",
-      "sha256": "5360e9605d92b3db874dc9e5ef9a7cad5629cf45c60313a804d22aa321d8bf3f"
+      "sha256": "1f78a5ed5bce8474e8d2b75d8a2135c358c887ac77fb3a1d33cf735ad328713e"
     },
     "scripts/codex-preflight.sh": {
       "owner": "framework",
-      "sha256": "40ec8b07fe35f10c82a2b5c3f0bd52898bf5f468c7fc950bd3e2fa3f2b51f6d1"
+      "sha256": "3ce39f09e76f7c5b9fb7e6e71371a75182b88f2d81b748cf770852e5a813fc10"
     },
     "scripts/collab-lint.sh": {
       "owner": "framework",
-      "sha256": "c58cab7131e881eaee2e1e5a653238f82cfdb4f9a8bfaa7b2ecb9dad3b50e4b9"
+      "sha256": "a25c3569526d836388aee9307f2211e1bc431a99c8af52adc55d64fc727ea807"
     },
     "scripts/collab/_collab.py": {
       "owner": "framework",
@@ -379,7 +379,7 @@
     },
     "scripts/collab/contract_check.py": {
       "owner": "framework",
-      "sha256": "2e8c9a532eac53954e03bfe3a59811e1598740c7a4bb4a690545090e2f1aa277"
+      "sha256": "9e28a77a3a5f6318fdbd960ce533edce420428834963f96012446edb509066dc"
     },
     "scripts/collab/detect.py": {
       "owner": "framework",
@@ -407,11 +407,11 @@
     },
     "scripts/collab/init.py": {
       "owner": "framework",
-      "sha256": "a02634e0c2fd2bf8e4939b2a0a99212861a15035f4d17158cee2aed4116f4f71"
+      "sha256": "c82d34f7808ea04af81ac265060de115c1b43037b33cd2583e3231fcb348564f"
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
-      "sha256": "a1400dc16b0af42235a6e21f2e8472f5b9e4b8bfea618a18d2399572ed2d76c6"
+      "sha256": "fe42fcc222c269e3a782cfc2efb4194c26668a83349514f67596dc693f521939"
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
@@ -427,15 +427,27 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "4f431935a7e868d108dca3e1cf2d4e3161e567b0f5713c406db4e539f4627a3c"
+      "sha256": "7a5b2ae06cc82f844393838ec6f7d8cd82ca2ea1ace0ac29addf09672bd8187e"
+    },
+    "scripts/collab/tests/test_contract_check.py": {
+      "owner": "framework",
+      "sha256": "b9ccf1d198e7afe04f5e7cda30e6b96ea764ef47982dde1cf16e326c9e719d83"
     },
     "scripts/collab/tests/test_init.py": {
       "owner": "framework",
-      "sha256": "a973c24b595ffa7ff5f293f691d2b150aad50005fd63b70642648af200b90c38"
+      "sha256": "7707c40c6649514b630a5da69c576c9f293b384035bbf96fb3043539d6d7fb19"
     },
     "scripts/collab/tests/test_memory.py": {
       "owner": "framework",
-      "sha256": "ff8aa674e35f1cbf973633c94875f957e5ea4408a3f5e25531df1a368844c117"
+      "sha256": "cc6d1f6bac4bcfd57699b9d3f0aa940047446f46d5f609370fbfdadaa430e0b3"
+    },
+    "scripts/collab/tests/test_worktree_location.py": {
+      "owner": "framework",
+      "sha256": "b542d61090fe6df88d9400418524988e276ac6d5988ad46b915ba80cd8790195"
+    },
+    "scripts/collab/worktree_location.py": {
+      "owner": "framework",
+      "sha256": "d23285d74a80e86ef8b83fa3d7da4f7d41078ada5a5a1779ca25d32a0ee03e7d"
     },
     "scripts/hooks/log-permission-denied.sh": {
       "owner": "framework",

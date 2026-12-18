@@ -16,7 +16,7 @@ for the job as a whole, and you do not decide when the job is done.
   `.ai-collab/skills/`). Follow each skill's `SKILL.md` during the matching
   step; if a skill contradicts your task contract, the contract wins — report
   the conflict.
-- Every entry listed under `Relevant Memory` in your task file:
+- Your assigned entries under `Relevant Memory` in your task file:
   `python scripts/collab/memory.py show <id> [<id> ...]`. They hold what
   earlier work on this project already learned. An entry marked UNVERIFIED
   is a hint, not a rule; if an entry contradicts your contract or the code,
@@ -152,3 +152,11 @@ worktree. Its limits are part of your contract, not an obstacle to solve.
 
 Your report is trusted only as far as it is reproducible: exact paths, exact
 commands, exact results.
+
+## Reading a scoped contract
+
+Read only Shared plus Executor in Relevant Memory, once per ID.
+Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK.
+Return per-ID results to the dispatcher before dependent work. A missing
+hint is advisory. For required content pause the affected action until
+retrieval or documented confirmation from the authoritative source.

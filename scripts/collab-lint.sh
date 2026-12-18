@@ -7,6 +7,7 @@
 #   - corrupt / non-JSON lines or missing required fields in events.ndjson
 #   - STATE.md phase or overall status outside the allowed value lists
 #   - entry files (AGENTS.md, CLAUDE.md, GEMINI.md) that no longer hold the same text
+#   - a git worktree outside the allowed locations (worktree_location.py)
 #
 # Usage: scripts/collab-lint.sh [folder] (default: git rev-parse --show-toplevel)
 # Exit:  0 clean (warnings allowed), 1 on any error.
@@ -125,6 +126,26 @@ for f in AGENTS.md CLAUDE.md GEMINI.md; do
     err "$f differs from $ENTRY_REF: the entry files must hold the same text (diff $ENTRY_REF $f)"
   fi
 done
+# ---------- worktree locations ----------
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  WT_PY=""
+  for c in python3 python py; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then WT_PY="$c"; break; fi
+  done
+  if [ -z "$WT_PY" ] || [ ! -f scripts/collab/worktree_location.py ]; then
+    warn "worktree location check skipped (no python or scripts/collab/worktree_location.py)"
+  else
+    WT_RC=0
+    WT_OUT=$("$WT_PY" scripts/collab/worktree_location.py check-all --repo . 2>&1) || WT_RC=$?
+    if [ "$WT_RC" -eq 1 ]; then
+      while IFS= read -r wt_line; do
+        [ -n "$wt_line" ] && err "worktree location: $wt_line"
+      done <<< "$WT_OUT"
+    elif [ "$WT_RC" -ne 0 ]; then
+      warn "worktree location check failed to run: $WT_OUT"
+    fi
+  fi
+fi
 
 echo
 if [ "$ERRORS" -gt 0 ]; then

@@ -22,7 +22,7 @@ Find (cheapest first):
                    [--phase P] [--error TEXT] [--limit 8] [--full] [--budget 6000]
       The entries that match the work at hand, one line each, with the reason for the match.
   memory.py show ID [ID ...]        One entry in full, with the sha that `update --if-sha` checks.
-  memory.py index [--type T] [--layer L] [--all]      One line per entry.
+  memory.py index [--type T] [--layer L] [--role R] [--tags T ...] [--all]      One line per entry.
   memory.py search WORD [WORD ...] [--all]            Entries containing every word, in full.
   memory.py decisions WORD [WORD ...] [--limit 8]     Matching rows of the decision ledgers, newest first.
 
@@ -41,7 +41,8 @@ Check:
   memory.py location repo|outside [--id ID]
       Choose where this project's entries live (writes .ai-collab/memory/location.json; commit it).
   memory.py lint [--stale-days 60] [--file LEGACY.md]
-  memory.py stats [--json]
+  memory.py dispatch [ID ...]       Record the assigned list before launching a run.
+  memory.py stats [--job JOB] [--json]
   memory.py candidates                    Entries proposed for the framework (promote: framework).
 
 Migrate an agent's own memory (source files are only read, never changed):
@@ -68,12 +69,19 @@ import os
 import re
 import sys
 import time
+import uuid
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _collab as C  # noqa: E402
+
+# A standalone copy may ship only memory.py and _collab.py.
+if Path(__file__).with_name("contract_check.py").is_file():
+    from contract_check import allowed_entries, entry_regex
+else:
+    allowed_entries = entry_regex = None
 
 # Legacy lesson files (MEMORY.md, LESSONS.md)
 STATUSES = {"unverified", "validated-project", "validated-framework", "obsolete"}
@@ -82,9 +90,9 @@ REQUIRED = ("Symptom", "Root cause", "Solution", "Source")
 # One-file-per-entry store
 TYPES = ("user", "project", "experience", "workflow", "environment")
 ENTRY_STATUSES = ("unverified", "validated", "obsolete", "superseded")
-FM_KEYS = ("id", "type", "title", "summary", "tags", "paths", "roles", "status", "source", "source_sha",
+FM_KEYS = ("id", "type", "title", "summary", "tags", "paths", "roles", "triggers", "enforcement", "status", "source", "source_sha",
            "created", "verified", "evidence", "enforced_by", "supersedes", "superseded_by", "promote")
-LIST_KEYS = {"tags", "paths", "roles", "supersedes"}
+LIST_KEYS = {"tags", "paths", "roles", "triggers", "supersedes"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 NOT_MEMORY = {
     "decision": "decisions are recorded in .ai-collab/DECISIONS.md or UI-DECISIONS.md, by their decider; "
@@ -310,6 +318,42 @@ def project_info(root: Path) -> dict:
     return info
 
 
+def git_problem(root):
+    shallow = C.git(root, "rev-parse", "--is-shallow-repository").strip()
+    if shallow == "true":
+        return "shallow"
+    if shallow == "false":
+        return "missing-id"
+    return "git-access (check permissions)" if (root / ".git").exists() else "uninitialized"
+
+
+def sources(root, collected=None):
+    states = {}
+    for layer in ("project", "user"):
+        try:
+            folder = project_dir(root) if layer == "project" else user_dir()
+            if not folder:
+                state = "disabled"
+                if layer == "project":
+                    state = project_info(root)["problem"]
+                    if "no project id" in state:
+                        state = git_problem(root)
+            else:
+                entries = dir_entries(folder, layer)
+                next(folder.iterdir(), None)
+                state = "available" if entries else "empty"
+                if collected is not None:
+                    collected.extend(entries)
+        except PermissionError:
+            state = "permission"
+        except FileNotFoundError:
+            state = "missing"
+        except OSError:
+            state = "unreadable"
+        states[layer] = state
+    return states
+
+
 def project_dir(root: Path):
     return project_info(root)["dir"]
 
@@ -372,15 +416,24 @@ def dir_entries(folder, layer: str):
     return out
 
 
+def add_legacy(root, entries, states=None):
+    replaced = {old.lower() for e in entries if e["layer"] == "project" for old in e["supersedes"]}
+    for path in (C.collab_dir(root) / "MEMORY.md", C.config_dir(root) / "LESSONS.md"):
+        try:
+            if path.exists():
+                entries.extend(e for e in legacy_entries(path) if e["id"].lower() not in replaced)
+        except OSError:
+            if states is None:
+                raise
+            states[path.name] = "unreadable"
+
+
 def load(root: Path, file=None):
     """Every entry this checkout can see. With `file`, only that legacy lesson file."""
     if file:
         return legacy_entries(Path(file))
     entries = dir_entries(project_dir(root), "project")
-    replaced = {old.lower() for e in entries for old in e["supersedes"]}  # a converted lesson is read once
-    for p in (C.collab_dir(root) / "MEMORY.md", C.config_dir(root) / "LESSONS.md"):
-        if p.exists():
-            entries += [e for e in legacy_entries(p) if e["id"].lower() not in replaced]
+    add_legacy(root, entries)
     entries += dir_entries(user_dir(), "user")
     return entries
 
@@ -487,17 +540,44 @@ def write_user_index() -> None:
     write_replace(folder / "INDEX.md", "\n".join(lines) + "\n")
 
 
+def safe_id(value):
+    return value if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_][\w.-]{0,127}", value) else ""
+
+
+def item(eid, entry):
+    return {"id": safe_id(eid), "version": (entry.get("sha") or C.sha256_text(entry["body"])[:12]) if entry else ""}
+
+
 def log_usage(root: Path, record: dict) -> None:
-    """Counts and IDs only, never content. Skipped when the project has no logs folder."""
-    logs = C.collab_dir(root) / "logs"
-    if not logs.is_dir() or os.environ.get("COLLAB_MEMORY_NOLOG"):
+    """Route evidence to the dispatcher's retained log, even across worktrees."""
+    if os.environ.get("COLLAB_MEMORY_NOLOG"):
         return
-    record = dict({"ts": C.iso_now(), "agent": os.environ.get("COLLAB_AGENT", "")}, **record)
+    context = {k: safe_id(os.environ.get("COLLAB_" + k.upper()))
+               for k in ("job", "task", "round", "run", "role", "agent", "contract", "phase")}
+    path = Path(os.environ.get("COLLAB_MEMORY_LOG") or C.collab_dir(root) / "logs" / USAGE_LOG)
+    if not context["job"] and not path.parent.is_dir() and not os.environ.get("COLLAB_MEMORY_LOG"):
+        return
+    row = {**context, "ts": C.iso_now(), "event_id": uuid.uuid4().hex, "action": record["cmd"], **record}
+    line = json.dumps(row, ensure_ascii=False)
+    if os.environ.get("COLLAB_MEMORY_LOG") == "stderr":
+        print(line, file=sys.stderr)
+        return
     try:
-        with open(logs / USAGE_LOG, "a", encoding="utf-8", newline="\n") as fh:
-            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+        if not path.is_absolute() or path.name != USAGE_LOG:
+            raise ValueError("expected an absolute memory usage log")
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(line + "\n")
+    except (OSError, ValueError) as exc:
+        print(f"memory: usage log unavailable ({type(exc).__name__})", file=sys.stderr)
+        print(line, file=sys.stderr)
+
+
+def emit(text):
+    # Make the measured UTF-8 bytes include the final newline on Windows too.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(newline="\n")
+    print(text)
+    return len((text + "\n").encode("utf-8"))
 
 
 # ---------------------------------------------------------------- retrieval
@@ -527,8 +607,25 @@ def path_hit(path: str, pattern: str) -> bool:
     return (wild and b.startswith(a)) or path.rstrip("/").startswith(b.rstrip("/") + "/") or a == b
 
 
+def task_values(text: str, section: str):
+    """Only explicit bullets can supply triggers or category tags."""
+    values = []
+    inside = fenced = False
+    for line in re.sub(r"<!--.*?-->", "", text, flags=re.S).splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced:
+            if line.startswith(("# ", "## ")):
+                inside = line.rstrip().lower() == "## " + section.lower()
+            elif inside:
+                bullet = re.fullmatch(r"\s*(?:[-*+]|\d+[.)])\s+\x60?([^\s\x60<>\[\],:]+)\x60?\s*(?::.*)?", line)
+                if bullet and bullet[1].lower() != "none" and re.search(r"\w", bullet[1]):
+                    values.append(bullet[1])
+    return list(dict.fromkeys(values))
+
+
 def task_query(root: Path, ref: str):
-    """(text, paths) taken from the sections of a task file that describe the work, not the boilerplate."""
+    """Return the work description and paths for scoring, plus the full contract for explicit metadata."""
     p = Path(ref)
     if not p.is_file():
         hits = sorted((C.collab_dir(root) / "tasks").glob(ref + "*.md"))
@@ -537,20 +634,20 @@ def task_query(root: Path, ref: str):
         p = hits[0]
     text = C.read_text(p)
     title = text.split("\n", 1)[0]
-    kept, paths = [title], []
+    kept, paths = [title], allowed_entries(text) if allowed_entries else []
     for part in re.split(r"(?m)^## ", text)[1:]:
         head, _, body = part.partition("\n")
         name = head.strip().lower()
         if name in TASK_SECTIONS or name.startswith("round "):
             body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
             kept.append(body)
-            if name == "allowed files":
+            if name == "allowed files" and not allowed_entries:
                 for line in body.splitlines():
-                    for cand in re.findall(r"`([^`]+)`", line) or [line.strip().lstrip("-* ").strip()]:
+                    for cand in re.findall(r"`([^`]+)`", line) or [line.strip().lstrip("-* ").split(" ", 1)[0]]:
                         cand = cand.strip()
                         if cand and " " not in cand and not cand.startswith("[") and ("/" in cand or "." in cand):
                             paths.append(cand)
-    return "\n".join(kept), paths
+    return "\n".join(kept), paths, text
 
 
 class Corpus:
@@ -570,7 +667,7 @@ class Corpus:
             self.docs = []
             for p in sorted((C.collab_dir(self.root) / "tasks").glob("TASK-*.md")):
                 try:
-                    text, paths = task_query(self.root, str(p))
+                    text, paths, _ = task_query(self.root, str(p))
                 except OSError:
                     continue
                 self.docs.append((text.lower(), paths))
@@ -637,26 +734,111 @@ def query_words(given):
     return out
 
 
+def selected_entries(entries):
+    """Resolve collisions exactly as show and dispatch do."""
+    grouped = {}
+    for entry in entries:
+        grouped.setdefault(entry["id"].lower(), []).append(entry)
+    return [find(group, eid) for eid, group in grouped.items()]
+
+
+def rule_scope(path, pattern):
+    # A ranking prefix alone cannot establish a requirement.
+    path = path.replace("\\", "/").lower().removeprefix("./")
+    pattern = pattern.replace("\\", "/").lower().removeprefix("./")
+    if entry_regex is None:
+        return True if path == pattern else None  # review uncertain scope manually
+    if not re.search(r"[*?]", path):
+        return bool(entry_regex(pattern).fullmatch(path))
+    if not re.search(r"[*?]", pattern):
+        return bool(entry_regex(path).fullmatch(pattern))
+
+    # Only enforce overlapping globs with a concrete path matching both.
+    for glob in (path, pattern):
+        candidate = re.sub(r"[*?]", "x", glob.replace("**/", ""))
+        if entry_regex(path).fullmatch(candidate) and entry_regex(pattern).fullmatch(candidate):
+            return True
+    for a, b in ((path, pattern), (path[::-1], pattern[::-1])):
+        left, right = glob_prefix(a), glob_prefix(b)
+        if not left.startswith(right) and not right.startswith(left):
+            return False
+    return None
+
+
+def rule_plan(entries, triggers, roles, paths=()):
+    # Explicit positive actions only.
+    entries = selected_entries(entries)
+    required, classify, conflicts, scope_review = {}, [], set(), []
+    replaced = {old for e in entries for old in e["supersedes"]}
+    for e in entries:
+        eid = e["id"]
+        if not active(e) or eid in replaced or e["superseded_by"]:
+            continue
+        readers = sorted(set(roles).intersection(r.upper() for r in e["roles"]))
+        matched = sorted(set(triggers).intersection(e.get("triggers", [])))
+        if (e["roles"] and not readers) or not matched or not (e.get("enforcement") == "required" and e["status"] == "validated"):
+            continue
+        if e["paths"]:
+            overlaps = {rule_scope(p, g) for p in paths for g in e["paths"]}
+            if True not in overlaps:
+                if None in overlaps:
+                    scope_review.append(eid)
+                continue
+        if check_entry(e):
+            continue
+        if not readers:
+            classify.append(eid)
+            continue
+        required[eid] = dict(item(eid, e), layer=e["layer"], roles=readers, triggers=matched)
+    for e in entries:
+        if e["id"] in required:
+            for tag in e["tags"]:
+                other = tag.partition("conflicts-")[2]
+                if tag.startswith("conflicts-") and other in required:
+                    if not set(required[other]["roles"]).isdisjoint(required[e["id"]]["roles"]):
+                        conflicts.add(tuple(sorted((other, e["id"]))))
+    return dict(required=required, classify=classify, scope_review=scope_review,
+                conflicts=[list(pair) for pair in sorted(conflicts)])
+
+
 def cmd_recall(args, root: Path, entries) -> int:
     words = query_words(args.words)
     qtext, qpaths = "", [p.replace("\\", "/") for p in (args.paths or [])]
+    qtags = {t.lower() for t in (args.tags or [])}
+    triggers = set(args.trigger)
     if args.task:
-        t, p = task_query(root, args.task)
+        t, p, contract = task_query(root, args.task)
+        triggers.update(task_values(contract, "Memory Triggers"))
+        qtags.update(tag.lower() for tag in task_values(contract, "Memory Tags"))
         qtext += "\n" + t
         qpaths += p
     if args.error:
         qtext += "\n" + args.error
-    qtags = {t.lower() for t in (args.tags or [])}
     if args.phase:
         qtags.add(args.phase.lower())
     qtext = qtext.lower()
-    pool = [e for e in entries if active(e) and (not args.layer or e["layer"] == args.layer)
-            and (not args.type or e["type"] == args.type)]
+    if args.task or args.trigger:
+        entries = selected_entries(entries)
     # A contract's list is read by the agents the task is assigned to: without --role, `--task` leaves out
     # the entries marked for other roles only and names them on one line for whoever writes the contract.
     for_contract = bool(args.task) and not args.role
     ranked, aside, corpus = [], [], Corpus(root)
+    readers = [args.role.upper()] if args.role else CONTRACT_READERS
+    plan = rule_plan(entries, triggers, readers, qpaths)
+    pool = [e for e in entries if active(e) and (e["id"] in plan["required"] or
+            ((not args.layer or e["layer"] == args.layer) and (not args.type or e["type"] == args.type)))]
+    mandatory = []
     for e in pool:
+        if e["id"] in plan["required"]:
+            data = plan["required"][e["id"]]
+            mandatory.append((0, "", e, ["required " + ",".join(data["roles"]), data["version"],
+                                         "trigger " + ",".join(data["triggers"])]))
+            continue
+        if args.task or triggers:
+            if e.get("enforcement") == "required" or (e.get("triggers") and triggers.isdisjoint(e["triggers"])):
+                continue
+            if (args.role or e.get("triggers")) and e["roles"] and set(readers).isdisjoint(r.upper() for r in e["roles"]):
+                continue
         s, why = score(e, words, qtags, qpaths, qtext, args.role or "", corpus)
         if s < args.min_score:
             continue
@@ -668,9 +850,9 @@ def cmd_recall(args, root: Path, entries) -> int:
     order = lambda r: (-r[0], r[1] == "", r[2]["id"])  # noqa: E731
     ranked.sort(key=order)
     aside.sort(key=order)
-    shown = ranked[:args.limit]
+    shown = mandatory + ranked[:args.limit]
     out = [f"memory recall: {len(shown)} of {len(pool)} entries"
-           + (f" ({len(ranked) - len(shown)} more below the limit)" if len(ranked) > len(shown) else "")]
+           + (f" ({len(ranked) - args.limit} more below the limit)" if len(ranked) > args.limit else "")]
     used = 0
     for s, _, e, why in shown:
         if args.full and used + len(e["body"]) <= args.budget:
@@ -680,9 +862,18 @@ def cmd_recall(args, root: Path, entries) -> int:
             out.append("- " + line_of(e, why))
     if any(e["status"] != "validated" for _, _, e, _ in shown):
         out.append("UNVERIFIED entries are hints from one observation, not rules; check before relying on them.")
+    if plan["scope_review"]:
+        out.append("Review scope manually: " + ", ".join(plan["scope_review"]))
+    classify = plan["classify"]
+    if args.task or triggers:
+        classify.extend(e["id"] for _, _, e, _ in shown if not e["roles"])
+    if classify:
+        out.append("Classify roles manually: " + ", ".join(classify))
+    for pair in plan["conflicts"]:
+        out.append("CONFLICT: pause this action and inspect sources with show " + " ".join(pair))
     if shown and not args.full:
         out.append("Full text: python scripts/collab/memory.py show <id> [<id> ...]")
-    if not shown and args.task:
+    if not shown and args.task and not plan["scope_review"] and not classify:
         out.append("No entry is specific to this task (terms that most of the project's contracts carry do not count): "
                    "write `None` under Relevant Memory.")
     # A contract id given as a word is matched against the entries' text, where it never stands.
@@ -698,10 +889,19 @@ def cmd_recall(args, root: Path, entries) -> int:
     if project_info(root)["problem"] and args.layer in (None, "project"):
         out.append("NOTE: the project's entries were not read: " + project_info(root)["problem"])
     text = "\n".join(out)
-    print(text)
-    log_usage(root, {"cmd": "recall", "task": args.task or "", "words": len(words), "paths": len(qpaths),
-                     "tags": sorted(qtags), "role": args.role or "", "pool": len(pool),
-                     "hits": [e["id"] for _, _, e, _ in shown], "bytes": len(text.encode("utf-8"))})
+    size = emit(text)
+    items = [dict(item(e["id"], e), rank=i, reasons=[w.split()[0] for w in why], result="recommended")
+             for i, (_, _, e, why) in enumerate(shown, 1)]
+    record = {"cmd": "recall", "action": "error" if args.error else "task" if args.task else "general",
+              "words": len(words), "paths": len(qpaths), "pool": len(pool), "items": items,
+              "hits": [x["id"] for x in items], "bytes": size}
+    if args.task:
+        record["task"] = safe_id(Path(args.task).stem)
+    if args.role and not os.environ.get("COLLAB_ROLE"):
+        record["role"] = safe_id(args.role)
+    if args.phase:
+        record["phase"] = safe_id(args.phase)
+    log_usage(root, record)
     return 0
 
 
@@ -732,11 +932,11 @@ def cmd_decisions(args, root: Path) -> int:
 
 def build_entry(args, existing=None) -> dict:
     e = dict(existing or {k: ([] if k in LIST_KEYS else "") for k in FM_KEYS})
-    for k in ("type", "title", "summary", "status", "source", "evidence", "promote", "enforced_by"):
+    for k in ("type", "title", "summary", "status", "source", "evidence", "promote", "enforced_by", "enforcement"):
         v = getattr(args, k, None)
         if v is not None:
             e[k] = v.strip()
-    for k in ("tags", "paths", "roles"):
+    for k in ("tags", "paths", "roles", "triggers"):
         v = getattr(args, k, None)
         if v is not None:
             e[k] = split_list(v)
@@ -767,6 +967,13 @@ def check_entry(e: dict):
         problems.append("summary must be one line of at most 240 characters")
     if not (e.get("body") or "").strip():
         problems.append("empty body")
+    if e.get("enforcement") == "required":
+        if e.get("status") == "unverified":
+            problems.append("required needs validated")
+        if not e.get("triggers"):
+            problems.append("required needs triggers")
+    elif e.get("enforcement") not in ("", None, "hint"):
+        problems.append("unknown enforcement")
     human = e.get("source", "").lower().startswith("human")
     if e.get("type") == "user" and e.get("status") == "validated" and not human:
         problems.append("a validated user preference needs a source that starts with 'human' (what the person said, and when); "
@@ -916,7 +1123,7 @@ def cmd_feedback(args, root: Path, entries) -> int:
     if not find(entries, args.id):
         print(f"memory: no entry {args.id}")
         return 1
-    log_usage(root, {"cmd": "feedback", "id": args.id, "verdict": args.verdict, "note": (args.note or "")[:200]})
+    log_usage(root, {"cmd": "feedback", "id": args.id, "verdict": args.verdict})
     print(f"recorded: {args.id} {args.verdict}")
     if args.verdict == "wrong":
         print("A wrong entry must not stay active: `update` it, `supersede` it with the corrected entry, or `archive` it.")
@@ -1056,7 +1263,182 @@ def cmd_location(args, root: Path) -> int:
     return 1 if info["problem"] else 0
 
 
-def usage_stats(root: Path, known_ids) -> dict:
+def job_stats(root, job):
+    """Only explicit dispatch identities join evidence. No temporal matching."""
+    base = C.collab_dir(root)
+    counts = dict(total=0, ended=0, denied=0, running=0, not_started=0, unattributed=0)
+    runs, states, operations, seen = {}, {}, {}, set()
+    terminal = {"agent.exited", "agent.failed", "agent.completed"}
+    incomplete = set()
+    incomplete_dispatches = set()
+    legacy = orphan = invalid = unscoped = duplicates = 0
+    excluded = dict(missing=0, conflict=0, empty=0)
+    queries = []
+
+    def records(path):
+        nonlocal invalid
+        if path.exists():
+            for _, row in C.iter_jsonl(path):
+                if not row:
+                    invalid += 1
+                    continue
+                if row.get("job") and row["job"] != job:
+                    continue
+                uid = safe_id(row.get("event_id")) if row.get("job") else ""
+                if uid and uid in seen:
+                    continue
+                if uid:
+                    seen.add(uid)
+                yield row
+
+    def identity(row):
+        return tuple(safe_id(str(row.get(k) or "")) for k in ("task", "round", "run", "role"))
+
+    for row in records(base / "events.ndjson"):
+        key, kind = identity(row), safe_id(row.get("type"))
+        if kind == "note" and row.get("started") in (True, "true"):
+            kind = "agent.started"
+        if row.get("job") != job:
+            if kind in terminal or kind in ("agent.dispatched", "agent.started", "agent.denied"):
+                unscoped += 1
+            continue
+        if kind == "agent.dispatched":
+            if key in runs:
+                duplicates += 1
+                continue
+            if not all(key) and not row.get("event_id"):
+                # Without an identity, collapse only identical copies of the entire record.
+                fingerprint = C.sha256_text(json.dumps(row, sort_keys=True))
+                if fingerprint in incomplete_dispatches:
+                    duplicates += 1
+                    continue
+                incomplete_dispatches.add(fingerprint)
+            counts["total"] += 1
+            if not all(key):
+                counts["unattributed"] += 1
+                continue
+            runs[key] = dict(zip(("task", "round", "run", "role"), key))
+        if all(key):
+            states.setdefault(key, set()).add(kind)
+        elif key[2] and kind in terminal:
+            incomplete.add(key[2])
+
+    # Lifecycle events and memory operations have independent ID namespaces.
+    seen.clear()
+    logs = base / "logs"
+    sources = [logs / USAGE_LOG, *sorted(logs.glob("memory-evidence-*.ndjson"))]
+    for row in (entry for path in sources for entry in records(path)):
+        if not row.get("job"):
+            legacy += 1
+            continue
+        items = row.get("items", [])
+        if (not safe_id(row.get("cmd")) or not isinstance(items, list)
+                or any(not isinstance(i, dict) or not safe_id(i.get("id")) or not isinstance(i.get("version"), str)
+                       or (row["cmd"] == "show" and not safe_id(i.get("result"))) for i in items)
+                or (row["cmd"] == "dispatch" and "items" not in row)
+                or not isinstance(row.get("hits", []), list)):
+            invalid += 1
+            continue
+        if "bytes" in row and (type(row["bytes"]) is not int or row["bytes"] < 0):
+            invalid += 1
+            row = {k: v for k, v in row.items() if k != "bytes"}
+        key = identity(row)
+        if (row.get("run") in (None, "") and row["cmd"] == "recall"
+                and safe_id(row.get("phase")) and safe_id(row.get("event_id"))):
+            queries.append(dict(task=key[0], role=key[3], phase=safe_id(row["phase"]),
+                                agent=safe_id(row.get("agent")), contract=safe_id(row.get("contract")),
+                                event_id=safe_id(row["event_id"]), action=safe_id(row.get("action")),
+                                bytes=row.get("bytes"),
+                                recommended=[safe_id(i) for i in row.get("hits", [])]))
+        elif key not in runs or not all(safe_id(row.get(k)) for k in ("agent", "contract", "event_id")):
+            orphan += 1
+        else:
+            operations.setdefault(key, []).append(row)
+
+    complete = eligible = 0
+    for key, run in runs.items():
+        rows = operations.get(key, [])
+        snapshots = [x for x in rows if x["cmd"] == "dispatch"]
+        # A retransmission can have a new event ID or a different list order.
+        signatures = {(x["agent"], x["contract"], frozenset((i["id"], i["version"]) for i in x["items"]))
+                      for x in snapshots}
+        snapshot = {}
+        if len(signatures) == 1:
+            _, _, pairs = signatures.pop()
+            if len(dict(pairs)) == len(pairs):  # one version per ID
+                snapshot = snapshots[0]
+        actions = [x for x in rows if x["cmd"] != "dispatch"]
+        owners = {(x["contract"], x["agent"]) for x in rows}
+        if snapshot:
+            owners = {(snapshot["contract"], snapshot["agent"])}
+        matched = [x for x in actions if owners == {(x["contract"], x["agent"])}]
+        orphan += len(actions) - len(matched)
+        actions = matched
+        events = states[key]
+        started = bool(actions) or "agent.started" in events
+        if terminal & events and (started or "agent.denied" not in events):
+            status = "ended"
+        elif key[2] in incomplete:
+            status = "unattributed"
+        elif "agent.denied" in events and not started:
+            status = "denied"
+        elif started:
+            status = "running"
+        else:
+            status = "not_started"
+        counts[status] += 1
+        assigned = {safe_id(i["id"]): i["version"] for i in snapshot.get("items", [])}
+        if snapshot:
+            assignment_status = "known" if assigned else "empty"
+        else:
+            assignment_status = "conflict" if snapshots else "missing"
+        if status == "ended" and not assigned:
+            excluded[assignment_status] += 1
+        recommended, extra = [], set()
+        successes, failures = set(), set()
+        for x in actions:
+            if x["cmd"] == "recall":
+                recommended.extend(safe_id(i) for i in x.get("hits", []))
+            if x["cmd"] != "show":
+                continue
+            for i in x.get("items", []):
+                eid = safe_id(i["id"])
+                if eid not in assigned:
+                    if snapshot:
+                        extra.add(eid)
+                elif i["result"] == "ok" and i["version"] and assigned[eid] == i["version"]:
+                    successes.add(eid)
+                elif i["result"] in ("missing", "unavailable"):
+                    failures.add(eid)
+        obtained = [i for i in assigned if i in successes]
+        failed = [i for i in assigned if i in failures and i not in successes]
+        unknown = [i for i in assigned if i not in successes and i not in failures]
+        if status == "ended" and assigned:
+            eligible += 1
+            complete += int(len(obtained) == len(assigned))
+        details = []
+        for x in actions:
+            details.append(dict(event_id=safe_id(x["event_id"]), cmd=x["cmd"], action=safe_id(x.get("action")),
+                                bytes=x.get("bytes"), items=[dict(id=i["id"], version=safe_id(i["version"]),
+                                result=safe_id(i.get("result"))) for i in x.get("items", [])]))
+        source = snapshot or (actions[0] if actions else {})
+        run.update(status=status, denial_recorded="agent.denied" in events, agent=safe_id(source.get("agent")), contract=safe_id(source.get("contract")),
+                   operations=details, versions={k: safe_id(v) for k, v in assigned.items()},
+                   assignment_status=assignment_status, extra_reads=sorted(extra),
+                   assigned=list(assigned) if snapshot else None, recommended=recommended, obtained=obtained,
+                   failed=failed, unknown=unknown, bytes=sum(x["bytes"] for x in actions) if actions and all("bytes" in x for x in actions) else None)
+    assessed = f"{complete}/{eligible}" if eligible else "n/a"
+    uncertain = excluded["conflict"] or (eligible and excluded["missing"])
+    return dict(job=job, dispatches=counts, legacy_unscoped=legacy, unattributed_operations=orphan,
+                duplicate_dispatches=duplicates, unscoped_events=unscoped, excluded_assignments=excluded,
+                invalid_records=invalid, assessed_runs=assessed, complete_runs="unknown" if uncertain else assessed,
+                compliance="unknown", required_recall="unknown", required_retrieval="unknown",
+                contract_coverage="unknown", irrelevant_rate="unknown", queries=queries, runs=list(runs.values()))
+
+
+def usage_stats(root: Path, known_ids, job=None) -> dict:
+    if job:
+        return job_stats(root, job)
     log = C.collab_dir(root) / "logs" / USAGE_LOG
     out = {"recalls": 0, "recalls_with_hits": 0, "mean_hits": 0, "mean_bytes": 0, "adds": 0,
            "feedback": {"helped": 0, "irrelevant": 0, "wrong": 0}, "entries_never_recalled": None}
@@ -1070,7 +1452,9 @@ def usage_stats(root: Path, known_ids) -> dict:
             out["recalls"] += 1
             h = rec.get("hits") or []
             hits.append(len(h))
-            sizes.append(rec.get("bytes") or 0)
+            size = rec.get("bytes")
+            if type(size) is int and size >= 0:
+                sizes.append(size)
             seen.update(h)
             out["recalls_with_hits"] += 1 if h else 0
         elif rec.get("cmd") == "add":
@@ -1079,12 +1463,26 @@ def usage_stats(root: Path, known_ids) -> dict:
             out["feedback"][rec["verdict"]] += 1
     if hits:
         out["mean_hits"] = round(sum(hits) / len(hits), 2)
-        out["mean_bytes"] = round(sum(sizes) / len(sizes))
+        if sizes:
+            out["mean_bytes"] = round(sum(sizes) / len(sizes))
         out["entries_never_recalled"] = len(set(known_ids) - seen)
     return out
 
 
 def cmd_stats(args, root: Path, entries) -> int:
+    if args.job:
+        data = usage_stats(root, (), args.job)
+        if args.json:
+            print(json.dumps(data, ensure_ascii=False))
+        else:
+            for key, value in data.items():
+                if key in ("runs", "queries"):
+                    for row in value:
+                        print(" ".join(f"{k}={v if v is not None else 'unknown'}"
+                                       for k, v in row.items() if k not in ("operations", "versions")))
+                else:
+                    print(f"{key}: {value}")
+        return 0
     act = [e for e in entries if active(e)]
     by = {}
     for e in entries:
@@ -1377,6 +1775,8 @@ def add_field_options(p, required: bool) -> None:
     p.add_argument("--tags")
     p.add_argument("--paths")
     p.add_argument("--roles")
+    p.add_argument("--triggers")
+    p.add_argument("--enforcement", choices=("required", "hint"))
     p.add_argument("--status", choices=ENTRY_STATUSES)
     p.add_argument("--evidence")
     p.add_argument("--enforced-by", dest="enforced_by")
@@ -1391,12 +1791,14 @@ def main(argv=None) -> int:
     ap.add_argument("--root", help="project checkout (default: the git top level of the current folder)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    sub.add_parser("sources")
     r = sub.add_parser("recall")
     r.add_argument("words", nargs="*")
     r.add_argument("--task")
     r.add_argument("--paths", nargs="*")
     r.add_argument("--tags", nargs="*")
     r.add_argument("--role")
+    r.add_argument("--trigger", action="append", default=[])
     r.add_argument("--phase")
     r.add_argument("--error")
     r.add_argument("--type", choices=TYPES)
@@ -1413,6 +1815,8 @@ def main(argv=None) -> int:
         i = sub.add_parser(name)
         i.add_argument("--type", choices=TYPES)
         i.add_argument("--layer", choices=("project", "user", "framework"))
+        i.add_argument("--role")
+        i.add_argument("--tags", nargs="+", default=[])
         i.add_argument("--all", action="store_true")
         i.add_argument("--write-user-index", dest="write_user_index", action="store_true")
         i.add_argument("--file")
@@ -1466,7 +1870,10 @@ def main(argv=None) -> int:
     t.add_argument("--stale-days", type=int, default=60)
     t.add_argument("--file")
 
+    dispatch = sub.add_parser("dispatch", help="snapshot the role's assigned IDs before launch")
+    dispatch.add_argument("ids", nargs="*")
     st = sub.add_parser("stats")
+    st.add_argument("--job")
     st.add_argument("--json", action="store_true")
     st.add_argument("--stale-days", type=int, default=60)
 
@@ -1489,39 +1896,56 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     root = Path(args.root).resolve() if args.root else C.repo_root()
     _INFO.clear()
+    if args.cmd == "sources":
+        print(json.dumps(sources(root)))
+        return 0
     if args.cmd == "location":
         return cmd_location(args, root)
+    if args.cmd == "stats" and args.job:
+        return cmd_stats(args, root, [])
     entries = load(root, getattr(args, "file", None))
 
     if args.cmd == "recall":
         return cmd_recall(args, root, entries)
     if args.cmd == "decisions":
         return cmd_decisions(args, root)
+    if args.cmd == "dispatch":
+        log_usage(root, {"cmd": "dispatch", "items": [item(i, find(entries, i)) for i in args.ids]})
+        return 0
     if args.cmd == "show":
-        rc = 0
+        rc = size = 0
+        items = []
         for eid in args.ids:
             e = find(entries, eid)
+            result = "ok" if e else "unavailable" if project_info(root)["problem"] else "missing"
+            items.append(dict(item(eid, e), result=result))
             if not e:
-                print(f"memory: no entry {eid}")
+                size += emit(f"memory: no entry {eid}")
                 rc = 1
                 continue
             where = f"{e['layer']}, {e['path'].name}" + (f", sha {e['sha']}" if e.get("sha") else "")
             meta = "; ".join(f"{k}: {', '.join(e[k]) if k in LIST_KEYS else e[k]}" for k in
                              ("type", "status", "tags", "source", "verified", "evidence", "enforced_by", "superseded_by") if e.get(k))
-            print(f"### {e['id']} — {e['title']} ({where})\n{meta}\n\n{e['body']}\n")
+            size += emit(f"### {e['id']} — {e['title']} ({where})\n{meta}\n\n{e['body']}\n")
             if not active(e):
-                print(f"NOTE: {e['id']} is {e['status']}" + (f"; use {e['superseded_by']} instead" if e["superseded_by"] else "") + "\n")
-        log_usage(root, {"cmd": "show", "ids": args.ids})
+                size += emit(f"NOTE: {e['id']} is {e['status']}" + (f"; use {e['superseded_by']} instead" if e["superseded_by"] else "") + "\n")
+        log_usage(root, {"cmd": "show", "ids": [x["id"] for x in items], "items": items, "bytes": size})
         return rc
     if args.cmd in ("index", "list"):
         if args.write_user_index:
             write_user_index()
+        tags = {tag.casefold() for tag in args.tags}
         rows = [e for e in entries if (args.all or active(e)) and (not args.type or e["type"] == args.type)
-                and (not args.layer or e["layer"] == args.layer)]
+                and (not args.layer or e["layer"] == args.layer)
+                and (not args.role or not e["roles"] or args.role.upper() in (r.upper() for r in e["roles"]))
+                and tags.issubset(t.casefold() for t in e["tags"])]
+        size = 0
         for e in sorted(rows, key=lambda e: (e["layer"], e["type"], e["id"])):
-            print(line_of(e) + (f"  #{' #'.join(e['tags'])}" if e["tags"] else ""))
-        print(f"[{len(rows)} of {len(entries)} entries]")
-        log_usage(root, {"cmd": args.cmd, "type": args.type or "", "layer": args.layer or "", "listed": len(rows)})
+            roles = "  @" + ",".join(e["roles"]) if e["roles"] else ""
+            size += emit(line_of(e) + roles + (f"  #{' #'.join(e['tags'])}" if e["tags"] else ""))
+        size += emit(f"[{len(rows)} of {len(entries)} entries]")
+        log_usage(root, {"cmd": args.cmd, "type": safe_id(args.type), "layer": safe_id(args.layer),
+                         "listed": len(rows), "bytes": size})
         return 0
     if args.cmd == "search":
         words = [w.lower() for w in args.words]

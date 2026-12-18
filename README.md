@@ -213,3 +213,10 @@ framework/           the template's own history (not copied into projects):
 - Traditional Chinese: [`README.zh-TW.md`](README.zh-TW.md) and the
   translations in [`framework/zh-TW/`](framework/zh-TW/) (the English files
   are authoritative).
+
+## License
+
+[MIT](LICENSE). The vendored skills in
+[`.ai-collab/skills/interaction-design/`](.ai-collab/skills/interaction-design/)
+and [`.ai-collab/skills/design-critique/`](.ai-collab/skills/design-critique/)
+keep their own upstream MIT licenses.

@@ -29,10 +29,16 @@ Knowledge gathered while developing with one agent (preferences of the person, p
 | A user-layer entry may not name a project or cite task, decision or question numbers | every project reads that layer |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` each hold the full rules, checked equal by `scripts/collab-lint.sh` | a tool loads only its own file; an entry file that points to another one serves one tool at the others' cost |
 | No database, embedding, service or hook | they bind the mechanism to one tool or one machine |
-| `recall` prints one line per match with its reason; `show` opens one entry; the orchestrator looks up once per task and lists the IDs in the contract | memory is never loaded whole |
+| Review `recall` summaries first. Follow up once on a specific gap. Workers read assigned IDs in full | avoid repeated, unrelated reads |
 | A term `recall` reads by itself (from a task, an error, a path) is weighted `log(N / n) / log(N)` when `n` of the project's `N` contracts carry it; no discount below 8 contracts; what the caller names counts in full | a tag or a path pattern that every contract carries matched every task, so every contract got the same full list |
 | For a contract, entries marked only for roles that do not read contracts are left out and named on one line | the list is read by the assigned agents |
-| What the person wants in every conversation (type `user`) is listed once per session, without words, by whoever talks to the person | `recall` is driven by the words of the work, and nothing in the words of a task points to an entry about how to ask a question or how to report |
+| What the person wants in every conversation (type `user`) is listed at startup, resume and after compaction, without words, by whoever talks to the person | `recall` is driven by the words of the work, and nothing in the words of a task points to an entry about how to ask a question or how to report |
 | The sentence that starts a dispatched agent tells it to read the skills and memory entries its task file lists | an entry reaches a dispatched agent only through its contract; an agent that is only pointed at its prompt file tends to leave the list unread |
 | `unverified` entries are hints; a user preference is `validated` only with the person's own words as source | an agent's inference must not become a rule |
 | A memory entry marked `promote: framework` is only a candidate | the framework changes through released proposals only |
+
+## Classifying and reading entries
+
+Check `python scripts/collab/memory.py sources` before interpreting an empty result. `python scripts/collab/memory.py index --layer project --role VERIFIER --tags test sqlite` lists entries with both tags for verifiers or any role. An empty role list is valid. Legacy lessons may lack tags, so use a keyword lookup when needed.
+
+List one task category or topic per bullet in `Memory Tags` to guide `recall --task` ranking. Reserve `Memory Triggers` for explicit actions. A `sqlite` tag alone does not require reopening a database. Add `- persist-reopen: AC2` if the acceptance criterion requires checking persistence after reopening.
