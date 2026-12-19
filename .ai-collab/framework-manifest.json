@@ -139,7 +139,7 @@
     },
     ".ai-collab/memory/README.md": {
       "owner": "framework",
-      "sha256": "5936885fcb4893d61e2bd89be9c83b521ebf495f709ce67f425dd8fb22fd5978"
+      "sha256": "2d7da02a9d3b0577d0da1b6be071c6ba61fbefc56954dab4cdff6fcd46cb3bf6"
     },
     ".ai-collab/skills/README.md": {
       "owner": "framework",
@@ -411,7 +411,7 @@
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
-      "sha256": "341d5c9bae49394ecc39241065581884fb05ee7ac783174540676b4d404e9d2f"
+      "sha256": "1fc3013088da6525d2bd3abc04a69dbd020f3f1760313a5d5b72c22dbe0f3cec"
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
@@ -439,7 +439,7 @@
     },
     "scripts/collab/tests/test_memory.py": {
       "owner": "framework",
-      "sha256": "d353531c01c520f0491f0c46f86c4a5d55bee1c8e90a49767cc824a5d8ca1886"
+      "sha256": "b6f512395da531af456aa4a5620690238c077e32cdea12ac662c0a9dd17377cd"
     },
     "scripts/collab/tests/test_worktree_location.py": {
       "owner": "framework",

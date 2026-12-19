@@ -6,7 +6,9 @@ Shared memory for every agent is a requested framework feature (FD-0010). The HU
 
 All 14 framework lessons now include tags and applicable roles. Legacy lessons without those fields remain searchable. Tags guide retrieval without making a lesson mandatory.
 
-Agents share a starter tag vocabulary and classification guidelines. `memory.py add` warns about missing tags, unknown roles and similar tag spellings without changing the entry or blocking a valid write.
+Agents share a starter tag vocabulary and classification guidelines. Both `add` and `update` warn about missing tags, unknown roles and similar tag spellings without changing the entry or blocking a valid write.
+
+Editing a validated rule without fresh support clears its validation and turns required enforcement into a hint. Tag-only edits retain validation. Ambiguous writes require `--layer`. Cross-layer duplicate notices hide private user IDs. Concurrent writers serialize user index rebuilds. Replacements lock both entries in the same layer and attempt to restore the original if the second write fails.
 
 What an agent learned while working (what the person wants, project facts, a mistake and its fix, an environment trap) lived in that tool's own memory, keyed by tool, account and folder. Another tool, another account or another worktree of the same project did not see it.
 
