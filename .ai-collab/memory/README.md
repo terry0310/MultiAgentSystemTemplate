@@ -83,7 +83,7 @@ Two rules keep the list for a contract short and different from one task to the 
    A tag helps retrieval. Only a validated rule marked `--enforcement required`
    can impose an obligation when its conditions match.
 
-`add` warns on stderr about missing tags, unknown roles and possible tag
+`add` and `update` warn on stderr about missing tags, unknown roles and possible tag
 typos. It compares tags with the starter terms above, framework lessons
 and active entries in the target layer. These checks ignore case, preserve
 the supplied values and never block a write.
@@ -169,12 +169,24 @@ What happens, why, what to do, when it does not apply.
 | Step | Command | Rule |
 | --- | --- | --- |
 | Capture, classify, store | `memory.py add` | starts `unverified` unless it has evidence or a human source |
-| Check for duplicates | automatic in `add`, `memory.py lint` | update the existing entry instead |
+| Check for duplicates | automatic in `add`, `update`, `memory.py lint` | update the existing entry or use `--allow-similar` for intentional matches |
 | Retrieve, apply | `recall`, `show` | an `unverified` entry is a hint, not a rule |
 | Evaluate | `memory.py feedback <id> helped\|irrelevant\|wrong`, `memory.py stats` | a `wrong` entry must be fixed, superseded or archived in the same session |
 | Validate, update | `memory.py verify <id> --evidence ..`, `memory.py update <id> --if-sha <sha>` | `--if-sha` refuses to write over a version you did not read |
-| Supersede | `memory.py supersede <old> --by <new>` | the old entry stays, marked, and is no longer recalled |
+| Supersede | `memory.py supersede <old> --by <new>` | use two distinct active, writable entries in the same layer |
 | Archive | `memory.py archive <id> --reason ..` | never delete an entry that was ever cited |
+
+`show` prefers active entries. Use `--layer project` or `--layer user` to select
+an entry when IDs overlap. This is required for ambiguous `update`, `verify`,
+`archive` and `supersede` commands, including archived matches. The layer
+applies to both ends of a replacement. Both files are locked during the
+change. A failed second write triggers restoration of the original entry.
+
+Changing content, source, type, scope or enforcement without new evidence,
+a new enforcing asset or a new human source clears previous validation and
+evidence. A validated rule becomes unverified and required enforcement
+becomes a hint. Tag-only edits keep validation. Supply fresh support with
+the edit to preserve validation, or check the entry again with `verify`.
 
 `memory.py stats` reports the counts, the stale rate (unverified for more than 60 days, or validated and not re-checked for 180), the near-duplicate rate, the size of the index, and from the local usage log how often `recall` ran, what it returned and which entries were never returned.
 

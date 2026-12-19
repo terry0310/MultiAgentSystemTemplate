@@ -64,6 +64,110 @@ class Project(unittest.TestCase):
         return memory.read_entry(self.root / ".ai-collab" / "memory" / f"{eid}.md", "project")
 
 
+class IntegrityTests(Project):
+    def setUp(self):
+        super().setUp()
+        self.user = self.root.parent / "user"
+        env = mock.patch.dict(os.environ, COLLAB_USER_MEMORY=str(self.user))
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_update_checks(self):
+        add(self.root, "first", layer="user", source="human")
+        self.assertEqual(run(self.root, "update", "first", "--type", "project")[0], 1)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(run(self.root, "update", "first", "--roles", "typo")[0], 0)
+        self.assertIn("unknown role", err.getvalue())
+        add(self.root, "second", title="Another title", summary="Different")
+        self.assertEqual(run(self.root, "update", "second", "--title", "Title of first")[0], 1)
+
+    def test_collision(self):
+        add(self.root, "shared")
+        add(self.root, "shared", layer="user", source="human", allow_similar=True, body="personal")
+        self.assertEqual(run(self.root, "archive", "shared", "--reason", "expired")[0], 1)
+        self.assertIn("personal", run(self.root, "show", "shared", "--layer", "user")[1])
+        self.assertEqual(run(self.root, "update", "shared", "--layer", "user", "--tags", "docs")[0], 0)
+        self.assertEqual(self.entry("shared")["tags"], [])
+        self.assertEqual(memory.read_entry(self.user / "shared.md", "user")["tags"], ["docs"])
+        self.assertEqual(run(self.root, "archive", "shared", "--layer", "project", "--reason", "expired")[0], 0)
+        self.assertIn("personal", run(self.root, "show", "shared")[1])
+
+    def test_user_index_lock_covers_scan_and_replace(self):
+        self.user.mkdir()
+        lock = self.user / "INDEX.md.lock"
+        replace = memory.write_replace
+
+        def scan(folder, layer):
+            self.assertTrue(lock.exists())
+            return []
+
+        def write(path, data):
+            self.assertTrue(lock.exists())
+            replace(path, data)
+
+        with mock.patch.object(memory, "dir_entries", scan), mock.patch.object(memory, "write_replace", write):
+            memory.write_user_index()
+        self.assertFalse(lock.exists())
+
+    def test_concurrent_user_adds(self):
+        ids = [f"user-{i}" for i in range(5)]
+        writers = [subprocess.Popen([sys.executable, memory.__file__, "--root", str(self.root), "add",
+                                    "--id", eid, "--layer", "user", "--type", "experience", "--title", eid,
+                                    "--summary", eid, "--source", "human", "--body", eid, "--allow-similar"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE) for eid in ids]
+        results = [proc.communicate() for proc in writers]
+        self.assertTrue(all(p.returncode == 0 for p in writers), results)
+        index = (self.user / "INDEX.md").read_text(encoding="utf8")
+        for eid in ids:
+            self.assertEqual(index.count(f"({eid}.md)"), 1)
+
+    def test_duplicate_privacy(self):
+        add(self.root, "private-id", layer="user", source="human", title="Same title")
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            rc, out = add(self.root, "published", title="Same title")
+            self.assertEqual(rc, 1)
+            add(self.root, "published", title="Same title", allow_similar=True)
+            out += run(self.root, "lint")[1]
+        self.assertNotIn("private-id", out + err.getvalue())
+
+    def test_supersede_failure(self):
+        add(self.root, "first")
+        add(self.root, "second", allow_similar=True)
+        original = memory.write_replace
+        calls = []
+
+        def fail_second(path, data):
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError("second write failed")
+            original(path, data)
+
+        with mock.patch.object(memory, "write_replace", fail_second):
+            self.assertEqual(run(self.root, "supersede", "first", "--by", "second")[0], 1)
+        self.assertTrue(memory.active(self.entry("first")))
+        self.assertEqual(self.entry("second")["supersedes"], [])
+
+    def test_supersede_cycles(self):
+        add(self.root, "first")
+        add(self.root, "second", allow_similar=True)
+        self.assertEqual(run(self.root, "supersede", "first", "--by", "first")[0], 1)
+        self.assertEqual(run(self.root, "supersede", "first", "--by", "second")[0], 0)
+        self.assertEqual(run(self.root, "verify", "first", "--evidence", "new")[0], 1)
+        self.assertEqual(run(self.root, "supersede", "second", "--by", "first")[0], 1)
+
+    def test_validation_tracks_changes(self):
+        add(self.root, "check", status="validated", evidence="old", triggers="ask", enforcement="required")
+        self.assertEqual(run(self.root, "update", "check", "--tags", "docs")[0], 0)
+        self.assertEqual(self.entry("check")["status"], "validated")
+        self.assertEqual(run(self.root, "update", "check", "--body", "changed")[0], 0)
+        e = self.entry("check")
+        self.assertEqual((e["status"], e["verified"], e["evidence"], e["enforcement"]), ("unverified", "", "", "hint"))
+        self.assertNotIn("required EXECUTOR", run(self.root, "recall", "--trigger", "ask")[1])
+        self.assertEqual(run(self.root, "update", "check", "--body", "confirmed", "--evidence", "new",
+                             "--status", "validated", "--enforcement", "required")[0], 0)
+        self.assertEqual(self.entry("check")["status"], "validated")
+
+
 class AssignmentTests(Project):
     def rule(self, eid="real-db", **kw):
         fields = dict(status="validated", source="human 2026-01-01", roles="EXECUTOR,VERIFIER",
