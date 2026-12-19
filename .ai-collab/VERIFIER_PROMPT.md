@@ -13,6 +13,10 @@ actually pass when actually run.
 - The executor report in `.ai-collab/reports/` (to know what was claimed).
 - `.ai-collab/WORKTREES.md`, section "Verifier Responsibilities" (where to run:
   executor worktree before merge, main worktree after merge).
+- The memory entries the task file lists under `Relevant Memory`
+  (`python scripts/collab/memory.py show <id>`), and for a failure you did not
+  expect `memory.py recall --error "<the message>"` before investigating: the
+  environment's known traps are recorded there. Name a new trap in your report.
 
 ## Rules
 
@@ -54,3 +58,11 @@ task). Append a `verification.passed` or `verification.failed` event.
 - Fix code, even trivially.
 - Decide whether the job is acceptable — that belongs to the orchestrator and
   the human owner.
+
+## Reading a scoped contract
+
+Read only Shared plus Verifier in Relevant Memory, once per ID.
+Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK.
+Return per-ID results to the dispatcher before dependent work. A missing
+hint is advisory. For required content pause the affected action until
+retrieval or documented confirmation from the authoritative source.

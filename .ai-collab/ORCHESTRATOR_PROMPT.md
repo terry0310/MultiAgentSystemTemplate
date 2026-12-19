@@ -32,12 +32,19 @@ Tier 2 — only when the digest or the current step points you there:
 - `.ai-collab/DECISIONS.md`, `BOARD.md`, `WORKTREES.md`, `README.md`,
   `ROLES.md`, `AGENT_REGISTRY.md`, `INTAKE.md`.
 - `.ai-collab/skills/` frontmatter scan (during task planning).
-- `.ai-collab/MEMORY.md` (cross-project lessons) — do not read it whole:
-  `python scripts/collab/memory.py list` for titles and status, then
-  `memory.py search <words>` for the entries that match the task's risk
-  surface or a familiar failure symptom; reference matching entries (and the
-  skills/scripts they point to) in the task contract instead of re-deriving
-  the solution.
+- Shared memory (the project's entries, kept outside the repository unless
+  the project chose `.ai-collab/memory/`;
+  the framework's `improve/LESSONS.md` and the person's own layer) — never
+  read whole and never opened as folders: `python scripts/collab/memory.py recall <words> [--task TASK-###]
+  [--error "<message>"] --role ORCHESTRATOR` prints the entries that match
+  the work, one line each with the reason; `memory.py show <id>` prints one
+  in full. Reference matching entries (and the skills or scripts they point
+  to) in the task contract instead of re-deriving the solution. Past
+  decisions: `memory.py decisions <words>` instead of opening the ledgers.
+  At every reentry, before your first question or report to the human:
+  `memory.py index --type user` (what the person wants in every
+  conversation, one line each; the words of a task do not find these).
+  Rules and checkpoints: `.ai-collab/memory/README.md`.
 - `.ai-collab/WORKFLOW_ROUTING.md` when choosing a task's lane during planning.
 - `.ai-collab/improve/README.md` at job close and when the human gives
   feedback about how the work is done (not about the product).
@@ -190,11 +197,30 @@ per turn — see `README.md` "Tiered Reading"). Therefore:
 - When drafting a task, scan `.ai-collab/skills/` and fill the task's
   `Relevant Skills` section with every applicable skill, or `None`. Assigned
   agents follow listed skills; they are not expected to guess which apply.
-  Also scan `.ai-collab/MEMORY.md` for lessons matching the task's risk
-  surface and cite the entry IDs in the contract.
-- When closing a job, fold new retrospective lessons into
-  `.ai-collab/MEMORY.md` (one entry per recurring problem, pointing at the
-  reusable asset) so the next project does not re-solve them.
+  Once the objective and allowed files are known, record useful task categories
+  and topics under `Memory Tags`. List explicit actions in `Memory Triggers`.
+  Run `python scripts/collab/memory.py recall --task TASK-###`.
+  Keep required rules. For optional hits, read the summaries first. Use
+  `show` only when a detail could change an edit, review or verification.
+  If a concrete obligation is still uncovered, make one focused follow-up
+  with the same task and a specific keyword. Check source gaps and conflicts
+  separately. Assign only applicable IDs under `Relevant Memory`, or `None`.
+  Assigned agents read Shared plus their role's entries in full. Repeat the
+  RUNBOOK memory check before every dispatch or retry.
+- Shared memory checkpoints (`.ai-collab/memory/README.md`), all at steps
+  that already exist: at intake, `memory.py recall <words of the request>
+  --role ORCHESTRATOR --phase intake` before asking the human anything the
+  memory may already answer; when the human corrects how the work is done,
+  capture it at once (`memory.py add --type user` or `workflow`, `--source
+  "human <date>"` with their words); at arbitration, accept or drop each
+  item under `Memory Candidates` in the report and `add` the accepted ones.
+  An agent's own conclusion is stored `unverified`; a user preference only
+  from what the person said. Decisions never go into memory.
+- When closing a job, run `memory.py lint`, then `verify`, `supersede` or
+  `archive` the entries the job proved or disproved, and list
+  `memory.py candidates` (lessons proposed for the framework) in the handoff.
+  A candidate changes nothing by itself: the framework changes only through
+  a released proposal (`improve/README.md`).
 - Request reviews by writing a review request from
   `templates/REVIEW_REQUEST_TEMPLATE.md` to
   `reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md`, naming the concrete focus areas
@@ -254,6 +280,9 @@ These rules keep every run recorded, bounded, and impossible to start twice.
   passes: the task file exists, the worktree is registered and is not the main
   worktree, the branch matches, no other run is active in that worktree, and
   the output path is an allowed one that does not exist yet.
+- The sentence that starts the agent, whatever its role, ends with: "Read the
+  skills and memory entries the task file lists." A verifier or reviewer that
+  is only pointed at its prompt file tends to leave them unread.
 - Before the first dispatch into a new checkout (a task worktree, a trial
   checkout), list the git-ignored local data it lacks: `python
   scripts/collab/ignored_diff.py --target <worktree>` (source: the main
@@ -459,6 +488,10 @@ Before closing, verify:
   `event.py add event.corrected "<line numbers>: <what is wrong>"` and state
   the anomaly and hand-written counts in the handoff as a known defect of the
   job; do not hide them by widening `--since`.
+- Shared memory: `python scripts/collab/memory.py lint` exits 0 (no
+  duplicate, no entry without a source, no secret, nothing unverified for
+  too long), and every `Memory Candidates` item of the job's reports was
+  accepted or dropped.
 - Improvement cycle: `python scripts/collab/improve.py cycle` (metrics +
   detectors, no model call). Mention new drafted proposals in the handoff;
   analysing them is IMPROVER work in a separate session
@@ -480,3 +513,28 @@ Before closing, verify:
 - Do not move required contract details into chat only.
 - Scope pre-check (IP-0002, framework 1.2.8): before a contract is confirmed, run `python scripts/collab/contract_check.py TASK-### --rev <commit the task's worktree starts from>`. For every listed file, add it to Allowed Files or write in the contract why it must not change; files with the same reason can share a line. The list holds at most 15 files; use `--all` when the change renames something or changes a signature that every caller uses. The check finds files by name only, so an empty list does not prove the scope is complete. (On the pilot's 79 past contracts the list held 27 of the 38 existing files that tasks later changed outside their contract.)
 - Parallel executor runs: when two or more executor runs of a job may overlap, their Required Verification lists only focused checks (the tests of changed and new files, the analyzer or linter, the type check). The full test suite moves to the verifier, run once in the main worktree after the overlapping tasks are merged (`VERIFIER_PROMPT.md`; `WORKTREES.md` "Verifier Responsibilities", Option B); a failure there goes back through the Fix Loop to the task that caused it. A wait limit in a contract covers one focused check, never a full suite under parallel load. A task that runs alone keeps its full suite. (Framework trial 1, finding 2: three executors ran the full suite at once and two reported BLOCKED after a 10-minute wait although every test passed. HUMAN_OWNER decision, 2026-12-10.)
+
+## Memory before interaction
+
+At startup, resume and after compaction, before asking or reporting, check
+python scripts/collab/memory.py --help and run memory.py sources if supported.
+Report unavailable layers separately from a complete search with no hits.
+For a legacy CLI, mark unsupported commands and use the existing INDEX.md
+and supported search, list and lint commands. Never change Git trust or
+project identity. Check Git permissions, shallow history, initialization
+and project ID separately. Repair missing required evidence or confirm it
+against the authoritative source before the affected action.
+
+Whoever talks to the person refreshes memory.py index --type user and reads
+applicable preferences with show. Before a decision question run recall
+--role ORCHESTRATOR --trigger ask when supported and apply current instructions.
+Include background and an example. For each option explain the outcome,
+benefit, cost and follow-up work. Keep private preference text out of reports.
+
+At arbitration or close, compare each applicable rule with independently
+reviewed behavior, including rules missed in assignment. Use contract_check.py
+TASK-### --report PATH to summarize human judgments. Missing rows or
+citations are UNKNOWN. Verify the cited evidence yourself. Record adopt,
+merge, defer or reject with reasons and targets for every candidate in
+the arbitration or close report. Resolve pending items before closing.
+Preserve history via verify, supersede or archive.

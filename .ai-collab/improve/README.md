@@ -19,7 +19,7 @@ Most of the loop is deterministic scripts; a model is used only to analyse a dra
 | 9 Decide | rules in `gate.json` | Accepted / Conditional / Rejected / Deferred / Inconclusive |
 | 10 Release | HUMAN_OWNER | One change (`release_mode` `on_merge`, FD-0006): commit the DECISIONS row naming the proposal (and, for a Conditional proposal, `experiments/IP-####/release-evidence.json`), then `improve.py set IP-#### RELEASED --decision <ID>`, `FRAMEWORK.json` version, `CHANGELOG`; the HUMAN_OWNER's merge is the release. Two routes (SAFETY.md "Release routes"): evaluated (verdict Accepted), or human release on measured evidence for a Conditional proposal (draft the evidence with `release_evidence.py IP-#### --repo <project> --since <date> --write`, which measures the window with the proposal's bench and checks every frozen guardrail; then `evaluate.py release-check IP-#### --decision <ID>`). After the merge `improve.py verify` re-checks it on the trusted ref (CI: `.github/workflows/collab-checks.yml`). |
 | 11 Monitor | script | next cycles' snapshots compared with the frozen baseline |
-| 12 Consolidate | IMPROVER | `improve/LESSONS.md` (framework, `F-###`) or the project's `MEMORY.md` (`M-###`), with `Status`, `Evidence`, `Enforced by` |
+| 12 Consolidate | IMPROVER | `improve/LESSONS.md` (framework, `F-###`) or an entry of the project's shared memory (`memory.py add`), with `Status`, `Evidence`, `Enforced by` |
 
 `python scripts/collab/improve.py cycle` runs steps 1-2 and checkpoints `loop-state.json`. `improve.py next` prints the next step for every open proposal, so a new session can resume without chat history. `improve.py status` lists proposals and their states.
 

@@ -6,6 +6,7 @@
 #   - malformed table rows (wrong cell count for the section's header)
 #   - corrupt / non-JSON lines or missing required fields in events.ndjson
 #   - STATE.md phase or overall status outside the allowed value lists
+#   - entry files (AGENTS.md, CLAUDE.md, GEMINI.md) that no longer hold the same text
 #   - a git worktree outside the allowed locations (worktree_location.py)
 #
 # Usage: scripts/collab-lint.sh [folder] (default: git rev-parse --show-toplevel)
@@ -114,6 +115,17 @@ else
   err "$STATE not found"
 fi
 
+# ---------- entry files ----------
+# Each agent tool loads only its own entry file, so a rule missing from one
+# file is a rule that agent never sees. The files that exist must be equal.
+ENTRY_REF=""
+for f in AGENTS.md CLAUDE.md GEMINI.md; do
+  [ -f "$f" ] || continue
+  if [ -z "$ENTRY_REF" ]; then ENTRY_REF="$f"; continue; fi
+  if ! diff -q <(tr -d '\r' < "$ENTRY_REF") <(tr -d '\r' < "$f") >/dev/null; then
+    err "$f differs from $ENTRY_REF: the entry files must hold the same text (diff $ENTRY_REF $f)"
+  fi
+done
 # ---------- worktree locations ----------
 if git rev-parse --git-dir >/dev/null 2>&1; then
   WT_PY=""

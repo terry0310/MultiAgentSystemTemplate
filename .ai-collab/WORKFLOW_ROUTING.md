@@ -26,4 +26,4 @@ From the pilot's rework analysis (`framework/improvements/proposals/IP-0002.md`)
 
 ## Deterministic first
 
-Use a script, not a model, for: event writing (`event.py`), metrics, cost and token counts, test/build output triage (`summarize.py`), memory lookup (`memory.py search`), framework drift (`fwversion.py`), missing local data in a new checkout (`ignored_diff.py`), protected-path and acceptance checks (`evaluate.py`). Use a model for diagnosis, design, review judgement, arbitration and writing contracts.
+Use a script, not a model, for: event writing (`event.py`), metrics, cost and token counts, test/build output triage (`summarize.py`), memory lookup (`memory.py recall`, `show`), framework drift (`fwversion.py`), missing local data in a new checkout (`ignored_diff.py`), protected-path and acceptance checks (`evaluate.py`). Use a model for diagnosis, design, review judgement, arbitration and writing contracts.

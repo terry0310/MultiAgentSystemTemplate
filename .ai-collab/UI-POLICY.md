@@ -114,5 +114,5 @@ A pending B question blocks only the work that depends on it. The standard `Max 
 ## Knowledge
 
 - Reusable interaction rules that do not depend on a framework go to [interaction-patterns.md](skills/ux-autopilot/references/interaction-patterns.md).
-- Framework- or project-specific notes stay in the project's `RUNBOOK.md` or `MEMORY.md`.
+- Framework- or project-specific notes stay in the project's `RUNBOOK.md` or its shared memory (`memory.py add`).
 - Each confirmed defect links to its regression test in the task's defect ledger.

@@ -42,6 +42,7 @@ See `.ai-collab/ASSIGNMENT.md`.
 - `<worktree>/.ai-collab/reports/TASK-XXX-R1-EXECUTOR-REPORT.md`
 - `<repo>/.ai-collab/verification/TASK-XXX-R1-VERIFY.md` (if available)
 - Diff: the Commit Range above
+- Relevant memory entries, if any: `python <repo>/scripts/collab/memory.py show <id> [<id> ...]`
 
 ## Review Focus
 
@@ -76,3 +77,11 @@ message the complete review, and the dispatcher saves it to that path.
 
 Follow `.ai-collab/REVIEWER_PROMPT.md`, including severity definitions.
 Reviewer reports findings only; arbitration belongs to the orchestrator.
+
+## Relevant Memory
+
+- Shared: None
+- Reviewer: None
+
+Copy these two groups from the checked task. Include task hash and
+read evidence location. Legacy flat lists are shared.

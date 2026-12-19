@@ -36,6 +36,8 @@ Exit code: 0 when the check ran, 2 when the contract or its Allowed Files could 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import os
 import collections
 import json
 import posixpath
@@ -355,6 +357,102 @@ def render(task: str, res: dict, show_all: bool = False) -> str:
     return "\n".join(lines)
 
 
+def memory_ids(text, role):
+    ids = []
+    for line in section_bullets(re.sub(r"<!--.*?-->", "", text, flags=re.S), "Relevant Memory"):
+        group, sep, rest = line.partition(":")
+        if sep and group.upper() in ("SHARED", "EXECUTOR", "REVIEWER", "VERIFIER"):
+            if group.upper() not in ("SHARED", role):
+                continue
+            line = rest.strip()
+        for part in line.split(" - ")[0].split(","):
+            match = re.match(r"[\x60 ]*([\w.-]+)", part)
+            if match and match[1].lower() != "none":
+                ids.append(match[1])
+    return list(dict.fromkeys(ids))
+
+
+def memory_diff(text, plan, identity, records, reads):
+    ids = memory_ids(text, identity["role"])
+    required = plan["required"]
+    missing = sorted(set(required).difference(ids))
+    queried, delivered, stale = False, set(), set()
+    drift = set()
+    versions = plan.get("versions", required)
+    for row in records:
+        if not all(identity[k] and identity[k] == row.get(k) for k in ("job", "task", "contract")):
+            continue
+        if row.get("cmd") == "recall" and row.get("action") == "task":
+            queried = True
+        if not all(identity[k] and row.get(k) == identity[k]
+                   for k in ("round", "run", "role")):
+            continue
+        if row.get("cmd") == "dispatch" and reads:
+            snapshot = {item.get("id"): item.get("version") for item in row.get("items") or []
+                        if isinstance(item, dict) and isinstance(item.get("id"), str)}
+            drift.update(eid for eid in ids if eid in versions and snapshot.get(eid) != versions[eid]["version"])
+        if row.get("cmd") != "show":
+            continue
+        for entry in row.get("items") or []:
+            if not isinstance(entry, dict):
+                continue
+            eid = entry.get("id")
+            if eid in versions and entry.get("result") == "ok":
+                if entry.get("version") == versions[eid]["version"]:
+                    delivered.add(eid)
+                else:
+                    stale.add(eid)
+    unread = sorted(set(required).difference(delivered)) if reads else []
+    return dict(ids=ids, required=required, conflicts=plan["conflicts"], missing_query=not queried,
+                unassigned=missing, unread=unread, stale=sorted(drift.union(stale.difference(delivered))),
+                unknown_reads=sorted(set(ids).difference(delivered)) if reads else [],
+                would_block=bool(missing or unread or plan["conflicts"] or drift.intersection(required)))
+
+
+def report_evidence(text):
+    """Summarize human judgments. A reviewer still validates each citation."""
+    rules, candidates = {}, {}
+    for line in re.sub(r"<!--.*?-->", "", text, flags=re.S).splitlines():
+        fields = [part.strip() for part in line.split("|")]
+        if len(fields) == 5 and fields[0] == "- Rule":
+            _, eid, delivery, verdict, evidence = fields
+            valid = verdict in ("PASS", "FAIL") and re.match(r"^(test|output|review): +\S", evidence)
+            value = verdict if valid else "UNKNOWN"
+            rules[eid] = value if rules.get(eid, value) == value else "UNKNOWN"
+        if len(fields) == 4 and fields[0] == "- Candidate":
+            _, key, decision, reason = fields
+            valid = decision in ("adopt", "merge", "defer", "reject") and reason
+            candidates[key] = decision if valid else "pending"
+    return dict(rules=rules, candidates=candidates)
+
+
+def check_memory(root, path, args):
+    import memory
+
+    text = C.read_text(path)
+    triggers = memory.task_values(text, "Memory Triggers")
+    identity = {k: os.environ.get("COLLAB_" + k.upper()) for k in ("job", "round", "run")}
+    identity.update(task=args.task, role=args.memory, contract=hashlib.sha256(path.read_bytes()).hexdigest().upper())
+    entries = []
+    states = memory.sources(root, entries)
+    memory.add_legacy(root, entries, states)
+    entries = memory.selected_entries(entries)
+    partial = any(state not in ("available", "empty", "disabled") for state in states.values())
+    plan = memory.rule_plan(entries, triggers, [args.memory], allowed_entries(text))
+    plan["versions"] = {e["id"]: memory.item(e["id"], e) for e in entries if memory.active(e)}
+    logs = C.collab_dir(root) / "logs"
+    records = []
+    for log in [logs / memory.USAGE_LOG, *logs.glob("memory-evidence-*.ndjson")]:
+        if log.exists():
+            records.extend(row for _, row in C.iter_jsonl(log) if isinstance(row, dict))
+    diff = memory_diff(text, plan, identity, records, args.reads)
+    diff.update(scope_review=plan["scope_review"],
+                coverage="partial" if partial else "complete", sources=states, triggers=triggers,
+                contract=identity["contract"],
+                unavailable=sorted(set(diff["ids"]).difference(plan["versions"])))
+    return diff
+
+
 def main(argv=None) -> int:
     C.force_utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -364,12 +462,23 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"files to list (default {DEFAULT_LIMIT})")
     ap.add_argument("--all", action="store_true", help="list every file, not only the first --limit")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
+    ap.add_argument("--report", help="summarize human evidence and dispositions from a report")
+    ap.add_argument("--memory", choices=("EXECUTOR", "REVIEWER", "VERIFIER"))
+    ap.add_argument("--enforce", action="store_true")
+    ap.add_argument("--reads", action="store_true")
     args = ap.parse_args(argv)
     root = C.repo_root()
     path = Path(args.contract) if args.contract else C.collab_dir(root) / "tasks" / f"{args.task}.md"
     if not path.is_file():
         print(f"contract_check: no contract at {path}", file=sys.stderr)
         return 2
+    if args.report:
+        print(json.dumps(report_evidence(C.read_text(Path(args.report)))))
+        return 0
+    if args.memory:
+        result = check_memory(root, path, args)
+        print(json.dumps(result))
+        return int(args.enforce and result["would_block"])
     try:
         res = check(root, C.read_text(path), args.rev, args.limit)
     except RuntimeError as exc:

@@ -37,6 +37,7 @@ Record shell, filesystem, encoding, sandbox, dependency, browser, or CI constrai
 | Verification | `VERIFIER_PROMPT.md` | Run the exact commands listed in the task's Required Verification. |
 | Review | `REVIEWER_PROMPT.md` | Use a different model family when possible. |
 | State and events | `README.md` | Edit files directly; never keep state only in chat. |
+| Shared memory | `memory/README.md` | `python scripts/collab/memory.py recall \| show \| add \| lint \| location`. The project's entries are in `~/.ai-collab/projects/<project id>/memory/` unless the project chose `.ai-collab/memory/` (`memory.py location` prints and sets it). The person's own layer is `~/.ai-collab/memory/` (`COLLAB_USER_MEMORY` moves or disables it). A tool's own memory (Claude Code auto memory under `~/.claude/projects/<folder>/memory/`, Codex memories under `~/.codex/`) is keyed by folder and account, so another tool, account or worktree does not see it: keep there at most a pointer to the shared memory. |
 | Permission denial | `ORCHESTRATOR_PROMPT.md` "Permission Denials" | See "Permission Denials (Claude Code)" below. |
 
 ## UI verification tools
@@ -93,18 +94,79 @@ Known pitfalls (found while building the runner):
 - Windows PowerShell 5.1 leaves `$PSScriptRoot` empty inside `param()` defaults.
 - dcg rejects a variable in the executable position of a shell command. Call vmrun by its literal path, or through `vm-ui.ps1`.
 
+## Memory evidence for a dispatch
+
+The dispatcher owns the retained log. Use a fresh process environment per launch.
+Pass these variables to the memory CLI in both processes, including resumed agents.
+Use the job checkout's absolute log path, never the disposable worker's log.
+Example in PowerShell (replace the example values and use the actual role list):
+
+~~~powershell
+$env:COLLAB_JOB = 'JOB-2026-01-01-001'
+$env:COLLAB_TASK = 'TASK-001'
+$env:COLLAB_ROUND = '1'
+$env:COLLAB_RUN = 'TASK-001-R1-executor'
+$env:COLLAB_ROLE = 'EXECUTOR'
+$env:COLLAB_AGENT = 'codex'
+$env:COLLAB_PHASE = 'execution'
+$env:COLLAB_CONTRACT = (Get-FileHash -Algorithm SHA256 -LiteralPath "$repo/.ai-collab/tasks/TASK-001.md").Hash
+$env:COLLAB_MEMORY_LOG = "$repo/.ai-collab/logs/memory-usage.ndjson"
+python "$worktree/scripts/collab/memory.py" --root "$worktree" dispatch example-id
+~~~
+
+Run dispatch once before launch against the same entries the worker will see.
+Pass no IDs for an explicitly empty list. Keep the existing agent.dispatched,
+agent.denied and agent.exited events in the job checkout, always with matching
+job, task, round, run and role. Give retries a new run suffix even within one
+round. Once launch succeeds use event.py add note "worker started" with
+--set started=true and the same job, task, round, run and role. A denial
+during execution remains visible as denial_recorded even after exit.
+For intake set job, phase, role and agent only. For contract lookups add
+task and contract hash and use recall --task. Never reuse a worker's environment.
+
+For a read-only worker set COLLAB_MEMORY_LOG to stderr in the child only.
+Have the dispatcher capture the memory command's UTF-8 stderr JSON lines in
+<repo>/.ai-collab/logs/memory-evidence-<run>.ndjson before cleanup. Keep only
+the CLI's evidence objects, never a transcript. A failed log append emits a
+diagnostic followed by the same JSON object for recovery. If the tool cannot
+forward evidence, leave it unknown. Do not relax sandbox permissions.
+
+Run python scripts/collab/memory.py stats --job JOB-2026-01-01-001 [--json]
+from the job checkout before cleanup. Check invalid and unattributed counts
+against the original events. Unscoped legacy rows are a file-wide count only.
+A launch without start evidence is listed as not_started until a worker operation
+or start marker or exit is recorded. A complete dispatch identity (job, task,
+round, run, role) counts once even without an event ID. With neither a full
+identity nor an event ID, only identical dispatch records are collapsed and
+they remain unattributed. Lifecycle IDs are independent from memory IDs.
+All memory evidence files share one ID namespace. Check duplicate_dispatches
+and unscoped_events (lifecycle rows without a job) separately.
+
+Equivalent assignment snapshots count once. Compare agent, contract and the set
+of ID/version pairs. assessed_runs covers ended runs with known nonempty lists.
+excluded_assignments separates missing, conflicting and explicitly empty lists.
+complete_runs is unknown for conflicts or partial coverage due to missing lists.
+With no assessable lists and no conflicts the rate is n/a.
+
+A successful matching version takes precedence over earlier failures in the same
+run. operations retains every attempt. extra_reads lists requests outside a known
+assignment. Missing version evidence cannot prove delivery. Bytes measure UTF-8
+stdout, including newlines. Invalid sizes increment invalid_records and leave the
+run total unknown. No compliance or token inference follows. If evidence
+is inconsistent preserve the logs and use stats without --job for legacy counts.
+
 ## Dispatch Patterns
 
 ### Same-Session Subagent
 
-Use when the harness supports subagents. The prompt must include the role, prompt file, task file, and worktree path.
+Use when the harness supports subagents. The prompt must include the role, prompt file, task file, and worktree path, and tell the agent to read the skills and memory entries the task file lists.
 
 ### Separate Session / Different Tool
 
 Start the assigned tool in the correct directory with a bootstrap prompt:
 
 ```text
-You are <ROLE> for <TASK-ID>. Read the repository entry file and follow your role contract in .ai-collab/.
+You are <ROLE> for <TASK-ID>. Read the repository entry file and follow your role contract in .ai-collab/. Read the skills and memory entries the task file lists.
 ```
 
 ### Text-Only Model Via Adapter
@@ -153,7 +215,7 @@ EXECUTOR:
 ```bash
 <codex> exec <common arguments> -s workspace-write \
   -o '<repo>/.ai-collab/logs/<run>.last.md' \
-  "You are the EXECUTOR for TASK-XXX round <n>. Read <repo>/.ai-collab/tasks/TASK-XXX.md and follow <repo>/.ai-collab/EXECUTOR_PROMPT.md." \
+  "You are the EXECUTOR for TASK-XXX round <n>. Read <repo>/.ai-collab/tasks/TASK-XXX.md and follow <repo>/.ai-collab/EXECUTOR_PROMPT.md. Read the skills and memory entries the task file lists." \
   < /dev/null > '<repo>/.ai-collab/logs/<run>.jsonl' 2> '<repo>/.ai-collab/logs/<run>.stderr.log'
 ```
 
@@ -162,14 +224,14 @@ REVIEWER:
 ```bash
 <codex> exec <common arguments> -s read-only \
   -o '<repo>/.ai-collab/logs/<run>.last.md' \
-  "You are the REVIEWER for TASK-XXX round <n>. Read <repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md and follow <repo>/.ai-collab/REVIEWER_PROMPT.md. Your final message is the complete review." \
+  "You are the REVIEWER for TASK-XXX round <n>. Read <repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md and follow <repo>/.ai-collab/REVIEWER_PROMPT.md. Read the skills and memory entries the task file lists. Your final message is the complete review." \
   < /dev/null > '<repo>/.ai-collab/logs/<run>.jsonl' 2> '<repo>/.ai-collab/logs/<run>.stderr.log'
 ```
 
 Dispatch rules:
 
 - Run the pre-dispatch check first and dispatch only when it exits 0.
-- Keep the bootstrap to one or two sentences. Details belong in the task file or review request, never in a long shell argument.
+- Keep the bootstrap to a few short sentences: who the agent is, what to read, and that it reads the skills and memory entries the task file lists (every role, the verifier included). Details belong in the task file or review request, never in a long shell argument.
 - Start the command directly: no `cd ... &&` prefix and no wrapper script, so the harness sees the complete command and its sandbox flags. Run it in the background (Claude Code: `run_in_background`); the completion notification carries the exit code.
 - Redirect stdin (`< /dev/null`), otherwise `codex exec` waits for input.
 - `-o` is written by the Codex process itself, outside the sandbox, so it can write wherever the user can. Use only `<repo>/.ai-collab/logs/<run>.last.md`; the pre-dispatch check enforces it.
@@ -238,3 +300,50 @@ Which model and effort level to use is decided by `MODELS.md`. This section reco
 - Do not reference harness-specific tools in protocol files other than this runbook.
 - If a binding listed here is unavailable, fall back to raw commands in `WORKTREES.md` and record the substitution.
 - Record the exact command used in the task file or report.
+
+## Memory before interaction
+
+At startup, resume and after compaction, before asking or reporting, check
+python scripts/collab/memory.py --help and run memory.py sources if supported.
+Report unavailable layers separately from a complete search with no hits.
+For a legacy CLI, mark unsupported commands and use the existing INDEX.md
+and supported search, list and lint commands. Never change Git trust or
+project identity. Check Git permissions, shallow history, initialization
+and project ID separately. Repair missing required evidence or confirm it
+against the authoritative source before the affected action.
+
+Whoever talks to the person refreshes memory.py index --type user and reads
+applicable preferences with show. Before a decision question run recall
+--role ORCHESTRATOR --trigger ask when supported and apply current instructions.
+Include background and an example. For each option explain the outcome,
+benefit, cost and follow-up work. Keep private preference text out of reports.
+
+## Role-specific memory check
+
+At draft, scope change and every dispatch or retry, compare the task's
+positive Memory Triggers with its objective and acceptance criteria.
+Record reasons, including manual corrections. Run recall --task TASK-###
+with the current contract hash. The task supplies Memory Tags for ranking
+and Memory Triggers for obligations. For older tools, pass each positive
+trigger explicitly with --trigger. Keep the contract in sync with the CLI.
+Use the summary to decide whether an optional memory affects the work.
+For an uncovered requirement, try one narrower query such as
+`python scripts/collab/memory.py recall --task TASK-110 reopen --role VERIFIER`.
+Do not treat a missing source as an empty result.
+Use Shared only for all readers. Keep coordinator actions local.
+Compare recommendations including later hits to the old lists, resolving
+only differences. Rehash and repeat after edits.
+
+In the retained job checkout with dispatch environment set run
+python scripts/collab/contract_check.py TASK-### --memory VERIFIER
+(substitute the actual role). Compare triggers, scope, roles, layers and
+versions with the last snapshot and retain the reviewed output privately.
+Resolve missing queries, conflicts and unknown source coverage manually.
+Use --enforce for required rules after reviewing warnings. Dispatch exactly
+the returned ids and have the worker show those IDs in batches if needed.
+Then repeat with --reads --enforce before relying on the work. Capture
+read-only evidence first. Investigate missing files, permissions, old tools
+and missing logs separately. Never count unknown delivery as success.
+Repair or document authoritative confirmation and its version before
+proceeding on affected required work. Unverified hints never block.
+Revert automated checks to warnings on false blocks, retaining manual review.

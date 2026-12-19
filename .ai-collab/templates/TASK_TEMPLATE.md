@@ -82,6 +82,31 @@ agent/TASK-XXX
 
 - None
 
+## Memory Tags
+
+<!-- Optional. One task category or topic per bullet, e.g. bugfix and
+     sqlite on separate lines. Use existing tags. Tags affect ranking only. -->
+
+- None
+
+## Memory Triggers
+
+- None
+
+One positive trigger per bullet, e.g. persist-reopen: AC2.
+Record scope and reasons for manual corrections.
+
+## Relevant Memory
+
+- Shared: None
+- Executor: None
+- Reviewer: None
+- Verifier: None
+
+Use comma-separated IDs before an optional " - reason". Keep the
+reviewed ID, layer and version snapshot with the dispatch evidence.
+Each role reads only Shared plus its own list via memory.py show.
+
 ## Sandbox / Permissions
 
 <!-- Profile from RUNBOOK.md "Agent Permission Profiles". Changing it needs
@@ -128,6 +153,7 @@ agent/TASK-XXX
 
 - [ ] Read task file.
 - [ ] Read skills listed under Relevant Skills.
+- [ ] Read entries listed under Relevant Memory.
 - [ ] Confirm current branch.
 - [ ] Inspect allowed files.
 - [ ] Make minimal change.

@@ -1,6 +1,6 @@
 # Interaction patterns
 
-Reusable rules learned from real UI defects. Each rule is framework-neutral. Add a rule only when it applies beyond one screen. Framework mechanics and project-specific regression mappings stay in the project (`RUNBOOK.md`, `MEMORY.md`, the task's defect ledger).
+Reusable rules learned from real UI defects. Each rule is framework-neutral. Add a rule only when it applies beyond one screen. Framework mechanics and project-specific regression mappings stay in the project (`RUNBOOK.md`, the shared memory, the task's defect ledger).
 
 Use these rules as A1 or A2 evidence only when the project has adopted them or the cited kind of source supports the case; otherwise research the case.
 

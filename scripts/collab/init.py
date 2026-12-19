@@ -57,7 +57,7 @@ POINTER = POINTER_MARK + """
 
 - What I want in every project, and the traps of this machine, are kept in `{dir}/`: one Markdown file per entry, shared by every agent tool.
 - Before starting work, read the index `{dir}/INDEX.md` (one line per entry) and open only the entries that matter for the task at hand. Do not read the whole folder.
-- In a project that has `scripts/collab/memory.py`, run `python scripts/collab/memory.py recall <words>` instead: it searches the project's memory and this layer together.
+- In a project that has `scripts/collab/memory.py`, use the script instead of opening the index; it reads the project's memory and this layer together. Once per session, before the first question or report to me: `python scripts/collab/memory.py index --type user` (what I want in every conversation, one line each). For the work at hand: `python scripts/collab/memory.py recall <words>`.
 - An entry marked `[unverified]` in the index is a hint, not a rule. What I say in the conversation comes before the memory.
 - To remember a new preference that holds in every project, write it into this folder (`memory.py add --layer user` in a project that has the script; the source is my own words and the date), not only into one tool's own memory.
 """

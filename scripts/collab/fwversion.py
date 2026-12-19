@@ -20,7 +20,7 @@ Usage:
 
 Ownership:
   framework  shipped and upgraded (protocol prompts, templates, skills, scripts, improve config)
-  seed       copied once, then owned by the project (STATE, BOARD, DECISIONS, MEMORY, RUNBOOK, ...)
+  seed       copied once, then owned by the project (STATE, BOARD, DECISIONS, RUNBOOK, ...)
   Ledgers under .ai-collab/improve/{proposals,experiments,metrics} are project data, never shipped.
 """
 from __future__ import annotations
@@ -44,13 +44,17 @@ FRAMEWORK_GLOBS = [
     ".ai-collab/WORKFLOW_ROUTING.md",
     ".ai-collab/templates/*", ".ai-collab/skills/*", ".ai-collab/improve/*.json", ".ai-collab/improve/*.md",
     ".ai-collab/improve/templates/*",
+    ".ai-collab/memory/README.md",  # the rules are shipped; the entries next to it are project data, never shipped
     "scripts/*", ".gitattributes",
 ]
 SEED_GLOBS = [
     ".ai-collab/STATE.md", ".ai-collab/BOARD.md", ".ai-collab/CONTEXT.md", ".ai-collab/JOB.md",
-    ".ai-collab/DECISIONS.md", ".ai-collab/UI-DECISIONS.md", ".ai-collab/MEMORY.md", ".ai-collab/ASSIGNMENT.md",
+    ".ai-collab/DECISIONS.md", ".ai-collab/UI-DECISIONS.md", ".ai-collab/ASSIGNMENT.md",
     ".ai-collab/RUNBOOK.md", ".ai-collab/WORKTREES.md", ".ai-collab/events.ndjson", ".ai-collab/context-limits.json",
     "CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json",
+    # Git ignores what is in the logs folder, so this file is the only thing that makes the folder exist in a new
+    # checkout or worktree; the scripts that log there (memory usage) write nothing when the folder is absent.
+    ".ai-collab/logs/.gitkeep",
 ]
 EXCLUDE = ["scripts/vm/vm-ui.config.json", "*/__pycache__/*", "*.pyc", ".ai-collab/improve/proposals/*",
            ".ai-collab/improve/experiments/*", ".ai-collab/improve/metrics/*", ".ai-collab/improve/signals.ndjson",

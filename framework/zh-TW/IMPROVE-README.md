@@ -21,7 +21,7 @@
 | 9 判定 | `gate.json` 的規則 | Accepted / Conditional / Rejected / Deferred / Inconclusive |
 | 10 發布 | HUMAN_OWNER | 一次變更完成（`release_mode` `on_merge`，FD-0006）：先 commit 寫出提案編號的決定紀錄（Conditional 的提案再加上 `experiments/IP-####/release-evidence.json`），再執行 `improve.py set IP-#### RELEASED --decision <編號>`，更新 `FRAMEWORK.json` 版本與 `CHANGELOG`；HUMAN_OWNER 合併即為發布。兩條路（SAFETY.md「Release routes」）：評估器判定 Accepted；或 Conditional 的提案依真實開發的實測證據由人核准（以 `evaluate.py release-check IP-#### --decision <編號>` 檢查）。合併後由 `improve.py verify` 在受信任的 ref 上重新檢查（CI：`.github/workflows/collab-checks.yml`）。 |
 | 11 監測 | 腳本 | 之後各輪的 snapshot 與凍結的 baseline 比較 |
-| 12 整合知識 | IMPROVER | `improve/LESSONS.md`（框架，`F-###`）或專案的 `MEMORY.md`（`M-###`），附 `Status`、`Evidence`、`Enforced by` |
+| 12 整合知識 | IMPROVER | `improve/LESSONS.md`（框架，`F-###`）或專案共用記憶的一筆條目（`memory.py add`），附 `Status`、`Evidence`、`Enforced by` |
 
 `python scripts/collab/improve.py cycle` 執行步驟 1-2，並在 `loop-state.json` 存檢查點。`improve.py next` 列出每份開放提案的下一步，所以新的 session 不需要對話紀錄也能接手。`improve.py status` 列出所有提案及其狀態。
 
