@@ -130,6 +130,33 @@ class IntegrityTests(Project):
             out += run(self.root, "lint")[1]
         self.assertNotIn("private-id", out + err.getvalue())
 
+    def test_multiline_metadata_cannot_preserve_validation(self):
+        add(self.root, "check", status="validated", source="human", evidence="old", enforced_by="asset",
+            triggers="ask", enforcement="required")
+        original = self.entry("check")
+        for flag, value in (("--evidence", "old\nnew detail"), ("--source", "human\rnew"),
+                            ("--enforced-by", "asset\r\nextra"), ("--tags", "docs\nevidence: injected")):
+            with self.subTest(flag=flag):
+                rc, out = run(self.root, "update", "check", "--body", "changed", flag, value)
+                self.assertEqual(rc, 1, out)
+                self.assertEqual(self.entry("check"), original)
+
+    def test_user_index_after_rollback(self):
+        for eid in ("first", "second"):
+            add(self.root, eid, layer="user", source="human", allow_similar=True)
+        original = memory.write_replace
+
+        def fail_second(path, data):
+            if path.name == "second.md":
+                memory.write_user_index()
+                raise OSError("second write failed")
+            original(path, data)
+
+        with mock.patch.object(memory, "write_replace", fail_second):
+            self.assertEqual(run(self.root, "supersede", "first", "--by", "second")[0], 1)
+        self.assertIn("(first.md)", (self.user / "INDEX.md").read_text(encoding="utf8"))
+        self.assertNotIn("out of date", run(self.root, "lint")[1])
+
     def test_supersede_failure(self):
         add(self.root, "first")
         add(self.root, "second", allow_similar=True)

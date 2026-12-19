@@ -954,6 +954,10 @@ def build_entry(args, existing=None) -> dict:
 
 def check_entry(e: dict):
     problems = []
+    for key in FM_KEYS:
+        values = e.get(key, []) if key in LIST_KEYS else [e.get(key)]
+        if any(value and value.splitlines() != [value] for value in values):
+            problems.append(f"{key} must be a single line")
     if not ID_RE.match(e.get("id", "")):
         problems.append("id must be lower-case letters, digits and hyphens (3-64 characters)")
     if e.get("type") in NOT_MEMORY:
@@ -1176,6 +1180,8 @@ def cmd_supersede(args, root: Path, entries) -> int:
             except OSError:
                 print(f"memory: restore {old['path']} from backup and rebuild the index")
                 return 1
+            if old["layer"] == "user":
+                write_user_index()  # a concurrent rebuild may have seen the temporary supersession
             print(f"memory: replacement failed, old entry restored: {exc}")
             return 1
     if old["layer"] == "user":
