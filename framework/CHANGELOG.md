@@ -11,10 +11,13 @@ Added
 - "Dispatched Workers" in `ROLES.md`: what a started executor, reviewer or verifier may read and run. It hands no work to another agent and stops on a refusal.
 - `event.py denial CAUSE` records why an action was blocked and what had already happened. New event type `agent.not_started`.
 - How to confirm that a Claude Code run has ended, and how to stop one, in `ORCHESTRATOR_PROMPT.md`.
+- The dispatch check looks at the memory folders. Without a user layer it passes and says `user_layer: not_set_up`. Without the project's memory folder it refuses and says how to continue. It also refuses when an entry that the task lists for the worker is missing in the worker's checkout.
+- `memory.py location --create` creates the project's memory folder without changing where it is.
 
 Changed
 - `event.py add agent.dispatched` needs `job`, `run` and `worktree`. End events need `job` and `run` (`--allow-incomplete` for the repair of old lines).
 - Run Recovery covers a lost event log, incomplete old lines and runs without a confirmed end. An uncertain run is never sent again.
+- The set-up script creates the project's memory folder, so a new project can dispatch at once. The project needs a first commit, unless its entries are kept in the repository.
 - Bulk searches stay with the coordinator unless the dispatch rules allow a handoff.
 
 Known limits
@@ -22,8 +25,9 @@ Known limits
 - A program that ends while the check reads it can cause one needless refusal. Run the check again.
 - A claude, codex or node process whose command line cannot be read makes the check refuse. Run it with rights that can read the process, or wait until the process ends.
 - A run without an event, a table row, a run log and a visible process is not found.
+- A user layer that was lost looks the same as one that was never set up. When the project's memory folder was lost, a later run of the set-up script creates an empty one, and the dispatch check no longer notices the loss.
 
-Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `RUNBOOK.md` belong to the project and are not touched: by hand, take over the paragraph on roles other than ORCHESTRATOR in "Before doing ANY work in this repo" and remove the older bullet on role bootstraps in step 1, the same in all three entry files. Compare `RUNBOOK.md` with the template's copy. Before the first dispatch, look for old `agent.dispatched` events without an end: they refuse a dispatch until the end is confirmed and recorded as "Run Recovery" describes. Rollback: `git revert` of the upgrade commit.
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `RUNBOOK.md` belong to the project and are not touched: by hand, take over the paragraph on roles other than ORCHESTRATOR in "Before doing ANY work in this repo" and remove the older bullet on role bootstraps in step 1, the same in all three entry files. Compare `RUNBOOK.md` with the template's copy. A project without a memory folder on this machine, such as one that never wrote an entry or a second machine, is refused at its first dispatch: if it had entries, restore them, otherwise run `python scripts/collab/memory.py location --create` once. Before the first dispatch, look for old `agent.dispatched` events without an end: they refuse a dispatch until the end is confirmed and recorded as "Run Recovery" describes. Rollback: `git revert` of the upgrade commit.
 
 ## 1.3.0 (2026-12-18)
 

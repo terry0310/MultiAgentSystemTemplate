@@ -139,7 +139,7 @@
     },
     ".ai-collab/memory/README.md": {
       "owner": "framework",
-      "sha256": "8e87f78e5d9ca8d9581182f40f2d7deca19532c84d365a2a00613415815a2ead"
+      "sha256": "540e81609d973fdb268edc153225be88ca7e6071c2ec800315432fb05978506a"
     },
     ".ai-collab/skills/README.md": {
       "owner": "framework",
@@ -387,7 +387,7 @@
     },
     "scripts/collab/dispatch_check.py": {
       "owner": "framework",
-      "sha256": "c3f8db09c70ef61bc16ae3cb6c63f6bc901278a7372736de6b43becf8a2b3ae6"
+      "sha256": "93d1b679f0b9e0df9d91440254486b3b153382ebfb233c1f7e53b91a55a0e6e8"
     },
     "scripts/collab/evaluate.py": {
       "owner": "framework",
@@ -411,11 +411,11 @@
     },
     "scripts/collab/init.py": {
       "owner": "framework",
-      "sha256": "c82d34f7808ea04af81ac265060de115c1b43037b33cd2583e3231fcb348564f"
+      "sha256": "e120ae7500773bc64ba6f803edd5939fe4726bb22ad1f863e6467e52a79a5b74"
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
-      "sha256": "1fc3013088da6525d2bd3abc04a69dbd020f3f1760313a5d5b72c22dbe0f3cec"
+      "sha256": "19d3a418a9b627a6e30188f29a04d6a43e52e1cdb8fe3122a706348a084b8008"
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
@@ -443,15 +443,15 @@
     },
     "scripts/collab/tests/test_dispatch_check.py": {
       "owner": "framework",
-      "sha256": "047855e240cae15383a7cdd4cb93da6b6fee27b2a310c5925558ef70f37ad0bc"
+      "sha256": "a13e119e93ec4e0b5ceb8560024aefdf99b08070eecb5c39d85d13393e00492b"
     },
     "scripts/collab/tests/test_init.py": {
       "owner": "framework",
-      "sha256": "7707c40c6649514b630a5da69c576c9f293b384035bbf96fb3043539d6d7fb19"
+      "sha256": "ee797bed63aa604640384aca350e444f9bc9ec873668c62e744a6254983bc087"
     },
     "scripts/collab/tests/test_memory.py": {
       "owner": "framework",
-      "sha256": "c1edac2671606285e1144a7213ed2e430922c4729482f597e3aacbb287142813"
+      "sha256": "4a6b25cc222d1ecb9b0864737bc3b04af41daaba476ce56d78015af34f606511"
     },
     "scripts/collab/tests/test_worktree_location.py": {
       "owner": "framework",
