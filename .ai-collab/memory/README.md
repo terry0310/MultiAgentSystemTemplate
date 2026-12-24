@@ -13,6 +13,7 @@ This README is shipped by the framework. The project's entries, one file per ent
 
 - `memory.py location repo` or `memory.py location outside [--id <id>]` writes `.ai-collab/memory/location.json`; commit it, so every worktree and clone agrees. Without the file the location is `outside`.
 - The project id is the name of the main checkout's folder followed by the first commit of the repository (8 characters), for example `my-app-1a2b3c4d`. The commit tells projects apart, so every worktree and clone of one project uses the same folder with nothing to set up, two projects whose folders have the same name do not share one, and a project started from a copy of the template gets its own; the name is there so a person can tell the folders apart. A checkout that is renamed, or cloned under another name, keeps the folder the project already has. Give `--id` when that cannot work: no commit yet, a shallow clone, a fork that is a different project, or a history that will be rewritten.
+- The set-up script creates the project memory folder once the project has a first commit. On a second machine or for an older project with no folder, follow [Dispatch memory](#dispatch-memory) below before running `python scripts/collab/memory.py location --create` once. This creates the selected folder without changing the choice or any entries.
 - Changing the location moves nothing. `memory.py location` and `memory.py lint` report entry files left in the other place; move the files by hand.
 - Outside the repository an entry is not versioned and is not on your other machines. A sandboxed agent that cannot write outside its worktree names its candidates in its report, and the orchestrator adds them.
 - Entries kept in the repository are read by everyone who has it: no personal paths (`lint` warns), nothing about another project, nothing the person said in confidence.
@@ -259,6 +260,21 @@ role. Keep coordinator lookups out of the worker's run environment and log.
 | 0, `no_matching_entry` | Check current decisions and direct instructions. An empty match grants nothing. |
 | 0, `target_gap` | Only validated, required coordinator-only rules are missing there. Verify the source and its latest limits locally. Leave the target untouched. |
 | Nonzero | Stop the affected operation. Check source availability, identity, assignment, replacement links and differences. Correct the cause and repeat before launch. |
+
+On `user_layer: not_set_up`, tell the owner once per job that no user layer is
+in use. A lost folder looks the same as one never set up. This alone allows
+dispatch, but a missing entry listed under Shared or for the recipient stops it.
+
+`target_gap` with a nonzero exit also covers such a listed entry that the control
+checkout holds and the target lacks. Bring the entry file into the task branch
+and repeat the check.
+
+On `next: create_project_memory`, ask the owner whether this project had entries
+on this machine. Never create the folder without an answer. If it had entries,
+restore the folder first. If it had none, run
+`python scripts/collab/memory.py location --create` in the affected checkout.
+Repeat the check after restoration or creation. When `COLLAB_PROJECT_MEMORY`
+names a missing folder, `next` stays `resolve_evidence`. Check the setting first.
 
 If the checker is unavailable or the CLI is old, distinguish unsupported
 commands, disabled stores and unreadable sources from an empty search.

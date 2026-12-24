@@ -70,6 +70,40 @@ class InitTests(unittest.TestCase):
             rc = init.main([str(project or self.proj), *argv])
         return rc, buf.getvalue()
 
+    def test_project_memory_plan_apply_and_dispatch(self):
+        self.commit()
+        home = self.home / ".ai-collab"
+        rc, out = self.run_init(user_memory=None)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(f"would  {home.as_posix()}/projects/", out)
+        self.assertFalse((home / "projects").exists())
+        rc, out = self.run_init("--yes", user_memory=None)
+        self.assertEqual(rc, 0, out)
+        folder, = home.glob("projects/*/memory")
+        self.assertEqual(list(folder.iterdir()), [])
+        self.assertFalse((home / "memory").exists())
+        rc, out = self.run_init("--yes", user_memory=None)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("nothing to change", out)
+        task = self.proj / ".ai-collab/tasks/TASK-001.md"
+        task.parent.mkdir(exist_ok=True)
+        task.write_text("## Relevant Memory\n\n- Shared: None\n")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("COLLAB_")}
+        env["COLLAB_HOME"] = str(home)
+        p = subprocess.run([sys.executable, "-B", "scripts/collab/dispatch_check.py", "TASK-001",
+                            "--role", "EXECUTOR", "--preflight", "--json"], cwd=self.proj,
+                           env=env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
+        self.assertEqual(json.loads(p.stdout)["user_layer"], "not_set_up")
+
+    def test_no_project_memory_before_first_commit(self):
+        rc, out = self.run_init("--yes", user_memory=None)
+        self.assertEqual(rc, 1, out)  # memory lint still reports the missing project id
+        self.assertIn("no commit yet", out)
+        self.assertIn("no project id", out)
+        self.assertIn("FAIL   memory lint", out)
+        self.assertFalse((self.home / ".ai-collab/projects").exists())
+
     def test_dry_run_writes_nothing_and_apply_can_be_repeated(self):
         self.commit()
         before = snapshot(self.proj)

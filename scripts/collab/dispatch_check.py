@@ -473,11 +473,23 @@ def check_dispatch(source, target, task, role, ids, preflight=False):
     result["conflicts"] = plan["conflicts"] + [c for c in peer["conflicts"] if c not in plan["conflicts"]]
     result["scope_review"] = sorted(set(plan["scope_review"] + peer["scope_review"]))
     result["classify"] = sorted(set(plan["classify"] + peer["classify"]))
+    assigned_ids = memory_ids(text, role)
+    optional_user = result["sources"]["user"] == "missing" and "COLLAB_USER_MEMORY" not in os.environ
+    if optional_user:
+        result["user_layer"] = "not_set_up"
+        if any(not memory.find(entries, eid) for eid in assigned_ids):
+            return finish(1, "source_unavailable")
     result["entries"] = [compare_entries(entries, others, eid) for eid in sorted(required | extra | set(ids))]
-    for side in ("sources", "target_sources"):
-        if any(s not in ("available", "empty") and (k, s) != ("user", "disabled")
-               for k, s in result[side].items()):
-            return finish(1, "source_unavailable" if side == "sources" else "target_unavailable")
+    failures = [(side, layer, state) for side in ("sources", "target_sources")
+                for layer, state in result[side].items()
+                if state not in ("available", "empty") and (layer, state) != ("user", "disabled")
+                and not (optional_user and (layer, state) == ("user", "missing"))]
+    if failures:
+        outcome = "source_unavailable" if failures[0][0] == "sources" else "target_unavailable"
+        named = os.environ.get("COLLAB_PROJECT_MEMORY", "").strip().lower() not in ("", "repo")
+        if not named and all((layer, state) == ("project", "missing") for _, layer, state in failures):
+            return finish(1, outcome, "create_project_memory")
+        return finish(1, outcome)
     if result["conflicts"] or result["scope_review"] or result["classify"]:
         return finish(1, "rule_review")
     if src["location"] != dst["location"]:
@@ -487,11 +499,13 @@ def check_dispatch(source, target, task, role, ids, preflight=False):
         # has a copy. Never send one through the worker's assignment.
         local = {e["id"] for e in entries if TRIGGER in e.get("triggers", [])
                  and {r.upper() for r in e["roles"]} == {OWNER}}
-        for eid in memory_ids(text, role):
+        for eid in assigned_ids:
             assigned = memory.find(entries, eid)
             if assigned and assigned["id"] in local:
                 return finish(1, "coordinator_rule_assigned", "review_worker_assignment")
 
+    if any(memory.find(entries, eid) and not memory.find(others, eid) for eid in assigned_ids):
+        return finish(1, "target_gap")
     differences = {r["comparison"] for r in result["entries"]} - {"same"}
     if differences == {"target_missing"}:
         if preflight:
@@ -543,6 +557,10 @@ def main(argv=None):
         print(json.dumps(result))
     else:
         print(result["result"], "->", result["next"])
+        if "user_layer" in result:
+            print("user_layer:", result["user_layer"])
+        if result["next"] == "create_project_memory":
+            print("python scripts/collab/memory.py location --create")
         for side in ("event_log", "source_git", "target_git", "sources", "target_sources"):
             if side in result:
                 print(side, result[side])

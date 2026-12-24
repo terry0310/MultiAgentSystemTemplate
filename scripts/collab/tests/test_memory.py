@@ -1318,6 +1318,63 @@ class LocationTests(Project):
         git(self.root, "add", "a.txt")
         git(self.root, "commit", "-q", "-m", "first")
 
+    def test_create_project_folder(self):
+        self.commit()
+        repo = self.root / ".ai-collab/memory"
+        rc, out = run(self.root, "location")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(self.home.exists())
+        self.assertFalse(repo.exists())
+        rc, out = run(self.root, "location", "--create")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("created project memory folder", out)
+        self.assertFalse(repo.exists())
+        outside, = self.home.glob("projects/*/memory")
+        self.assertEqual(list(outside.iterdir()), [])
+        for choice, folder in ((None, outside), ("repo", repo), ("outside", outside)):
+            if choice:
+                if choice == "outside":
+                    outside.rmdir()
+                rc, out = run(self.root, "location", choice, "--create")
+                self.assertEqual(rc, 0, out)
+                self.assertTrue(folder.is_dir())
+                config = repo / "location.json"
+                self.assertEqual(json.loads(config.read_bytes()), {"location": choice})
+                before = config.read_bytes()
+            note = folder / "note.md"
+            note.write_bytes(b"keep")
+            rc, out = run(self.root, "location", "--create")
+            self.assertEqual(rc, 0, out)
+            self.assertIn("found project memory folder", out)
+            self.assertEqual(note.read_bytes(), b"keep")
+            if choice:
+                self.assertEqual(config.read_bytes(), before)
+            else:
+                self.assertFalse(repo.exists())
+            note.unlink()
+
+    def test_create_with_a_file_in_the_place(self):
+        self.commit()
+        rc, out = run(self.root, "location", "--create")
+        self.assertEqual(rc, 0, out)
+        folder, = self.home.glob("projects/*/memory")
+        folder.rmdir()
+        folder.write_bytes(b"keep")
+        rc, out = run(self.root, "location", "--create")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("PROBLEM: the project memory folder cannot be created", out)
+        self.assertNotIn("created project memory folder", out)
+        self.assertEqual(folder.read_bytes(), b"keep")
+
+    def test_create_without_location(self):
+        for home, problem in ((str(self.home), "no project id"), ("off", "COLLAB_HOME is off")):
+            with mock.patch.dict(os.environ, COLLAB_HOME=home):
+                rc, out = run(self.root, "location", "--create")
+                self.assertEqual(rc, 1, out)
+                self.assertIn(problem, out)
+                self.assertFalse(self.home.exists())
+                self.assertFalse((self.root / ".ai-collab/memory").exists())
+
     def test_default_is_outside_the_repository_and_every_worktree_sees_it(self):
         self.commit()
         rc, out = add(self.root, "cache-key-needs-locale", tags="cache")

@@ -757,6 +757,104 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         entry(self.src, status="obsolete")
         self.assertEqual(self.check(code=1)["entries"][0]["comparison"], "source_obsolete")
 
+    def test_missing_default_and_explicit_user(self):
+        self.assertNotIn("user_layer", self.check())
+        self.user.rmdir()
+        for args in ((), ("--preflight",)):
+            self.assertEqual(self.check(*args)["user_layer"], "not_set_up")
+            self.env["COLLAB_USER_MEMORY"] = str(self.user)
+            data = self.check(*args, code=1)
+            self.assertNotIn("user_layer", data)
+            self.assertEqual((data["result"], data["next"]), ("source_unavailable", "resolve_evidence"))
+            del self.env["COLLAB_USER_MEMORY"]
+
+    def test_missing_user_contract_entries(self):
+        self.user.rmdir()
+        for folder in (self.src, self.dst):
+            entry(folder, "held", triggers="other")
+        git(self.target, "add", ".")
+        git(self.target, "commit", "-qm", "entry")
+        task = self.src.parent / "tasks/TASK-001.md"
+        for group in ("Executor", "Shared", "Reviewer"):
+            for eid in ("held", "private-absent"):
+                task.write_text(f"## Relevant Memory\n\n- {group}: {eid}\n")
+                refused = group != "Reviewer" and eid != "held"
+                for args in ((), ("--preflight",)):
+                    data = self.check(*args, code=int(refused))
+                    self.assertEqual(data["user_layer"], "not_set_up")
+                    if refused:
+                        self.assertEqual((data["result"], data["next"]), ("source_unavailable", "resolve_evidence"))
+                        self.assertNotIn(eid, json.dumps(data))
+
+    def test_project_folder_and_text_recovery(self):
+        self.user.rmdir()
+        (self.src / "location.json").unlink()
+        (self.dst / "location.json").unlink()
+        git(self.target, "commit", "-qam", "use outside memory")
+        self.env["COLLAB_PROJECT_MEMORY"] = str(self.base / "typo")
+        for args in ((), ("--preflight",)):
+            data = self.check(*args, code=1)
+            self.assertEqual((data["result"], data["next"]), ("source_unavailable", "resolve_evidence"))
+        del self.env["COLLAB_PROJECT_MEMORY"]
+        first = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=self.root,
+                               capture_output=True, text=True, check=True).stdout[:8]
+        folder = self.user.parent / f"projects/control-{first}/memory"
+        for args in ((), ("--preflight",)):
+            data = self.check(*args, code=1)
+            self.assertEqual((data["result"], data["next"]), ("source_unavailable", "create_project_memory"))
+            p = subprocess.run([sys.executable, CHECK, "TASK-001", "--role", "EXECUTOR", *args],
+                               cwd=self.root, env=self.env, capture_output=True, text=True)
+            self.assertEqual(p.returncode, 1)
+            self.assertIn("user_layer: not_set_up", p.stdout)
+            self.assertIn("python scripts/collab/memory.py location --create", p.stdout)
+        self.env["COLLAB_USER_MEMORY"] = str(self.user)
+        self.assertEqual(self.check(code=1)["next"], "resolve_evidence")
+        del self.env["COLLAB_USER_MEMORY"]
+        folder.mkdir(parents=True)
+        self.assertEqual(self.check()["sources"]["project"], "empty")
+        folder.rmdir()
+        folder.touch()
+        data = self.check(code=1)
+        self.assertEqual(data["sources"]["project"], "unreadable")
+        self.assertEqual((data["result"], data["next"]), ("source_unavailable", "resolve_evidence"))
+
+    def test_only_target_project_missing(self):
+        (self.dst / "location.json").unlink()
+        self.dst.rmdir()
+        git(self.target, "commit", "-qam", "use outside memory")
+        for args in ((), ("--preflight",)):
+            data = self.check(*args, code=1)
+            self.assertEqual((data["result"], data["next"]), ("target_unavailable", "create_project_memory"))
+
+    def test_repo_setting_with_missing_folder(self):
+        (self.src / "location.json").unlink()
+        self.src.rmdir()
+        self.env["COLLAB_PROJECT_MEMORY"] = "repo"
+        self.assertEqual(self.check(code=1)["next"], "create_project_memory")
+
+    def test_listed_entry_missing_in_target(self):
+        task = self.src.parent / "tasks/TASK-001.md"
+        entry(self.src, "held", triggers="other")
+        for user in (True, False):
+            if not user:
+                self.user.rmdir()
+            for group in ("Executor", "Shared", "Reviewer"):
+                task.write_text(f"## Relevant Memory\n\n- {group}: held\n")
+                for args in ((), ("--preflight",)):
+                    with self.subTest(user=user, group=group, args=args):
+                        if group == "Reviewer":
+                            self.check(*args)
+                            continue
+                        data = self.check(*args, code=1)
+                        self.assertEqual((data["result"], data["next"]), ("target_gap", "resolve_evidence"))
+                        self.assertNotIn("held", json.dumps(data))
+        task.write_text("## Relevant Memory\n\n- Executor: held\n")
+        entry(self.dst, "held", triggers="other")
+        git(self.target, "add", ".")
+        git(self.target, "commit", "-qm", "bring the entry")
+        for args in ((), ("--preflight",)):
+            self.check(*args)
+
     def test_no_match_missing_id_and_source_outage(self):
         self.assertEqual(self.check()["result"], "no_matching_entry")
         self.assertEqual(self.check("--id", "absent", code=1)["entries"][0]["comparison"], "source_missing")
