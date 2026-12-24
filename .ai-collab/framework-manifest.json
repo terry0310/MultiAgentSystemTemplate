@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -23,7 +23,7 @@
     },
     ".ai-collab/EXECUTOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "dd0c55fe087f5b4ec58adf72ae6d46ba2b1d45462e7006a214523881c57045a0"
+      "sha256": "9aade2c094dfc26b8b998346fe88392a87669d1cc535ac98c2bfba715ea9bad0"
     },
     ".ai-collab/INTAKE.md": {
       "owner": "framework",
@@ -43,23 +43,23 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "e0bffaa51aba989a1ae9dbd392cb12bda466ebcd5905f09a6aa2b0ee53a20301"
+      "sha256": "712d4e30e8f39ac20a52c7531212b5cbe6793046ec18fe89c40dc2390862978f"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
-      "sha256": "0dfd0b967e4bd4cf58d59c84eab2159cbf7f9b986f4b0c6f84b6f05ed769fca0"
+      "sha256": "90ee8ac3abf84217d71dc9b3930d15fd4418d6152201edf1ff1cef3752bec715"
     },
     ".ai-collab/REVIEWER_PROMPT.md": {
       "owner": "framework",
-      "sha256": "93699a792011ea779c823a29ea3e96659f3a502e2672bc99ea8818e5530daec9"
+      "sha256": "294367912d5a4f10a5e46b21c5eed9eb19bcd27bdc55f4abcada89aac7daceab"
     },
     ".ai-collab/ROLES.md": {
       "owner": "framework",
-      "sha256": "b23ea2da19df50e457869e26dddf7c154442a84eff9351d13fa35254e8b7a9ab"
+      "sha256": "7030d5c73d20371774e1a47befcb20187da8e451996f3b52a8630fb945f1f003"
     },
     ".ai-collab/RUNBOOK.md": {
       "owner": "seed",
-      "sha256": "c38e7360157aac0d731b9c048c7e4adc4163a1774aabc6abd5f90e7ca28713ef"
+      "sha256": "d8d72adc1cfafc7bf9c7a8040feb4cfe53acb3df280020458b0bb295668639e6"
     },
     ".ai-collab/STATE.md": {
       "owner": "seed",
@@ -75,11 +75,11 @@
     },
     ".ai-collab/VERIFIER_PROMPT.md": {
       "owner": "framework",
-      "sha256": "00d09514dca5755bfb6fc5a362024287c81a5d99bebd84023510b40d907088d3"
+      "sha256": "5880fc96b74447a2fd65fef75e97a746e387c8fa951415725005e8678736915e"
     },
     ".ai-collab/WORKFLOW_ROUTING.md": {
       "owner": "framework",
-      "sha256": "8db942d21ef950041bfdd6c24754ab78fec1a9050e09004377beaa3cbb797553"
+      "sha256": "4fa6afbee61cef26e93c99343668d8c6b356b55cebb5f9da6ee76a4074852151"
     },
     ".ai-collab/WORKTREES.md": {
       "owner": "seed",
@@ -119,7 +119,7 @@
     },
     ".ai-collab/improve/event-types.json": {
       "owner": "framework",
-      "sha256": "deb7052a416618e08310f1b9b824676bb339e9336698fd3346ad35e8eec44e9e"
+      "sha256": "fb1cb5cf468be66d8f5a1192d0078e054a09d2a2a807aed53847913e3475684b"
     },
     ".ai-collab/improve/gate.json": {
       "owner": "framework",
@@ -139,7 +139,7 @@
     },
     ".ai-collab/memory/README.md": {
       "owner": "framework",
-      "sha256": "2d7da02a9d3b0577d0da1b6be071c6ba61fbefc56954dab4cdff6fcd46cb3bf6"
+      "sha256": "8e87f78e5d9ca8d9581182f40f2d7deca19532c84d365a2a00613415815a2ead"
     },
     ".ai-collab/skills/README.md": {
       "owner": "framework",
@@ -319,19 +319,19 @@
     },
     "AGENTS.md": {
       "owner": "seed",
-      "sha256": "1f78a5ed5bce8474e8d2b75d8a2135c358c887ac77fb3a1d33cf735ad328713e"
+      "sha256": "b0351a223ddbd33b4d2c2dc46e39fac14bf2a6edfc0db917399b277975f6f776"
     },
     "CLAUDE.md": {
       "owner": "seed",
-      "sha256": "1f78a5ed5bce8474e8d2b75d8a2135c358c887ac77fb3a1d33cf735ad328713e"
+      "sha256": "b0351a223ddbd33b4d2c2dc46e39fac14bf2a6edfc0db917399b277975f6f776"
     },
     "GEMINI.md": {
       "owner": "seed",
-      "sha256": "1f78a5ed5bce8474e8d2b75d8a2135c358c887ac77fb3a1d33cf735ad328713e"
+      "sha256": "b0351a223ddbd33b4d2c2dc46e39fac14bf2a6edfc0db917399b277975f6f776"
     },
     "scripts/codex-preflight.sh": {
       "owner": "framework",
-      "sha256": "3ce39f09e76f7c5b9fb7e6e71371a75182b88f2d81b748cf770852e5a813fc10"
+      "sha256": "d5c0db39ab717c6a8c6eea0d3b210563c081093741dc1cb5f5e479ef889c7aa5"
     },
     "scripts/collab-lint.sh": {
       "owner": "framework",
@@ -385,13 +385,17 @@
       "owner": "framework",
       "sha256": "af513f811d13862d59d4ec8150fa0c65aa14fe0b2a8b4d6d86d5d54433ddec94"
     },
+    "scripts/collab/dispatch_check.py": {
+      "owner": "framework",
+      "sha256": "c3f8db09c70ef61bc16ae3cb6c63f6bc901278a7372736de6b43becf8a2b3ae6"
+    },
     "scripts/collab/evaluate.py": {
       "owner": "framework",
       "sha256": "9c5de797323b9c811d4667a1db0a3f0d9bd07a50c53310fdaeb3d13fe1a9cd75"
     },
     "scripts/collab/event.py": {
       "owner": "framework",
-      "sha256": "7d10e54a6dd3a0327942eefea98768ed28a00bca221ed0e40c9c9c6219eecb71"
+      "sha256": "da0d22f02acdafd7c089153b4650e502a346150fafcbe89a35cf2add28ae249a"
     },
     "scripts/collab/fwversion.py": {
       "owner": "framework",
@@ -415,7 +419,7 @@
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
-      "sha256": "48f1adf18ff9386d733cf2986e138cedaedea4b3b88f51dc8981752385c979b5"
+      "sha256": "1c2fbaa886fb63528bd517e3963627ca1fb766d0d9550b86644856363ba46c4d"
     },
     "scripts/collab/release_evidence.py": {
       "owner": "framework",
@@ -425,13 +429,21 @@
       "owner": "framework",
       "sha256": "33c342917665d410affd06cd9a2a84c45679207f60d2e83650d829a5af14d3f6"
     },
+    "scripts/collab/tests/test_codex_preflight.py": {
+      "owner": "framework",
+      "sha256": "ba5f61dccd67c750a12905ad6879373cb619733e3e1b3e48ad2ac0b04d49f449"
+    },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "7a5b2ae06cc82f844393838ec6f7d8cd82ca2ea1ace0ac29addf09672bd8187e"
+      "sha256": "b4b95893203628402b72ec86202cf10bd8b0f1dfaada35530fc72ee0353e577b"
     },
     "scripts/collab/tests/test_contract_check.py": {
       "owner": "framework",
       "sha256": "b9ccf1d198e7afe04f5e7cda30e6b96ea764ef47982dde1cf16e326c9e719d83"
+    },
+    "scripts/collab/tests/test_dispatch_check.py": {
+      "owner": "framework",
+      "sha256": "047855e240cae15383a7cdd4cb93da6b6fee27b2a310c5925558ef70f37ad0bc"
     },
     "scripts/collab/tests/test_init.py": {
       "owner": "framework",
@@ -439,11 +451,11 @@
     },
     "scripts/collab/tests/test_memory.py": {
       "owner": "framework",
-      "sha256": "b6f512395da531af456aa4a5620690238c077e32cdea12ac662c0a9dd17377cd"
+      "sha256": "c1edac2671606285e1144a7213ed2e430922c4729482f597e3aacbb287142813"
     },
     "scripts/collab/tests/test_worktree_location.py": {
       "owner": "framework",
-      "sha256": "b542d61090fe6df88d9400418524988e276ac6d5988ad46b915ba80cd8790195"
+      "sha256": "1f9c2e3edcf6a5115f210ecb67847ca76fc5ba34c2699f8b30f0171b4faaaab2"
     },
     "scripts/collab/worktree_location.py": {
       "owner": "framework",

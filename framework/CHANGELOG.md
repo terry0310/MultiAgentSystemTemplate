@@ -1,5 +1,30 @@
 # Framework changelog
 
+## 1.4.0 (2026-12-24)
+
+Rules and checks for handing work to another agent, requested by the HUMAN_OWNER (FD-0012). The HUMAN_OWNER releases them by merging the pull request. One protected path changed, `.ai-collab/ROLES.md`, approved in FD-0011. No improvement proposal is promoted.
+
+Added
+- `scripts/collab/dispatch_check.py --preflight`: one check before every dispatch, for every agent tool. It compares the project, the assigned worktree and branch, and the memory entries of both checkouts. It refuses a worktree with a run that has not ended or with uncommitted changes (except for an executor that resumes a task). `codex-preflight.sh` calls it.
+- A recorded run is an `agent.dispatched` event without its end. When the event log is missing or holds no start, the check looks for any run of the project: rows under `Active Runs`, unfinished run logs, and claude, codex or node processes. The process list comes from PowerShell on Windows, `/proc` on Linux and `ps` elsewhere. Without a process list the check refuses (`process_list_unavailable`).
+- Two authorization modes in `ORCHESTRATOR_PROMPT.md`. "Stop and ask" is the default. "Full authorization" applies only to one named piece of work that the owner grants explicitly, and still asks before deletions outside the owner's rule, new recipients and irreversible actions.
+- "Dispatched Workers" in `ROLES.md`: what a started executor, reviewer or verifier may read and run. It hands no work to another agent and stops on a refusal.
+- `event.py denial CAUSE` records why an action was blocked and what had already happened. New event type `agent.not_started`.
+- How to confirm that a Claude Code run has ended, and how to stop one, in `ORCHESTRATOR_PROMPT.md`.
+
+Changed
+- `event.py add agent.dispatched` needs `job`, `run` and `worktree`. End events need `job` and `run` (`--allow-incomplete` for the repair of old lines).
+- Run Recovery covers a lost event log, incomplete old lines and runs without a confirmed end. An uncertain run is never sent again.
+- Bulk searches stay with the coordinator unless the dispatch rules allow a handoff.
+
+Known limits
+- Not tested on macOS. On Linux the process check was tested with stand-ins, not with a real agent.
+- A program that ends while the check reads it can cause one needless refusal. Run the check again.
+- A claude, codex or node process whose command line cannot be read makes the check refuse. Run it with rights that can read the process, or wait until the process ends.
+- A run without an event, a table row, a run log and a visible process is not found.
+
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `RUNBOOK.md` belong to the project and are not touched: by hand, take over the paragraph on roles other than ORCHESTRATOR in "Before doing ANY work in this repo" and remove the older bullet on role bootstraps in step 1, the same in all three entry files. Compare `RUNBOOK.md` with the template's copy. Before the first dispatch, look for old `agent.dispatched` events without an end: they refuse a dispatch until the end is confirmed and recorded as "Run Recovery" describes. Rollback: `git revert` of the upgrade commit.
+
 ## 1.3.0 (2026-12-18)
 
 Shared memory for every agent is a requested framework feature (FD-0010). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. See `framework/MEMORY-SYSTEM.md` for design decisions.
