@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-![framework](https://img.shields.io/badge/framework-1.3.0-blue)
+![framework](https://img.shields.io/badge/framework-1.4.0-blue)
 ![python](https://img.shields.io/badge/python-3.8%2B%20stdlib-informational)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Gemini%20CLI%20%7C%20Ollama-lightgrey)
 

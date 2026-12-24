@@ -216,6 +216,41 @@ Each finding must include:
 - Must not convert uncertainty into fact.
 - Must not remove unresolved risks.
 
+## Dispatched Workers
+
+These rules apply to any agent started with a role other than ORCHESTRATOR,
+regardless of tool. A coordinator doing its own local verification or record
+keeping is outside this section. Follow stricter contract limits. A wider
+contract allows only the exceptions it names explicitly.
+
+- Skip the entry file's startup steps. Read only your contract (task file,
+  review request or verification request), your role prompt, what those
+  two name and any files in your assigned worktree needed for the assigned
+  work, even if unlisted. Unless the contract names them, do not read
+  STATE.md, CONTEXT.md, ASSIGNMENT.md, decision ledgers or memory entries
+  not listed for your role, including copies in your worktree. The same
+  restriction applies to private notes and other projects.
+- Run `memory.py show` for the listed IDs. If the contract leaves memory
+  commands unrestricted, you may also run `memory.py --help` and
+  `memory.py sources` and perform the error lookup in your role prompt.
+  That lookup is the only permitted search. Never run the user preference index.
+- Do not create another agent or hand work or input to one, including via
+  subagents, CLI, API or adapters for search, research or review. No contract
+  exception applies to this rule. Even if the contract names a downstream
+  recipient, stop at the handoff and report
+  the recipient, purpose and data needed to the coordinator. Do not start
+  the recipient or send it anything.
+- Execution, review and delegated verification each require separate
+  permission. An executor cannot serve as reviewer of its own work.
+- Send no contract, project or report content to a service other than the
+  one you run on unless the contract names that service.
+- Full authorization belongs to the coordinator. Never infer wider permission
+  from it, memory or earlier work.
+- On refusal, missing permission, missing required isolation or conflicting
+  instructions, stop that action. Do not seek the same result another way.
+  Report it to the coordinator in your role's report. Do not ask the owner
+  directly.
+
 ## Role Interaction
 
 | From | To | Contract |

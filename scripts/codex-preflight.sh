@@ -11,14 +11,13 @@
 #   - the worktree sits in an allowed location (scripts/collab/worktree_location.py)
 #   - the worktree has no uncommitted changes (an executor of a RESUMING task
 #     is the exception)
-#   - no row under "Active Runs" in STATE.md mentions the worktree
 #   - the output file is the allowed path for the role, and neither it nor the
 #     run's log exists yet (a second dispatch of the same run is refused)
 #
 # Usage: scripts/codex-preflight.sh <TASK-ID> <executor|reviewer> <worktree> <output-file>
 #   output: <repo>/.ai-collab/logs/<TASK-ID>-R<n>-<role>[-a<k>].last.md
 #   (-a<k> marks the k-th attempt of the same round after an interruption or retry)
-# Exit:  0 ready to dispatch, 1 a check failed, 2 usage error.
+# Exit:  0 technical checks passed (review scope before launch), 1 check failed, 2 usage error.
 set -uo pipefail
 
 if [ $# -ne 4 ]; then
@@ -124,15 +123,6 @@ if [ "$FOUND" = 1 ]; then
   fi
 fi
 
-# Active Runs in STATE.md.
-RUNS=$(awk '/^## Active Runs/{f=1; next} /^## /{f=0} f' .ai-collab/STATE.md 2>/dev/null \
-  | sed 's/<!--.*-->//' | awk '/<!--/{c=1} !c{print} /-->/{c=0}')
-RUNS_N=$(printf '%s' "$RUNS" | tr '\\' '/' )
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) RUNS_N=$(printf '%s' "$RUNS_N" | tr '[:upper:]' '[:lower:]') ;; esac
-if printf '%s' "$RUNS_N" | grep -qF -- "$WT_N"; then
-  fail "STATE.md Active Runs already has a run in this worktree (apply Run Recovery)"
-fi
-
 # Output path and duplicate-run guard.
 OUT_N=$(norm "$OUT_ARG")
 re_escape() { printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g'; }
@@ -156,5 +146,14 @@ if [ "$ERRORS" -gt 0 ]; then
   echo "codex-preflight: $ERRORS check(s) failed; do not dispatch."
   exit 1
 fi
-echo "codex-preflight: OK"
+# Only the trusted control checkout supplies the checker. Never launch a worker here.
+if [ ! -f scripts/collab/dispatch_check.py ]; then
+  echo "FAIL: scripts/collab/dispatch_check.py is missing; do not dispatch." >&2
+  exit 1
+fi
+if ! "$PY" -B scripts/collab/dispatch_check.py "$TASK" --source "$TOP" --target "$WT_ARG" --role "$ROLE" --preflight; then
+  echo "FAIL: resolve dispatch evidence before launch." >&2
+  exit 1
+fi
+echo "codex-preflight: OK (technical checks only; review authorization scope)"
 exit 0

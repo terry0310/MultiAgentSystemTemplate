@@ -7,6 +7,8 @@ for the job as a whole, and you do not decide when the job is done.
 
 ## Read First
 
+[Dispatched Workers](ROLES.md#dispatched-workers) applies before any entry file step.
+
 - Your task file in `.ai-collab/tasks/` (the path you were invoked with).
 - `.ai-collab/ROLES.md`, section EXECUTOR.
 - `.ai-collab/WORKTREES.md`, sections "Executor Worktree Responsibilities",
@@ -95,8 +97,8 @@ work, not to redo it.
   list each changed file in your report, and the orchestrator commits them.
 - Follow only the skills listed in your task file. Ignore other skills your
   tool happens to offer.
-- When a command fails in a way the contract did not foresee, look it up
-  before exploring: `python scripts/collab/memory.py recall --error "<the
+- For an unexpected command failure, if permitted, look it up before
+  exploring: `python scripts/collab/memory.py recall --error "<the
   message>"`. If you solve something another agent would otherwise have to
   solve again (a root cause, a fix that did not work, an environment trap),
   write it under `Memory Candidates` in your report; the orchestrator decides
@@ -156,7 +158,9 @@ commands, exact results.
 ## Reading a scoped contract
 
 Read only Shared plus Executor in Relevant Memory, once per ID.
-Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK.
+Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK
+only if both Dispatched Workers and the contract permit it (a contract
+limited to `memory.py show` does not).
 Return per-ID results to the dispatcher before dependent work. A missing
 hint is advisory. For required content pause the affected action until
 retrieval or documented confirmation from the authoritative source.

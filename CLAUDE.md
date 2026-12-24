@@ -9,14 +9,14 @@ included: `bash scripts/collab-lint.sh` fails when they differ.
 
 ## Before doing ANY work in this repo
 
+If started with a role other than ORCHESTRATOR, skip all numbered steps
+and "Memory before interaction". Read your role prompt and contract and
+follow [Dispatched Workers](.ai-collab/ROLES.md#dispatched-workers).
+
 1. Read `.ai-collab/STATE.md` to learn the current job, phase, and next expected action,
    then `.ai-collab/CONTEXT.md` for the compressed job digest. Do NOT bulk-read the
    rest of `.ai-collab/` — follow the Tiered Reading rules in `.ai-collab/README.md`
    and open detail files only when STATE/CONTEXT point you there.
-   - If you were started with a role bootstrap that names a role other than
-     ORCHESTRATOR (for example "You are the EXECUTOR for TASK-001"), do not run
-     Session Recovery, onboarding, or intake: go to step 2 and follow that
-     role's prompt contract.
    - If it shows an in-progress job, you are resuming interrupted work. Follow the
      Session Recovery procedure in `.ai-collab/ORCHESTRATOR_PROMPT.md` before acting.
    - If it shows `NO ACTIVE JOB` and the human has not yet stated a request,

@@ -13,6 +13,7 @@ This README is shipped by the framework. The project's entries, one file per ent
 
 - `memory.py location repo` or `memory.py location outside [--id <id>]` writes `.ai-collab/memory/location.json`; commit it, so every worktree and clone agrees. Without the file the location is `outside`.
 - The project id is the name of the main checkout's folder followed by the first commit of the repository (8 characters), for example `my-app-1a2b3c4d`. The commit tells projects apart, so every worktree and clone of one project uses the same folder with nothing to set up, two projects whose folders have the same name do not share one, and a project started from a copy of the template gets its own; the name is there so a person can tell the folders apart. A checkout that is renamed, or cloned under another name, keeps the folder the project already has. Give `--id` when that cannot work: no commit yet, a shallow clone, a fork that is a different project, or a history that will be rewritten.
+- The set-up script creates the project memory folder once the project has a first commit. On a second machine or for an older project with no folder, follow [Dispatch memory](#dispatch-memory) below before running `python scripts/collab/memory.py location --create` once. This creates the selected folder without changing the choice or any entries.
 - Changing the location moves nothing. `memory.py location` and `memory.py lint` report entry files left in the other place; move the files by hand.
 - Outside the repository an entry is not versioned and is not on your other machines. A sandboxed agent that cannot write outside its worktree names its candidates in its report, and the orchestrator adds them.
 - Entries kept in the repository are read by everyone who has it: no personal paths (`lint` warns), nothing about another project, nothing the person said in confidence.
@@ -220,11 +221,75 @@ A candidate changes nothing. Remembering a problem does not solve it; proposing 
 
 `memory.py import-claude --source <the tool's memory folder> --draft plan.json` lists every file with a proposed id, type and status. Review the plan: `migrate`, `merge` into another entry, or `exclude` with a reason; mark as `validated` only what has a human source or evidence; write a question under `confirm` for anything unsure. Then `memory.py import-claude --plan plan.json --apply --report <file>`. The source files are only read. Each entry records its source and the source's hash, so running the plan again adds nothing, and a source that changed later is reported instead of overwritten.
 
+## Dispatch memory
+
+The coordinator owns the `agent-dispatch` trigger. Keep this check separate
+from the task's Memory Triggers and the worker's Shared and role lists.
+Use the trusted control checkout, absolute paths and the actual recipient
+role. Keep coordinator lookups out of the worker's run environment and log.
+
+1. Check `memory.py sources` and run
+   `python -B scripts/collab/memory.py recall --role ORCHESTRATOR --trigger agent-dispatch`
+   with `--paths` for the contract's allowed paths when applicable. Read
+   applicable current entries locally with `memory.py show --layer <layer> <id>`.
+   Follow replacements to their effective ID. Never forward coordinator-only
+   IDs, private text or lookup output to the worker.
+2. Use **one** entry point before each attempt. For the Codex CLI executor
+   or reviewer binding, run `bash scripts/codex-preflight.sh <task> <role> <target> <output>`
+   with lowercase role. It invokes the common check from the control checkout.
+   If a retained older tool preflight lacks this step, keep its original
+   checks and run the common check directly as well. Never substitute a
+   direct call for a failed preflight. For all other bindings, including
+   CLI, API, subagent and adapter, run
+
+   ```text
+   python -B scripts/collab/dispatch_check.py <task> --source <control> --target <target> --role <role> --preflight --json
+   ```
+
+   Use `EXECUTOR`, `REVIEWER`, `VERIFIER` or `SCRIBE`. Omit `--target` only
+   when using the control checkout itself. Additional known references can
+   be checked with `--id`. Review the worker's assignment separately.
+   For executor, reviewer and verifier use `contract_check.py <task> --memory <role> --enforce`
+   before launch and add `--reads` before relying on results. Never use
+   the coordinator's lookups as evidence that a worker read its rules.
+3. Interpret the result together with the exit status before proceeding.
+
+| Exit or result | Coordinator action |
+| --- | --- |
+| 0, `consistent` | Compare the effective source, version and actual grant with this transfer. |
+| 0, `no_matching_entry` | Check current decisions and direct instructions. An empty match grants nothing. |
+| 0, `target_gap` | Only validated, required coordinator-only rules are missing there. Verify the source and its latest limits locally. Leave the target untouched. |
+| Nonzero | Stop the affected operation. Check source availability, identity, assignment, replacement links and differences. Correct the cause and repeat before launch. |
+
+On `user_layer: not_set_up`, tell the owner once per job that no user layer is
+in use. A lost folder looks the same as one never set up. This alone allows
+dispatch, but a missing entry listed under Shared or for the recipient stops it.
+
+`target_gap` with a nonzero exit also covers such a listed entry that the control
+checkout holds and the target lacks. Bring the entry file into the task branch
+and repeat the check.
+
+On `next: create_project_memory`, ask the owner whether this project had entries
+on this machine. Never create the folder without an answer. If it had entries,
+restore the folder first. If it had none, run
+`python scripts/collab/memory.py location --create` in the affected checkout.
+Repeat the check after restoration or creation. When `COLLAB_PROJECT_MEMORY`
+names a missing folder, `next` stays `resolve_evidence`. Check the setting first.
+
+If the checker is unavailable or the CLI is old, distinguish unsupported
+commands, disabled stores and unreadable sources from an empty search.
+Use supported lookup commands and the original evidence to investigate.
+Never repair a gap by creating an identity, copying grants, changing Git
+trust or selecting the more permissive version. Escalate unresolved gaps.
+A role filter, tag, version match or technical exit code cannot establish
+authority. Return to [Dispatch Rules](../ORCHESTRATOR_PROMPT.md#dispatch-rules)
+for the scope decision.
+
 ## Review the assignment before dispatch
 
 When AC2 requires a persistence and reopen test, write
 `- persist-reopen: AC2` under `Memory Triggers`. Both task recall and the
-dispatch check read that declaration. Additional `--trigger` arguments
+worker contract check read that declaration. Additional `--trigger` arguments
 supplement task recall. Record positive actions in the contract before
 dispatch so the checker sees them too.
 A prohibition on schema changes alone supplies no trigger. Use --role

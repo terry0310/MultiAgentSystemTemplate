@@ -401,11 +401,11 @@ def collect_codex(root: Path, since, until, logdir=None) -> dict:
 # event, and a stop counts once per run (events.needs_clarification counts every event that carries the words:
 # 17 for the pilot's stops after the trial, where the executor's report.ready and the exit event both say it).
 RUN_START_TYPES = {"agent.dispatched", "task.dispatched", "executor.started"}
-RUN_END_TYPES = {"agent.exited", "agent.completed", "agent.failed"}
+RUN_END_TYPES = {"agent.exited", "agent.completed", "agent.failed", "agent.not_started"}
 RUN_REPORT_TYPES = {"report.ready", "task.blocked"}  # written by the executor inside its own run
 RUN_STATUS_RE = re.compile(r"\b(NEEDS_CLARIFICATION|REPORT_READY|BLOCKED)\b")
 RUN_OUTCOME = {"NEEDS_CLARIFICATION": "stop", "REPORT_READY": "ready", "BLOCKED": "blocked"}
-RUN_KINDS = ("stop", "first_implementation", "rework", "blocked", "failed", "unknown", "open")
+RUN_KINDS = ("stop", "first_implementation", "rework", "blocked", "failed", "unknown", "open", "not_started")
 RUN_REPORT_SLACK = dt.timedelta(minutes=2)  # the executor's last event may land just after the exit event's time
 
 
@@ -481,7 +481,9 @@ def executor_runs(root: Path) -> list:
         if status is None:
             status, how = _stated_status(own)
             source = "report-" + how if status else None
-        if status:
+        if exits and all((e.get("type") or e.get("event")) == "agent.not_started" for e in exits):
+            outcome, source = "not_started", None
+        elif status:
             outcome = RUN_OUTCOME[status]
         else:
             outcome = ("failed" if any(str(e.get("type")) == "agent.failed" for e in exits)

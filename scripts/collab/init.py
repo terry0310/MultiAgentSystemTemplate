@@ -343,6 +343,10 @@ def memory_step(rep: Report, project: Path) -> None:
     rep.ok(f"project entries: {place} ({kind}){chosen}")
     if info["problem"]:
         rep.note(info["problem"])
+    elif not info["dir"].exists():
+        rep.do(f"{place}: created")
+        if rep.apply:
+            info["dir"].mkdir(parents=True, exist_ok=True)
 
 
 def points_to_user_layer(text: str) -> bool:

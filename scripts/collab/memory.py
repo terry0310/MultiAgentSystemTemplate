@@ -1331,6 +1331,17 @@ def cmd_location(args, root: Path) -> int:
     print(f"project  {where}\n         {kind}{chosen}" + (f"\n         project id {info['id']}" if info["id"] else ""))
     if info["problem"]:
         print(f"         PROBLEM: {info['problem']}")
+    elif args.create:
+        folder = info["dir"]
+        if folder.is_dir():
+            print("         found project memory folder")
+        else:
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                print("         created project memory folder")
+            except OSError as e:
+                info["problem"] = f"the project memory folder cannot be created ({e.strerror})"
+                print(f"         PROBLEM: {info['problem']}")
     print(f"user     {user_dir().as_posix() if user_dir() else 'disabled'}")
     print(f"framework {(C.config_dir(root) / 'LESSONS.md').as_posix()}")
     if (C.collab_dir(root) / "MEMORY.md").exists():
@@ -1949,6 +1960,7 @@ def main(argv=None) -> int:
         parser.add_argument("--layer", choices=("project", "user", "framework"))
 
     lo = sub.add_parser("location")
+    lo.add_argument("--create", action="store_true", help="create the selected project memory folder if missing")
     lo.add_argument("where", nargs="?", choices=LOCATIONS)
     lo.add_argument("--id", help="a fixed project id for the outside folder (default: the name of the main checkout and the first commit)")
 

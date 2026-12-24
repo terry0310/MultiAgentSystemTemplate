@@ -5,7 +5,7 @@
     "assignment.updated", "phase.changed", "state.reconciled", "note",
     "task.created", "task.updated", "task.assigned", "task.started", "task.round_started", "task.resumed", "task.blocked", "task.done", "task.merged",
     "worktree.created", "worktree.removed", "files.modified",
-    "agent.dispatched", "agent.exited", "agent.failed", "agent.retry", "agent.denied",
+    "agent.dispatched", "agent.exited", "agent.failed", "agent.not_started", "agent.retry", "agent.denied",
     "test.started", "test.passed", "test.failed", "test.skipped", "test.not_run",
     "report.ready",
     "review.requested", "review.started", "review.ready", "review.passed", "review.arbitrated",

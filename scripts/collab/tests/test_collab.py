@@ -74,6 +74,59 @@ class EventTests(unittest.TestCase):
     def tearDown(self):
         self.td.cleanup()
 
+    def denial(self, *args, code=0):
+        p = subprocess.run([sys.executable, "-B", str(COLLAB / "event.py"), "denial",
+                            "--job", "JOB-1", *args], cwd=self.root, capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, code, p.stderr)
+        if code == 0:
+            return json.loads(p.stdout)
+
+    def test_denial_causes_give_distinct_actions_without_guessing(self):
+        for cause, keyword in (("authorization", "missing"), ("platform", "existing"),
+                               ("sandbox", "path"), ("agent_tool", "profile"),
+                               ("guard_timeout", "timeout"), ("guard_block", "rule"),
+                               ("syntax", "syntax"), ("task_scope", "round"), ("unknown", "evidence")):
+            with self.subTest(cause=cause):
+                row = self.denial(cause)
+                self.assertEqual(row["type"], "decision.recorded")
+                self.assertEqual(row["cause"], cause)
+                self.assertIn(keyword, row["summary"].lower())
+                for field in ("stage", "started", "transferred", "side_effects"):
+                    self.assertEqual(row[field], "unknown")
+
+    def test_denial_after_success_keeps_attempts_and_effects_separate(self):
+        path = self.root / ".ai-collab/events.ndjson"
+        first = event.build_event(self.root, "agent.exited", "success", "ORCHESTRATOR",
+                                  "TASK-001", "JOB-1", 1, {"run": "first", "exit_code": 0})
+        event.append(path, first)
+        ids = ["--task", "TASK-001", "--round", "1", "--role", "VERIFIER", "--agent", "example"]
+        row = self.denial("platform", *ids, "--run", "second", "--stage", "prelaunch", "--started", "no",
+                          "--transferred", "no", "--side-effects", "unknown")
+        self.assertEqual(row["type"], "agent.denied")
+        self.assertEqual((row["run"], row["role"], row["agent"]), ("second", "VERIFIER", "example"))
+        self.assertEqual((row["started"], row["transferred"], row["side_effects"]), ("no", "no", "unknown"))
+        live = self.denial("agent_tool", *ids, "--run", "third", "--stage", "execution",
+                           "--started", "yes", "--transferred", "unknown", "--side-effects", "yes")
+        self.assertEqual((row["stage"], live["stage"]), ("prelaunch", "execution"))
+        self.assertEqual((live["started"], live["transferred"], live["side_effects"]), ("yes", "unknown", "yes"))
+        self.assertEqual([json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()],
+                         [first, row, live])
+        self.assertEqual(event.check(self.root, path)["anomalies"], 0)
+
+    def test_invalid_denial_never_appends(self):
+        path = self.root / ".ai-collab/events.ndjson"
+        event.append(path, event.build_event(self.root, "agent.denied", "legacy", "ORCHESTRATOR"))
+        before = path.read_bytes()
+        for args in (("other",), ("platform", "--run", "missing-role"), ("syntax", "--round", "0"),
+                     ("sandbox", "--task", "private/path"), ("unknown", "--transferred", "maybe"),
+                     ("unknown", "--set", "raw=PRIVATE-CONTENT"), ("agent_tool", "--role", "EXECUTOR"),
+                     ("platform", "--stage", "prelaunch", "--started", "yes"),
+                     ("agent_tool", "--stage", "execution", "--started", "no")):
+            with self.subTest(args=args):
+                self.denial(*args, code=2)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(event.check(self.root, path)["anomalies"], 0)
+
     def test_alias_is_canonicalised(self):
         ev = event.build_event(self.root, "merge.done", "merged", "ORCHESTRATOR")
         self.assertEqual(ev["type"], "task.merged")
@@ -120,6 +173,51 @@ class EventTests(unittest.TestCase):
         res = event.check(self.root, path)
         self.assertEqual((res["tool_written"], res["hand_written"], res["lines_since_mark"]), (2, [3, 4], 4))
         self.assertEqual(res["anomalies"], 1)  # the unparseable line only: a hand-written line is not an anomaly
+
+    def test_add_run_fields(self):
+        import contextlib
+        import io
+        path = self.root / ".ai-collab" / "events.ndjson"
+        path.touch()
+        for kind in ("agent.dispatched", "agent.exited", "agent.failed", "agent.not_started", "agent.completed"):
+            for fields, missing in ((["--job", "j", "--set", "run=r"], ()),
+                                    (["--set", "run=r"], ("job",)), (["--job", "j"], ("run",)),
+                                    (["--job", " ", "--set", "run=r"], ("job",)),
+                                    (["--job", "j", "--set", "run= "], ("run",)),
+                                    ([], ("job", "run")),
+                                    (["--allow-incomplete"], ("job", "run") if kind == "agent.dispatched" else ())):
+                with self.subTest(kind=kind, fields=fields), mock.patch.object(C, "repo_root", return_value=self.root), \
+                        contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
+                    before = path.read_bytes()
+                    if kind == "agent.dispatched":
+                        fields = [*fields, "--set", "worktree=worker"]
+                    code = event.main(["add", kind, "test", "--file", str(path), *fields])
+                    self.assertEqual(code, 2 if missing else 0)
+                    if missing:
+                        for field in missing:
+                            self.assertIn(field, err.getvalue())
+                        self.assertEqual(path.read_bytes(), before)
+                    else:
+                        self.assertEqual(len(path.read_bytes().splitlines()), len(before.splitlines()) + 1)
+
+    def test_add_start_worktree(self):
+        import contextlib
+        import io
+        path = self.root / ".ai-collab" / "events.ndjson"
+        path.touch()
+        with mock.patch.object(C, "repo_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()):
+            for kind in ("agent.dispatched", "task.dispatched"):
+                args = ["add", kind, "test", "--file", str(path), "--job", "j", "--set", "run=r"]
+                for fields in ([], ["--set", "worktree= \t"], ["--allow-incomplete"]):
+                    with self.subTest(kind=kind, fields=fields), contextlib.redirect_stderr(io.StringIO()) as err:
+                        before = path.read_bytes()
+                        self.assertEqual(event.main(args + fields), 2)
+                        self.assertIn("worktree", err.getvalue())
+                        self.assertEqual(path.read_bytes(), before)
+                self.assertEqual(event.main(args + ["--set", "worktree=worker"]), 0)
+                start = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+                self.assertEqual((start["type"], start["worktree"]), ("agent.dispatched", "worker"))
+                self.assertEqual(event.main(["add", "agent.exited", *args[2:]]), 0)
 
     def test_strict_fails_on_hand_written_lines_alone(self):
         import contextlib
@@ -175,9 +273,10 @@ class EventTests(unittest.TestCase):
         path = self.root / ".ai-collab" / "events.ndjson"
         with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()), \
                 mock.patch.object(C, "repo_root", return_value=self.root):
-            refused = event.main(["add", "agent.exited", "NEEDS_CLARIFICATION", "--file", str(path)])
+            refused = event.main(["add", "agent.exited", "NEEDS_CLARIFICATION", "--file", str(path),
+                                  "--job", "j", "--set", "run=r"])
             ok = event.main(["add", "agent.exited", "NEEDS_CLARIFICATION", "--file", str(path),
-                             "--set", "status=NEEDS_CLARIFICATION", "--set", "reason=spec"])
+                             "--job", "j", "--set", "run=r", "--set", "status=NEEDS_CLARIFICATION", "--set", "reason=spec"])
         self.assertEqual((refused, ok), (2, 0))
         self.assertIn("--set reason=<scope|spec|other>", err.getvalue())
         self.assertEqual(len(path.read_text(encoding="utf-8").splitlines()), 1)  # the refused event was not written
@@ -1374,6 +1473,45 @@ class ExecutorRunKindTests(unittest.TestCase):
             (logs / f"{run}.jsonl").write_text(json.dumps({"type": "turn.completed", "usage": {
                 "input_tokens": tokens, "cached_input_tokens": tokens // 2, "output_tokens": 10}}) + "\n", encoding="utf-8")
         return root
+
+    def test_confirmed_non_start(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._project(td)
+            path = root / ".ai-collab" / "events.ndjson"
+            start = dict(type="agent.dispatched", task="TASK-001", role="EXECUTOR", run="r", job="j",
+                         ts="2026-12-02T10:00:00+08:00")
+            for kind, expected in (("agent.not_started", "not_started"), ("agent.exited", "unknown")):
+                end = dict(start, type=kind)
+                path.write_text(json.dumps(start) + "\n" + json.dumps(end) + "\n", encoding="utf-8")
+                runs = metrics.collect_executor_runs(root, None, None)
+                self.assertEqual(runs["per_run"][0]["kind"], expected)
+                counts = runs["by_kind"]
+                self.assertEqual(counts[expected], 1)
+                self.assertEqual(counts["first_implementation"], 0)
+                self.assertEqual(counts["rework"], 0)
+
+    def test_legacy_run_events(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._project(td)
+            path = root / ".ai-collab" / "events.ndjson"
+            start = dict(event="agent.dispatched", task="TASK-001", role="EXECUTOR", run="r", job="j")
+            for event, kind in (("agent.exited", "first_implementation"), ("agent.not_started", "not_started")):
+                end = dict(start, event=event)
+                if event == "agent.exited":
+                    end["status"] = "REPORT_READY"
+                path.write_text(json.dumps(start) + "\n" + json.dumps(end) + "\n", encoding="utf-8")
+                self.assertEqual(metrics.executor_runs(root)[0]["kind"], kind)
+
+    def test_exit_with_non_start(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._project(td)
+            path = root / ".ai-collab" / "events.ndjson"
+            start = dict(type="agent.dispatched", task="TASK-001", role="EXECUTOR", run="r", job="j")
+            end = dict(start, type="agent.exited", status="REPORT_READY")
+            non_start = dict(start, type="agent.not_started")
+            for events in ((start, end), (start, non_start, end), (start, end, non_start)):
+                path.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
+                self.assertEqual(metrics.executor_runs(root)[0]["kind"], "first_implementation")
 
     def test_kinds_stops_and_tokens(self):
         with tempfile.TemporaryDirectory() as td:
