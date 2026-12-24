@@ -80,7 +80,8 @@ Your chat memory is disposable; the files and the git history are the memory.
    - `git worktree list` against `WORKTREES.md`.
    - `git branch --list 'agent/*'` against registered task branches.
    - `git log --oneline -5` for recent collab commits.
-   - Every row under `Active Runs` in `STATE.md`: apply "Run Recovery" below
+   - Every run without an end in `events.ndjson` and every row under
+     `Active Runs` in `STATE.md`: apply "Run Recovery" below
      before dispatching anything new.
 4. If declared state and actual state disagree, the repository wins.
    Update `STATE.md`, `BOARD.md`, and `WORKTREES.md` to match reality, append a
@@ -116,9 +117,11 @@ per turn — see `README.md` "Tiered Reading"). Therefore:
 
 - Batch independent tool operations (state edits, file reads, checks) into a
   single turn instead of one-at-a-time round trips.
-- Delegate bulk exploration, wide searches, and archive digs to a subagent
-  that returns conclusions only; do not pull raw file dumps into this
-  session (binding per `RUNBOOK.md`).
+- For bulk exploration, wide searches or archive digs, stay local unless
+  [Dispatch Rules](#dispatch-rules) permit delegation. Under a ban, create
+  no agent, copy no delivery inputs and send nothing, even for parallel
+  research. If delegation is barred and local work within scope is
+  impossible, stop. Keep only conclusions in this session.
 - A phase transition with committed state is a natural SESSION boundary:
   prefer ending the session there and letting the next one recover via
   Session Recovery (Tier 0) over continuing a single very long session.
@@ -229,9 +232,15 @@ per turn — see `README.md` "Tiered Reading"). Therefore:
   commits, diff changes, or events for 24 hours (or the human owner reports the
   session died), treat it as stale. Inspect the worktree with
   `git -C <worktree> status --short` and `git -C <worktree> log --oneline -5`,
-  then decide: resume with the same agent, reassign, or cancel. For resume or
-  reassign, set the task file status to `RESUMING` and dispatch the executor
-  with its prompt contract plus the task file path as usual; the executor then
+  then decide: resume with the same agent, reassign, or cancel. Cancelling a task
+  does not stop a live process. Follow the still running row in
+  [Run Recovery](#run-recovery). For resume or
+  reassign, preserve the worktree and reconcile the prior attempt under
+  [Run Recovery](#run-recovery). Inactivity proves neither non-start nor
+  absence of transfer. Stop on uncertainty or exhausted allowance. Set
+  `RESUMING` for an eligible continuation and apply [Dispatch Rules](#dispatch-rules)
+  to the actual executor with a new run ID and one common preflight.
+  Send the prompt contract and task reference only when covered. The executor
   follows the Resume Procedure in `EXECUTOR_PROMPT.md` to recover the partial
   work in the worktree. Never clean, reset, or recreate the worktree of an
   interrupted task before that procedure has run. Record the ruling in
@@ -270,33 +279,142 @@ and, after the reply, `event.py add human.answered "Q<n>" --set q=<n> --set choi
 
 ## Dispatch Rules
 
-A dispatched agent is a separate process that can outlive this session.
-These rules keep every run recorded, bounded, and impossible to start twice.
+### Before launch or transfer
+
+Every coordinator applies these rules before creating an agent, copying
+inputs for delivery or exposing context. Include same-session agents,
+separate sessions, CLI, API and adapters across providers, even for research,
+parallel exploration, review, delegated verification or scribing. Ordinary
+local checks without a handoff stay local.
+
+1. Check current prohibitions first. Stop prohibited actions without asking
+   again or running preflight. Check active runs and unresolved attempts
+   under [Run Recovery](#run-recovery) before proceeding. Confirm project,
+   job, task, round, attempt, work and role. Verify unknown tool behavior
+   locally before use, including automatic attachments, inherited context,
+   accessible files, receiving service and output destinations. Stop if
+   behavior remains unknown. Keep platform and file permissions separate
+   from owner authority.
+2. Follow [Dispatch memory](memory/README.md#dispatch-memory) in the trusted
+   control checkout. Read the current coordinator rules locally. Run the
+   common preflight exactly once for this attempt, directly or through
+   the applicable tool preflight. A project-local runbook may predate it.
+3. Check authority for the work, delegation to this role and recipient,
+   and transfer of these inputs separately. One owner decision can cover
+   all three. Apply current instructions and original decisions, including
+   plain text. Optional summaries retain a safe source reference, work,
+   role, tool, recipient, purpose, minimum data, exclusions, expiry, rounds,
+   counts and downstream limits. Omissions, memory and past success grant
+   nothing. Apply [Authorization modes](#authorization-modes) before asking
+   about gaps. No onward delegation unless explicitly allowed for a named
+   recipient within the remaining scope and limits. The coordinator alone
+   makes a permitted downstream handoff under these Dispatch Rules, within
+   the remaining scope and counts.
+   Stop on conflict, revocation, expiry, exhausted counts, unknown destination
+   or inability to isolate excluded data. Check changes to work, role, tool,
+   recipient, purpose and data independently. Check other valid grants
+   before asking only about missing coverage. Recheck on retry,
+   resume, reassignment, round, checkout or session change, coordinator
+   handoff and compaction. Carry limits forward and reuse covered authority
+   without asking again.
+4. Complete the worker's own role checks and tool-specific checks. Recheck
+   if the contract, evidence or scope changed. Only then snapshot worker
+   IDs, record the run and follow [Approval request before transfer](#approval-request-before-transfer)
+   under the existing permission profile. A successful check never grants permission.
+
+### Approval request before transfer
+
+For every coordinator, bind the scope review to the actual operation.
+Before starting the worker or exposing inputs, identify what the approval
+reviewer can see. If the host offers a reviewer-visible reason, put a
+minimal summary there **on the launch or transfer request itself**. A
+worker prompt, task file, local log or earlier preflight cannot do this.
+
+- After the checks above, complete the local `approval_template` for this
+  attempt. Use the same fields manually on older tools. Identify the
+  project, job, task, round, attempt, role, actual tool, receiving service,
+  purpose, minimum data categories, exclusions and applicable limits.
+  Cite the direct owner decision by a safe reference and say whether it
+  is existing or newly given. Never present prior approval as fresh consent.
+- Compare the summary with the actual arguments, attachments, accessible
+  context and effective permissions. If they differ, stop and recheck.
+  A template can appear even when evidence is missing. Resolve gaps first.
+  An execution grant alone cannot establish review or verification scope.
+- Use only safe labels. Keep raw decisions, coordinator memory, private
+  paths, secrets and diagnostic output out of the summary. Never embed it
+  in a command, environment variable, worker prompt or log to reach a reviewer.
+- For a short field, compress without dropping material limits. If no
+  suitable field exists, use the host's supported pre-action review flow.
+  If required evidence cannot be presented safely, stop before transfer
+  and report that limitation. Where no platform review is required, apply
+  the same checks locally without creating a new approval requirement.
+
+Rebuild the summary on every permitted retry or handoff. Platform approval
+is separate and never guaranteed. The [runbook](RUNBOOK.md) may
+include placement examples. Apply these rules even if a retained runbook
+does not include them.
+
+### Run lifecycle
+
+Separate processes can outlive this session. Keep each run recorded and bounded.
 
 - Dispatch each role with its profile from `RUNBOOK.md` "Agent Permission
   Profiles". Never raise a sandbox or approval setting to get past a denial;
-  a task that needs more goes to the human owner first.
-- Run the pre-dispatch check (bound in `RUNBOOK.md`) and dispatch only when it
-  passes: the task file exists, the worktree is registered and is not the main
-  worktree, the branch matches, no other run is active in that worktree, and
-  the output path is an allowed one that does not exist yet.
+  for additional permissions follow [Authorization modes](#authorization-modes).
+- For linked task checkouts the common preflight checks the task file for
+  every tool. It refuses an unreadable or damaged event log, a recorded
+  run in the target, a path or branch
+  that does not match the task registration, and uncommitted changes
+  (except for an executor resuming a task with Status `RESUMING`). The
+  Codex executor and reviewer wrapper also checks for an unused output path.
+  Where the tool has no wrapper, the coordinator checks that any output
+  path is unused before dispatch. A recorded run is an open
+  `agent.dispatched` start in `events.ndjson`. An end (`agent.exited`,
+  `agent.completed`, `agent.failed` or `agent.not_started`) closes a prior
+  start with the same `job` and `run`. Null and blank values count as absent.
+  For starts without `run`, count starts and matching ends separately for
+  each `job` value, including an absent job. All starts in a group stay open
+  until as many matching ends as starts have followed. Then reset the counts.
+  Ignore ends with no prior open start.
+  If the log contains any start, even a closed one, judge runs by events
+  alone. If the log is missing or readable but contains no start, check
+  the entire source checkout. Any of the following gives `active_run`:
+  - Any source `Active Runs` table row except a header (a cell reads
+    `Worktree`), a separator or a row with only blanks, `-` or `None`.
+  - An unfinished last turn in any source `logs/TASK-<digits>-R*.jsonl`.
+  - A local claude, codex or node command line outside preflight's ancestry
+    naming the target path, the checked task ID or a worktree path in
+    column four of the source `WORKTREES.md`. Resolve relative paths from
+    the source. Exclude the source itself and unresolvable registrations.
+    Another task ID alone does not count.
+
+  An unreadable process list gives `process_list_unavailable`. Other
+  inaccessible evidence or a missing state file or section gives
+  `event_log_unreadable`. An absent run log folder is empty. With no match,
+  continue the other checks with `event_log=missing_no_run_found` for an
+  absent log or `event_log=no_start_no_run_found` for a log without starts. For a handoff
+  inside the control checkout it checks no recorded runs. The coordinator
+  reconciles those attempts under [Run Recovery](#run-recovery).
 - The sentence that starts the agent, whatever its role, ends with: "Read the
   skills and memory entries the task file lists." A verifier or reviewer that
   is only pointed at its prompt file tends to leave them unread.
 - Before the first dispatch into a new checkout (a task worktree, a trial
   checkout), list the git-ignored local data it lacks: `python
   scripts/collab/ignored_diff.py --target <worktree>` (source: the main
-  worktree). Copy what the task needs, such as generated data or a machine
-  config; never commit it, and ask the human owner before copying secrets.
-  Do not assume an ignored file is unneeded; check what the task runs.
-- Write ahead: add the run to `Active Runs` in `STATE.md` and append an
-  `agent.dispatched` event (run id, role, task, round, sandbox, worktree, log
-  path) BEFORE starting the process.
+  worktree). Check what the task runs. Include only necessary copies in
+  this attempt's scope and approval checks before copying. Never commit
+  ignored inputs. Require explicit owner approval for secrets.
+- Write ahead on every attempt, including retries. After the common
+  preflight passes and before starting the process, add the run to
+  `Active Runs` in `STATE.md` and append an `agent.dispatched` event
+  (job, run id, role, task, round, sandbox, worktree as written in
+  `WORKTREES.md`, log path).
 - One active run per worktree. A reviewer may read a worktree only while no
   executor run is active in it.
 - When the run ends, append `agent.exited` (exit code, duration, session id
   if the tool reports one, output path), remove the `Active Runs` row, and
-  collect the outputs. For an executor run, copy the report's `Status` into
+  collect the outputs. Every end event must use the same `job` and `run` as
+  the dispatch. For an executor run, copy the report's `Status` into
   the event with `--set run=<run id> --set status=<Status>`; when it is
   `NEEDS_CLARIFICATION`, also `--set reason=<scope|spec|other>` from the
   report's `Stop Reason` (`event.py` refuses the event without it). If you
@@ -315,29 +433,170 @@ These rules keep every run recorded, bounded, and impossible to start twice.
   events (`TASK-XXX: <summary>`). Do not commit a file outside Allowed Files;
   treat it as a scope finding.
 
+### Authorization modes
+
+Neither mode covers a changed purpose outside the named work or its limits.
+
+**Stop and ask** is the default. If an action is blocked or lacks authority,
+stop that action, report it and ask the owner how to proceed.
+
+**Full authorization** applies only when the owner explicitly grants it for
+one named piece of work, such as a job or task. Ask if the work is unclear.
+Memory, silence, general approval and past success never confer it. Record
+the owner decision with the work, recipients, data and limits. Before work
+starts, list all expected permissions, recipients, data categories and launch
+counts in one request. The owner opens permissions. In either mode,
+never edit your own permissions.
+
+Within that work and its limits, continue without asking, including on
+permitted retries and later rounds. If the list missed a need, record it
+and report it at the end. The omission alone does not require a question.
+Still ask before deleting anything outside the owner's deletion rule,
+sending data to a recipient the owner has not approved or taking an
+irreversible action, including a push or publication.
+
+Ask the owner about findings that require a product, scope or risk decision.
+Routine choices within the named work do not count as such decisions.
+
+Current bans, all [Fix Loop](#fix-loop) limits (including task round limits)
+and the owner instruction required to stop
+a specific live run under [Run Recovery](#run-recovery) still apply. Even
+after permissions are opened, stop on refusal and follow
+[Permission Denials](#permission-denials), including its ban on reaching
+the same effect another way. Full authorization ends on
+completion, expiry or revocation and never carries over to other work.
+
 ## Run Recovery
 
-Use this for every `Active Runs` row found at session start, and for any run
-that ends without the expected output.
+Reconcile each active or unresolved attempt, even without a row or output.
+Account separately for launch, service requests, transfers, side effects
+and remaining allowance under each limit. A non-start can still consume
+requests or expose data. On confirmed non-start append `agent.not_started` and
+remove the pending row without recording an exit. Write an end event only
+after confirming exit or non-start. Wanting preflight to pass never
+substitutes for confirmation. You may record a confirmed exit even if
+doing so lets preflight pass. Keep an unknown
+start pending. Creation of the run's
+output file, the tool's first log line or a matching process confirms start.
+Host confirmation that nothing launched establishes non-start. Inactivity
+or a missing process alone settles neither. A harness exit notification,
+even after a timeout, shows only that the harness shell ended. For a known
+start, use only the tool's exit check when one exists. Use the
+[Codex run id in the output path](RUNBOOK.md#codex-cli-binding) or the
+[Claude Code bootstrap](#stopping-a-claude-code-run) (never its
+log path). While any match remains, use the still running row and dispatch
+nothing. For a tool without an exit check, a subagent or API call
+has ended when its own final result or terminal status reaches the
+coordinator. Otherwise, including for any other CLI without a check, exit is
+unconfirmed. Dispatch nothing and report to the owner. Only the owner's
+confirmation of exit for that specific run, recorded in the job's files,
+releases it. Never resend on uncertainty. Inactivity or a missing
+process alone proves neither turn completion nor absence of transfer.
+For a confirmed exit without a terminal event, classify an external stop by
+the coordinator, a person or another tool as a kill. Without evidence of
+an external stop, classify it as a crash, including when the worker tool
+aborts on its own. Apply the "Confirmed exit without output" row for the worktree and Retries below.
+
+After a `missing_no_run_found` or `no_start_no_run_found` pass, the
+coordinator may dispatch within authorization in either case below.
+If the log is missing, the next event creates it.
+
+- If the log was missing or Git holds lines absent from the current log,
+  tell the owner that entries were lost. Prepend only the missing lines
+  from Git to the current log. Never replace the log or duplicate a line.
+  Before the next dispatch, compare the resulting log with Active Runs,
+  run logs and reports. Append a start for every missing attempt whose
+  end is unconfirmed.
+- Otherwise, as in a new project before its first dispatch, no entries
+  were lost. Do not report a loss or add recovery lines.
+
+On `active_run`, reconcile the attempt below. On `event_log_unreadable`,
+repair the evidence before retrying. For a missing log, follow the
+recovery steps above. On `process_list_unavailable`, make PowerShell
+available on Windows or provide readable `/proc` or working `ps` on
+other systems, then check again. Never add events to bypass this error.
+
+If old evidence such as an unfinished log from a stopped run keeps
+blocking dispatch when the event log has no start, confirm exit for
+every attempt found. Before checking again, use `event.py add` to record
+each attempt with a complete `agent.dispatched` start including `job`,
+`run` and `worktree`, then a complete end with the same `job` and `run`.
+Record all attempts before retrying because the first start makes
+preflight rely on events alone.
+
+Never change or delete an old line. Under [Run lifecycle](#run-lifecycle),
+an incomplete end counts toward closing one prior start with the same
+fields, regardless of which attempt it was meant for. Before repairing
+the log, check for another unresolved start with those fields. For each
+such attempt, append a start with a complete `job` and `run` and record
+its end when exit is confirmed.
+
+Only after confirming exit or non-start, repair a complete start with an
+incomplete end by appending a complete end with the original `job` and
+`run`. For each start missing `job` or `run` that still needs an end, append
+one matching end with `event.py add` and `--allow-incomplete`, supplying
+only the identifiers present on the start.
 
 | What you find | Action |
 | --- | --- |
-| The process is still running (match its command line, which contains the run's log path) | Wait for it; do not dispatch again. |
-| The process is gone and the run is complete (non-empty output and a finished turn in its log; an output file alone proves nothing, it is created at start) | Collect it and append `agent.exited` (reconciled). |
-| The process is gone, no output, but the worktree changed | Set the task to `RESUMING`; commit the partial work as `TASK-XXX: wip checkpoint (recovered)` if the executor could not; re-dispatch, which follows the executor Resume Procedure. |
-| The process is gone, no output, nothing changed | Retry if the failure looks transient (see below). |
+| The process is still running (use the exit check for the tool, such as the [Codex run id in the output path](RUNBOOK.md#codex-cli-binding) or the [Claude Code bootstrap](#stopping-a-claude-code-run), never the Claude Code log path) | Dispatch nothing. For a row from another job, tell the owner and wait. Stop only a run this job recorded in Active Runs or an `agent.dispatched` event and only on the owner's instruction for that specific run. The instruction counts whether the current session received it directly or an earlier coordinator session recorded it in the job's files. On that instruction for this job's recorded run, follow the stop procedure for [Codex](RUNBOOK.md#codex-cli-binding) or [Claude Code](#stopping-a-claude-code-run), or the applicable tool procedure, then check for exit as above. Otherwise wait and report to the owner. A harness timeout, elapsed time or a quiet log never authorizes a stop. Whenever you report to the owner while waiting, say the run is still running, how long it has run and when its log last changed. |
+| The process is gone and the run is complete (non-empty output and a finished turn in its log; creation of the output file confirms only start) | Collect it and append `agent.exited` (reconciled). |
+| Confirmed exit without output, worktree changed | Record the exit, preserve the worktree and checkpoint partial work as `TASK-XXX: wip checkpoint (recovered)` if the executor could not. After either a crash or a kill, an authorized continuation uses `RESUMING`, the first Retries bullet and the executor Resume Procedure. The transient failure list and per-round retry count do not apply to this continuation. |
+| Confirmed exit without output, nothing changed | Record the exit. Check [Permission Denials](#permission-denials) first. After a kill, set the task to `BLOCKED` and tell the human owner. A kill is never transient or automatically retried. For a crash or other confirmed transient failure, apply the transient retry rules below. |
 | The log shows a usage limit, authentication, permission, or configuration error | Set the task to `BLOCKED` and tell the human owner; do not retry. |
 
 Retries:
 
-- Only transient failures (network errors, server errors, a crash with no
-  output) are retried: at most 2 retries per round, waiting about 1 minute and
-  then 5 minutes. Record each one as an `agent.retry` event.
+- Stop on unresolved attempts or exhausted allowance. For each permitted
+  continuation use a new run ID and repeat [Dispatch Rules](#dispatch-rules)
+  with one common preflight. No session change resets limits or overrides a denial.
+- Apply the transient list only once start, transfer and effects are resolved.
+  A log showing session start confirms transfer as sent. If a started run
+  exits with no evidence of what was sent (for example, an empty log),
+  transfer remains unknown even if the worktree changed. A change alone
+  does not show what was sent. Hold the attempt, do not resend and tell the
+  human owner. Resolve it with tool or service evidence or the owner's decision.
+- Only transient failures (network errors, server errors, a crash with an
+  unchanged worktree and no output) are retried: at most 2 retries per
+  round, waiting about 1 minute and then 5 minutes. Record each one as an `agent.retry` event.
 - A permission denial, a sandbox denial, `NEEDS_CLARIFICATION`, or a repeated
   identical error is never retried automatically.
 - Usage limits: the state stays in files and the job waits. Do not schedule
   an automatic restart; the next session resumes through Session Recovery
   once the human owner starts it.
+
+### Stopping a Claude Code run
+
+For a worker started as a separate `claude -p` process, only the still running
+row in [Run Recovery](#run-recovery) authorizes a stop.
+
+1. A shell redirect does not appear in the worker's command line, so the log
+   path cannot identify it. Match a `claude.exe` or `node.exe` process only
+   if its bootstrap role, task, round and absolute worktree path all match
+   exactly and its start time falls between this run's `agent.dispatched`
+   event and `worker started` note. Compare the path with the worktree in
+   that event, ignoring slash direction and letter case. Any mismatch or
+   missing event or note means no match.
+2. If no process matches or more than one process tree matches, stop nothing
+   and report to the owner.
+3. For one matching tree, use its root PID to stop only that tree with
+   `taskkill /PID <pid> /T /F`. Never stop by name alone. The coordinator's
+   own session and other sessions use the same program.
+4. Treat the stop as a kill. Confirm exit as follows before continuing
+   under Run Recovery.
+
+After a stop and for every Claude Code exit check in Run Recovery, confirm
+exit only when no `claude.exe` or `node.exe` process remains whose bootstrap
+names the same role, task and round. Count such processes regardless of path,
+start time or missing event or note. If the run's bootstrap lacks any of
+those three fields or the command line of any `claude.exe` or `node.exe`
+process is unreadable, exit is unconfirmed. While exit is unconfirmed,
+dispatch nothing and report to the owner. List each remaining match or
+unreadable process by PID, start time and, when readable, worktree path. Exclude a
+process only after the owner confirms by PID and start time that it is
+unrelated to this run and you record that confirmation in the job's files.
+Never decide this yourself, even with a different path or full authorization.
+The confirmation authorizes no stop and covers no other process or run.
 
 ## Fix Loop
 
@@ -350,14 +609,17 @@ for UI tasks, `DECISIONS.md` otherwise).
 
 - After arbitration, accepted findings that stay inside the task's scope
   become a new `## Round <n+1>` section at the end of the task file (the
-  findings are its acceptance criteria), and the next round is dispatched
-  without waiting for the human owner.
-- A finding that needs a product, scope, or risk decision goes to the human
-  owner before the next round. On a UI task the orchestrator rules on A1-A4
+  findings are its acceptance criteria). Before dispatch in any loop,
+  reconcile prior attempts under [Run Recovery](#run-recovery) and apply
+  [Dispatch Rules](#dispatch-rules). Advancing a round grants no authority.
+  If these checks pass and work, delegation and transfer are already
+  covered, dispatch the next round without waiting for the human owner.
+- In either mode, bring any finding that needs a product, scope or risk
+  decision to the owner before the next round. On a UI task the orchestrator rules on A1-A4
   items itself and sends only B items to the human owner.
 - Standard task: stop, set the task to `BLOCKED`, append
-  `loop.limit_reached`, and ask the human owner when:
-  - the next round would exceed the task's `Max Rounds` (default 3);
+  `loop.limit_reached`, and ask the owner in either mode when:
+  - the next round would exceed the task's `Max Rounds` (default 3, always ask);
   - the same finding is accepted in two consecutive rounds;
   - the same verification check fails in two consecutive rounds;
   - a permission, environment, or requirement blocker appears.
@@ -374,14 +636,54 @@ for UI tasks, `DECISIONS.md` otherwise).
 
 ## Permission Denials
 
-When the harness denies one of your own actions (bound in `RUNBOOK.md`):
+All coordinators follow this procedure when an action is blocked, including
+during a worker run. Stop the affected action. Never seek the same effect
+through another tool, shell, wrapper, flag or path. Do not change permission
+settings or automatically resend a denied request.
 
-- Stop that action. Never reach the same effect through another tool, shell,
-  wrapper, flag, or path.
-- Keep the evidence (the exact command or edit and the denial text), append an
-  event, set the task to `BLOCKED`, and commit.
-- Ask the human owner how to proceed, offering the options listed in
-  `RUNBOOK.md`. Never edit your own permission settings.
+1. Reconcile under [Run Recovery](#run-recovery), including service requests
+   and remaining limits even on platform refusal. Record
+   `stage` as `prelaunch`, `execution` or `unknown`. Separately report whether the
+   worker started, inputs were transferred, and any side effects occurred.
+   Use `yes`, `no` or `unknown` for each. A launch request, empty log, prior
+   success or missing response proves none of these facts. Inputs can be
+   sent before a process starts. A worker tool denial can follow earlier writes.
+2. Choose the cause from the actual diagnostic. Report the affected operation,
+   the four facts above, a sanitized reason, relevant scope and the smallest
+   next decision. Use `unknown` when evidence conflicts. Never guess a grant
+   or ask for blanket reauthorization.
+
+| Cause | What to tell the owner or check next |
+| --- | --- |
+| `authorization` | Respect bans. Check other grants for missing work, delegation, role, tool, recipient, purpose or data coverage. |
+| `platform` | A matching grant exists. Cite its safe reference, the operation, the platform's actual objection and any confirmation it requires. The grant cannot override a refusal. |
+| `sandbox` | Identify the restricted path safely and the operation. Resolve file access separately from data transfer. |
+| `agent_tool` | Name the denied worker tool and compare the task contract with the active permission profile. |
+| `guard_timeout` | Report incomplete safety evaluation. Check the guard result before drawing conclusions. |
+| `guard_block` | Identify the explicit guard rule and its required review process. |
+| `syntax` | Identify the parsing or quoting error. Check for partial effects before proposing a correction. |
+| `task_scope` | Identify the missing task or round decision. Transfer approval alone cannot start new work. |
+| `unknown` | State what is missing and reconcile evidence before proceeding. |
+
+3. Record once in the job checkout with
+   `python -B scripts/collab/event.py denial CAUSE --job JOB`. For a dispatched attempt also supply the matching
+   `--task`, `--round`, `--run`, `--role` and `--agent`. Add `--stage`, `--started`,
+   `--transferred` and `--side-effects` where known. Use safe identifiers only.
+   For older deployments use `event.py add` with the same fields via `--set`
+   and a sanitized summary. Use `agent.denied` for a blocked dispatch and
+   `decision.recorded` for a non-dispatch action. Keep the original diagnostic
+   local under the applicable evidence rules. Never copy raw inputs, commands,
+   credentials or private decisions into shared records or worker prompts.
+4. Mark the affected task `BLOCKED`, update state and commit. A denial is
+   separate from an exit. For confirmed non-start append `agent.not_started`
+   and remove the pending row without recording an exit. For a started or
+   uncertain run follow
+   [Run Recovery](#run-recovery), retain its row until reconciled, and
+   record actual starts and exits as usual. In either mode, when a decision
+   is required, put the smallest next decision to the owner as a question. Missing output alone never makes a denial transient.
+   Follow the host's confirmation and retry rules.
+   Before any permitted new attempt repeat [Dispatch Rules](#dispatch-rules)
+   with a new run ID. See the [runbook](RUNBOOK.md) for examples where available.
 
 ## Template Source Files
 
@@ -429,6 +731,7 @@ Required events include:
 - `job.done`
 - `agent.dispatched`
 - `agent.exited`
+- `agent.not_started` (confirmed evidence that the dispatched run never started)
 - `agent.retry`
 - `agent.denied`
 - `loop.limit_reached`
@@ -438,8 +741,10 @@ Use the local event schema from `events.ndjson`: one JSON object per line with
 `agent`, and `path` may be added when useful.
 
 Write events with `python scripts/collab/event.py add <type> "<summary>"
-[--task T] [--job J] [--round N] [--set key=value]`. It takes the time from
-the system clock, maps aliases to the canonical vocabulary in
+[--task T] [--job J] [--round N] [--set key=value]`, supplying `--job J` and
+`--set run=ID` for run starts and ends except for the incomplete ends in
+[Run Recovery](#run-recovery). It takes the time from the system clock,
+maps aliases to the canonical vocabulary in
 `improve/event-types.json`, refuses unknown types and marks the line as its
 own (`"via":"event.py"`). Do not hand-write event lines, and that includes
 `printf`/`echo` with the time taken from `date`: in the pilot, hand-written

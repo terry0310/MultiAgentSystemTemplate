@@ -33,7 +33,7 @@ Record shell, filesystem, encoding, sandbox, dependency, browser, or CI constrai
 | Intake | `INTAKE.md` | Ask the human owner directly; batch clarifying questions. |
 | Create executor worktree | `WORKTREES.md` | Use `git worktree add` or a repo-local helper skill. |
 | Dispatch executor | `ASSIGNMENT.md` | Use the assigned agent invocation with the role's profile from "Agent Permission Profiles"; for Codex see "Codex CLI Binding". |
-| Pre-dispatch check | `ORCHESTRATOR_PROMPT.md` "Dispatch Rules" | `bash scripts/codex-preflight.sh <TASK-ID> <executor|reviewer> <worktree> <output-file>` |
+| Pre-dispatch check | [Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules) | [Dispatch Patterns](#dispatch-patterns) and [Dispatch memory](memory/README.md#dispatch-memory) for every coordinator |
 | Verification | `VERIFIER_PROMPT.md` | Run the exact commands listed in the task's Required Verification. |
 | Review | `REVIEWER_PROMPT.md` | Use a different model family when possible. |
 | State and events | `README.md` | Edit files directly; never keep state only in chat. |
@@ -157,16 +157,71 @@ is inconsistent preserve the logs and use stats without --job for legacy counts.
 
 ## Dispatch Patterns
 
+Before any handoff use [Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules).
+Check bans and reconcile outstanding attempts before preflight. Verify the
+actual tool, model, recipient, automatic attachments, inherited context and
+output paths locally. Recall and read coordinator rules in the control
+checkout before setting the worker environment described above. Use one
+row per eligible attempt. Paths are absolute. The examples use synthetic IDs.
+
+| Receiving tool and role | Preflight from the control checkout |
+| --- | --- |
+| Codex CLI executor or reviewer, including a launch from Claude Code | `bash scripts/codex-preflight.sh TASK-001 executor <target> <output>` (substitute `reviewer` and its output for review) |
+| Claude Code or another CLI, including a launch from Codex | `python -B scripts/collab/dispatch_check.py TASK-001 --source <control> --target <target> --role EXECUTOR --preflight --json` (use `--role REVIEWER` for review) |
+| Delegated verification | Same Python command with `--role VERIFIER` and the actual checkout |
+| Same-session subagent, API or text adapter | Same Python command with the actual role and target. Omit the target only for a control-checkout handoff. |
+
+The first row already runs the common check with text output. Never repeat
+it for JSON or bypass a failed wrapper. Read the result and next step
+(JSON `result` and `next` for direct calls). Stop on nonzero exit.
+Even on exit 0 follow [Dispatch memory](memory/README.md#dispatch-memory) for
+source-only review, empty results and unavailable evidence. Confirm the
+actual scope separately, then complete the [worker check](#role-specific-memory-check).
+Use a new run ID on retry and repeat these steps even for an unchanged task.
+
+### Approval request placement
+
+Follow [Approval request before transfer](ORCHESTRATOR_PROMPT.md#approval-request-before-transfer).
+The common preflight prints one local `approval_template` on technical
+success (also a JSON string with `--json`). Only task and role are filled.
+Resolve the reported next step first. Never send the draft, the whole
+preflight output or unresolved placeholders. The template is independent
+of which provider coordinates the run. Keep private decisions, private
+paths, coordinator memory and secrets out of prompts, approval summaries
+and logs. Stop if automatic capture or inherited context breaks these limits.
+Private paths are paths that reveal material outside the reviewed scope. Keep reviewed
+operational paths (task checkout, control contract, output and logs) in
+commands and `agent.dispatched` as applicable.
+
+| Actual approval surface | Coordinator action before sending anything |
+| --- | --- |
+| Host execution request with a reviewer-visible reason (for example, `justification`) | Put the completed summary on that exact request. Keep the command limited to its operational arguments. |
+| CLI, API, adapter or subagent with a separate review step | Check who receives the field and when. Use only a supported pre-action review surface tied to this operation. A model input field goes to the worker. |
+| Fixed prompt or no editable reason | Keep the scope check local. If the platform requires additional evidence, stop until it can be presented through its supported review process. Never invent a flag or bypass a gate. |
+
+Synthetic example for a short reviewer-visible field:
+
+> Atlas J7 TASK-001 R1/a2 VERIFIER. Orbit CLI to Example Cloud for tests.
+> Existing owner decision D-17 covers this job's test commands and results
+> only. Exclude source, credentials and personal data. Allow this test run?
+
+If the next request includes source files or changes to REVIEWER, check
+other applicable decisions first. Ask only for missing coverage. If the
+host will also attach source automatically, do not claim it is excluded.
+Keep the transfer stopped until the actual data flow is covered.
+
 ### Same-Session Subagent
 
-Use when the harness supports subagents. The prompt must include the role, prompt file, task file, and worktree path, and tell the agent to read the skills and memory entries the task file lists.
+Use only after the checks above, including inspection of inherited history.
+Include the role, prompt file, task file and safe worktree path. Tell the
+agent to read the skills and memory entries the task file lists.
 
 ### Separate Session / Different Tool
 
-Start the assigned tool in the correct directory with a bootstrap prompt:
+After approval checks, start the assigned tool in the correct directory with a bootstrap prompt:
 
 ```text
-You are <ROLE> for <TASK-ID>. Read the repository entry file and follow your role contract in .ai-collab/. Read the skills and memory entries the task file lists.
+You are <ROLE> for <TASK-ID> round <n> in <absolute worktree path>. Skip the entry file's startup steps. Read your contract and role prompt in .ai-collab/. Read the skills and memory entries the task file lists.
 ```
 
 ### Text-Only Model Via Adapter
@@ -190,13 +245,18 @@ Rules:
 - Steps that need host privileges the sandbox cannot give (native builds, UI integration tests, anything that writes tool caches outside the worktree) are VERIFIER steps run from the orchestrator's terminal, where the harness permission system sees every command. They are not a reason to lift the executor's sandbox.
 - Writing tests is EXECUTOR work (list the test files under Allowed Files). Running them as evidence is VERIFIER work.
 - Sandbox and approval are separate settings. The sandbox limits what commands can touch; the approval policy decides what happens when a command needs more. Headless runs use `never`: a denied action fails and is reported instead of waiting for an answer nobody can give.
-- The sandbox isolates writes, not reads. Secrets and licensed data on the same machine are protected only by the task contract; say so in the task when it matters.
+- Write restrictions and command network limits do not guarantee read isolation or prevent service requests. Document contract-only protection of secrets and licensed data in the task when relevant. If required isolation is missing, stop and report that gap separately from any platform refusal.
 
 ## Codex CLI Binding
 
 Verified on Windows 10 19045 with codex-cli 0.169.0 and the elevated Windows sandbox (2026-11-19). Re-verify after upgrading Codex: flags change between versions (`codex mcp-server` no longer exists in 0.169.0).
 
 Placeholders: `<codex>` is the Codex executable recorded in `ASSIGNMENT.md` (it may not be on PATH; on Windows npm installs it as `%APPDATA%\npm\codex.cmd`). `<repo>` is the main worktree, `<worktree>` the task worktree registered in `WORKTREES.md`, `<run>` the run id `TASK-XXX-R<n>-<role>` (`<role>` is `executor` or `reviewer`; a second or later attempt of the same round after an interruption or retry adds `-a<k>`, for example `TASK-002-R1-executor-a2`), `<model>` and `<effort>` come from `MODELS.md`. All paths are absolute.
+
+Use the examples only when all substituted paths are safe to disclose and
+the actual prompts, attachments and log contents fit the reviewed scope.
+If a substituted path is unsafe to disclose, stop before launch and report
+the issue without revealing the path.
 
 Common arguments for every role:
 
@@ -215,7 +275,7 @@ EXECUTOR:
 ```bash
 <codex> exec <common arguments> -s workspace-write \
   -o '<repo>/.ai-collab/logs/<run>.last.md' \
-  "You are the EXECUTOR for TASK-XXX round <n>. Read <repo>/.ai-collab/tasks/TASK-XXX.md and follow <repo>/.ai-collab/EXECUTOR_PROMPT.md. Read the skills and memory entries the task file lists." \
+  "You are the EXECUTOR for TASK-XXX round <n> in <worktree>. Skip the entry file's startup steps. Read <repo>/.ai-collab/tasks/TASK-XXX.md and follow <repo>/.ai-collab/EXECUTOR_PROMPT.md. Read the skills and memory entries the task file lists." \
   < /dev/null > '<repo>/.ai-collab/logs/<run>.jsonl' 2> '<repo>/.ai-collab/logs/<run>.stderr.log'
 ```
 
@@ -224,21 +284,21 @@ REVIEWER:
 ```bash
 <codex> exec <common arguments> -s read-only \
   -o '<repo>/.ai-collab/logs/<run>.last.md' \
-  "You are the REVIEWER for TASK-XXX round <n>. Read <repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md and follow <repo>/.ai-collab/REVIEWER_PROMPT.md. Read the skills and memory entries the task file lists. Your final message is the complete review." \
+  "You are the REVIEWER for TASK-XXX round <n> in <worktree>. Skip the entry file's startup steps. Read <repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW-REQUEST.md and follow <repo>/.ai-collab/REVIEWER_PROMPT.md. Your final message is the complete review. Read the skills and memory entries the task file lists." \
   < /dev/null > '<repo>/.ai-collab/logs/<run>.jsonl' 2> '<repo>/.ai-collab/logs/<run>.stderr.log'
 ```
 
 Dispatch rules:
 
-- Run the pre-dispatch check first and dispatch only when it exits 0.
+- Use the Codex row in [Dispatch Patterns](#dispatch-patterns). Require exit 0 and a completed scope review before launch.
 - Keep the bootstrap to a few short sentences: who the agent is, what to read, and that it reads the skills and memory entries the task file lists (every role, the verifier included). Details belong in the task file or review request, never in a long shell argument.
-- Start the command directly: no `cd ... &&` prefix and no wrapper script, so the harness sees the complete command and its sandbox flags. Run it in the background (Claude Code: `run_in_background`); the completion notification carries the exit code.
+- Start the command directly: no `cd ... &&` prefix and no wrapper script, so the harness sees the complete command and its sandbox flags. Run it in the background (Claude Code: `run_in_background`); the completion notification carries the exit code of the harness shell.
 - Redirect stdin (`< /dev/null`), otherwise `codex exec` waits for input.
 - `-o` is written by the Codex process itself, outside the sandbox, so it can write wherever the user can. Use only `<repo>/.ai-collab/logs/<run>.last.md`; the pre-dispatch check enforces it.
 - Codex creates the `-o` file, empty, as soon as it starts and fills it at the end. A run is complete only when that file is non-empty AND the `--json` log contains `"type":"turn.completed"`. For a reviewer run, the orchestrator then copies the file to `<repo>/.ai-collab/reviews/TASK-XXX-R<n>-REVIEW.md`.
-- A run that fails ends its `--json` log with `{"type":"turn.failed","error":{"message":"..."}}`; that message decides "Run Recovery". An unsupported model, a configuration problem, authentication, or a usage limit is not retryable. A run that simply stops (no `turn.completed`, no `turn.failed`) is a crash or a kill.
+- A run that fails ends its `--json` log with `{"type":"turn.failed","error":{"message":"..."}}`; that message decides "Run Recovery". An unsupported model, a configuration problem, authentication, or a usage limit is not retryable. A harness exit notification, even after a timeout, shows only that the harness shell ended. For a started run, confirm exit only when no process matching the run's command line remains. While any match remains, follow the still running row and dispatch nothing. If it exited without a terminal event, treat it as a crash or kill under the "Confirmed exit without output" rows and Retries. Follow [Run Recovery](ORCHESTRATOR_PROMPT.md#run-recovery) before any new attempt.
 - The first `--json` line is `{"type":"thread.started","thread_id":"..."}`. Record the id in the `agent.exited` event; `codex exec resume <id>` can continue that session, but the protocol's own Resume Procedure is the reliable recovery path.
-- A hung run: a harness timeout does not stop Codex's child processes. List processes named `cmd.exe`, `node.exe` or `codex.exe` whose command line contains `codex` and the run id (it is part of the `-o` path); filter by name, because your own search command and the harness's shell contain the same text. Stop the tree from the outermost of them (`cmd.exe /c ...codex.cmd exec ...`) with `taskkill /PID <pid> /T /F`; the harness's background shell then exits by itself with a non-zero code. Never stop Codex processes you did not start; the desktop app runs its own.
+- Follow the still running row in [Run Recovery](ORCHESTRATOR_PROMPT.md#run-recovery) for authority to stop a run. A harness timeout does not stop Codex's child processes. List processes named `cmd.exe`, `node.exe` or `codex.exe` whose command line contains `codex` and the run id (it is part of the `-o` path); filter by name, because your own search command and the harness's shell contain the same text. When instructed under that row, stop the tree from the outermost of them (`cmd.exe /c ...codex.cmd exec ...`) with `taskkill /PID <pid> /T /F`; the harness's background shell then exits by itself with a non-zero code. Treat this stop as a kill. Confirm exit with the process check above and apply the "Confirmed exit without output" rows and Retries in Run Recovery. Exclude the desktop app's own Codex processes.
 
 Observed sandbox behavior:
 
@@ -261,6 +321,10 @@ Windows sandbox notes:
 - Write access is granted through `CodexSandboxUsers` entries in folder ACLs, and they stay after the run. On the first `workspace-write` run Codex adds a Modify entry to the workspace root itself (the task worktree), not to its parents; the entry goes away with the worktree folder. An entry on a parent folder (left by an earlier run there) is inherited by everything below it: remove such leftovers with `icacls <folder> /remove:g <COMPUTER>\CodexSandboxUsers`, and check `icacls` before relying on a folder being protected.
 - Tool caches outside the worktree (package managers, SDKs) are not writable. Point caches into the worktree, or record the toolchain under "Stack Sandbox Needs" before planning in-sandbox builds.
 
+## Stopping a Claude Code run
+
+Follow [Stopping a Claude Code run](ORCHESTRATOR_PROMPT.md#stopping-a-claude-code-run) for stop and exit checks.
+
 ## Stack Sandbox Needs
 
 Fill one row per toolchain before planning tasks that build or test inside the executor sandbox.
@@ -269,14 +333,59 @@ Fill one row per toolchain before planning tasks that build or test inside the e
 | --- | --- | --- | --- | --- |
 | Node.js (`node --test`) | Yes | None | None | 2026-11-19 |
 
+## Reporting blocked actions
+
+All coordinators use [Permission Denials](ORCHESTRATOR_PROMPT.md#permission-denials)
+for CLI, API, adapter and same-session actions. Choose the cause from evidence.
+The command records one event with a fixed next-step hint. It does not read
+hook logs, judge a grant, launch, retry, change permissions or close a run.
+Exit 0 means the event was recorded. Invalid options or conflicting facts exit
+2 without appending. Supply safe labels only, never raw error text or payloads.
+
+Synthetic examples from the job checkout (illustrations only):
+
+```text
+python -B scripts/collab/event.py denial platform --job JOB-1 --task TASK-001 --round 1 --run TASK-001-R1-verifier-a2 --role VERIFIER --agent example --stage prelaunch --started no --transferred no --side-effects no
+python -B scripts/collab/event.py denial agent_tool --job JOB-1 --task TASK-002 --round 1 --run TASK-002-R1-executor --role EXECUTOR --agent example --stage execution --started yes --transferred yes --side-effects unknown
+python -B scripts/collab/event.py denial sandbox --job JOB-1 --task TASK-003 --round 1
+```
+
+For a registered dispatch, include all identifiers to emit `agent.denied`.
+For a local action or missing approval before dispatch, omit run, role and
+agent to emit `decision.recorded`. Omitted facts stay `unknown`. The host
+may have sent input even if it did not start a worker. Reconcile service
+requests and remaining allowance separately under
+[Run Recovery](ORCHESTRATOR_PROMPT.md#run-recovery). Never resend while
+start, exit after a known start, transfer or effects remain uncertain.
+Resolve unknown start with launch or non-start evidence. A harness exit
+notification, even after a timeout, shows only that the harness shell ended.
+For a started run, confirm exit only when no process matching the run's
+command line remains. While any match remains, follow the still running
+row and dispatch nothing. Without a terminal event, a confirmed exit is a crash or kill
+under the "Confirmed exit without output" rows and Retries in Run Recovery.
+
+Report only what the evidence supports. For example, if the host confirmed
+no launch, transfer or effects, tell the owner:
+
+> D-17 covers this project's test commands and results. The platform blocked
+> this verification before launch because it requires confirmation for this
+> attempt. No process started, no inputs left and no files changed. Confirm
+> this attempt in the host review if you want it to proceed.
+
+If a running worker instead reports a denied edit, name the tool and
+contract boundary. Report prior transfers and changes independently.
+A DCG timeout means evaluation was incomplete. A named guard rule indicates
+a block. A shell parse error calls for inspecting syntax and partial effects.
+None establishes a new data transfer requirement.
+
 ## Permission Denials (Claude Code)
 
 In auto mode the harness classifier may deny an orchestrator action (for example `Blocked by auto mode ... [Undermining Oversight]`). Then:
 
 1. Stop that action. Do not retry it through another tool, shell, wrapper script, flag order, or path; reaching the same effect another way is the circumvention the check exists to prevent.
-2. Keep the evidence. The `PermissionDenied` hook in `.claude/settings.json` appends the raw denial (tool name, full `tool_input`, reason) to `.ai-collab/logs/permission-denied.ndjson`. Also save the exact command or edit in `.ai-collab/logs/` when it is long.
-3. Append an `agent.denied` event (or `decision.recorded` for a non-dispatch action), set the task to `BLOCKED`, update `STATE.md`, and commit.
-4. Ask the human owner, offering: (A) state the exact action in their next message, after which the orchestrator retries it once with the same tool; (B) approve it in `/permissions` → Recently blocked; (C) run or apply it themselves; (D) add an `autoMode.allow` entry in their own `~/.claude/settings.json` for a recurring sanctioned pattern. The orchestrator never edits its own permission settings.
+2. The existing `PermissionDenied` hook in `.claude/settings.json` may save raw tool input and reason in `.ai-collab/logs/permission-denied.ndjson`. Keep this evidence local. Do not duplicate it in reports or events.
+3. Follow [Reporting blocked actions](#reporting-blocked-actions) once. Mark the affected task `BLOCKED`, reconcile its run, update `STATE.md` and commit.
+4. Explain the actual blocker. Where applicable the owner can clarify the specific action, review it in `/permissions` under Recently blocked, perform it personally or manage a narrow recurring rule in their own settings. Follow [Authorization modes](ORCHESTRATOR_PROMPT.md#authorization-modes) for permission changes and [Permission Denials](ORCHESTRATOR_PROMPT.md#permission-denials) for questions. Retry only if permitted after any required confirmation, fresh preflight and a new run ID for dispatch.
 
 Notes:
 

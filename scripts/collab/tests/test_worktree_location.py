@@ -231,30 +231,73 @@ class ShellIntegrationTests(unittest.TestCase):
         (main / "scripts" / "collab").mkdir(parents=True)
         for rel in ("scripts/codex-preflight.sh", "scripts/collab-lint.sh", ".gitattributes"):
             shutil.copy(FRAMEWORK / rel, main / rel)
-        shutil.copy(COLLAB / "worktree_location.py", main / "scripts" / "collab" / "worktree_location.py")
+        for name in ("worktree_location.py", "dispatch_check.py", "_collab.py", "contract_check.py", "memory.py"):
+            shutil.copy(COLLAB / name, main / "scripts" / "collab" / name)
         ac = main / ".ai-collab"
+        (ac / "memory").mkdir(parents=True)
+        (ac / "memory" / "location.json").write_text('{"location":"repo"}', encoding="utf-8")
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("COLLAB_")}
+        self.env.update(COLLAB_HOME="off", COLLAB_USER_MEMORY="off")
         (ac / "tasks").mkdir(parents=True)
         (ac / "logs").mkdir()
         (ac / "STATE.md").write_text("# STATE\n\n## Current Phase\n\nEXECUTION\n\n## Overall Status\n\nRUNNING\n", encoding="utf-8")
+        (ac / "events.ndjson").write_text(
+            '{"ts":"2026-01-01T00:00:00Z","actor":"ORCHESTRATOR","summary":"start",'
+            '"type":"agent.dispatched","job":"j","run":"r","worktree":"."}\n'
+            '{"ts":"2026-01-01T00:01:00Z","actor":"ORCHESTRATOR","summary":"exit",'
+            '"type":"agent.exited","job":"j","run":"r"}\n', encoding="utf-8")
         (ac / "tasks" / "TASK-001.md").write_text("# T\n\n## Status\n\nASSIGNED\n", encoding="utf-8")
         git(main, "add", "-A")
         git(main, "commit", "-q", "-m", "base")
 
     def bash(self, cwd: Path, *args: str) -> tuple[int, str]:
-        p = subprocess.run([git_bash(), *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        p = subprocess.run([git_bash(), *args], cwd=cwd, env=self.env, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return p.returncode, p.stdout + p.stderr
 
-    def preflight(self, wt: Path) -> tuple[int, str]:
+    def preflight(self, wt: Path, role="executor", attempt="") -> tuple[int, str]:
         row = f"| TASK-001 | t | agent/TASK-001 | {wt.as_posix()} |\n"
         (self.main / ".ai-collab" / "WORKTREES.md").write_text("| Task | Title | Branch | Path |\n|---|---|---|---|\n" + row, encoding="utf-8")
-        out = self.main / ".ai-collab" / "logs" / "TASK-001-R1-executor.last.md"
-        return self.bash(self.main, "scripts/codex-preflight.sh", "TASK-001", "executor", str(wt), str(out))
+        out = self.main / ".ai-collab" / "logs" / f"TASK-001-R1-{role}{attempt}.last.md"
+        return self.bash(self.main, "scripts/codex-preflight.sh", "TASK-001", role, str(wt), str(out))
+
+    def test_preflight_rechecks_coordinator_evidence_before_retry_and_resume(self):
+        wt = add_wt(self.main, self.td / "proj.worktrees" / "work tree", "agent/TASK-001")
+        ac = self.main / ".ai-collab"
+        rule = ac / "memory" / "dispatch-rule.md"
+        text = ("---\nid: dispatch-rule\ntype: workflow\ntitle: Rule\nsummary: Example\n"
+                "roles: ORCHESTRATOR\ntriggers: agent-dispatch\nenforcement: required\n"
+                "status: validated\nsource: human fixture\n---\nPRIVATE-CONTENT\n")
+        rule.write_text(text, encoding="utf-8")
+        rc, output = self.preflight(wt)
+        self.assertEqual(rc, 0, output)
+        self.assertIn("review_source_only", output)
+        self.assertEqual(output.count("approval_template:"), 1)
+        self.assertIn("TASK-001 [round/attempt] EXECUTOR", output)
+        self.assertNotIn("PRIVATE-CONTENT", output)
+        self.assertFalse((wt / ".ai-collab/memory/dispatch-rule.md").exists())
+        rule.write_text(text.replace("validated", "obsolete"), encoding="utf-8")
+        (ac / "tasks/TASK-001.md").write_text("## Status\n\nRESUMING\n", encoding="utf-8")
+        for role in ("executor", "reviewer"):
+            rc, output = self.preflight(wt, role, "-a2")
+            self.assertEqual(rc, 1, output)
+            self.assertIn("source_obsolete", output)
+            self.assertNotIn("approval_template:", output)
+            self.assertNotIn("codex-preflight: OK", output)
+        self.assertEqual(list((ac / "logs").iterdir()), [])
+
+    def test_preflight_fails_when_checker_is_missing(self):
+        wt = add_wt(self.main, self.td / "proj.worktrees" / "TASK-001", "agent/TASK-001")
+        (self.main / "scripts/collab/dispatch_check.py").rename(self.td / "offline.py")
+        rc, output = self.preflight(wt)
+        self.assertEqual(rc, 1, output)
+        self.assertIn("dispatch_check.py", output)
 
     def test_preflight(self):
         good = add_wt(self.main, self.td / "proj.worktrees" / "TASK-001", "agent/TASK-001")
         rc, out = self.preflight(good)
         self.assertEqual(rc, 0, out)
         self.assertIn("codex-preflight: OK", out)
+        self.assertIn("check_other_evidence", out)
         git(self.main, "worktree", "remove", "--force", str(good))
         git(self.main, "branch", "-D", "agent/TASK-001")
         bad = add_wt(self.main, self.td / "elsewhere" / "TASK-001", "agent/TASK-001")

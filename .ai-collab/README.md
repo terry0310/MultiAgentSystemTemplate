@@ -48,7 +48,7 @@ worktrees inside one job), not at the job level.
 | `EXECUTOR_PROMPT.md` | Prompt contract for executors. |
 | `REVIEWER_PROMPT.md` | Prompt contract for reviewers, including severity definitions. |
 | `VERIFIER_PROMPT.md` | Prompt contract for verifiers. |
-| `RUNBOOK.md` | Environment-specific tool bindings (the only tool-aware file). |
+| `RUNBOOK.md` | Environment-specific tool bindings. The only tool-aware file except for [Stopping a Claude Code run](ORCHESTRATOR_PROMPT.md#stopping-a-claude-code-run), because existing projects keep their RUNBOOK on upgrade. |
 | `events.ndjson` | Append-only machine-readable event stream. |
 | `templates/` | Source templates for job, task, report, review, verification, and handoff files. |
 | `skills/` | User-provided custom skills any agent can discover and apply (see `skills/README.md`). |
@@ -85,7 +85,9 @@ that would help every project is marked as a framework candidate
 2. Orchestrator reads per the tiered-reading rules (see "Tiered Reading"
    below and `ORCHESTRATOR_PROMPT.md`): `STATE.md` + `CONTEXT.md` first, other
    files only when the current step needs them.
-3. Orchestrator creates narrow task files in `tasks/`.
+3. Orchestrator creates narrow task files in `tasks/`. Before any handoff,
+   follow [Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules) for work,
+   delegation and transfer, including review and delegated verification.
 4. Executor works in an isolated git worktree when code changes are needed.
 5. Executor writes a report in `reports/`.
 6. Verifier records objective checks in `verification/`.
@@ -184,9 +186,13 @@ disposable; anything not written to a file and committed does not exist.
   `Next Expected Action`. When files and repository disagree, the repository wins.
 - Executor progress survives interruption inside its worktree: WIP commits stay
   on the task branch and uncommitted changes stay on disk. To continue an
-  interrupted task, the orchestrator applies the stale task rule, sets the task
-  status to `RESUMING`, and re-dispatches it; the new executor session follows
-  the Resume Procedure in `EXECUTOR_PROMPT.md`.
+  interrupted task, apply the stale task rule and reconcile the prior attempt
+  under [Run Recovery](ORCHESTRATOR_PROMPT.md#run-recovery). Inactivity proves
+  neither non-start nor absence of transfer. Stop on unresolved attempts or
+  exhausted allowance. For an eligible continuation set `RESUMING` and follow
+  [Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules) with a new run ID
+  and one common preflight. Preserve the worktree and existing work for the
+  executor's Resume Procedure in `EXECUTOR_PROMPT.md`.
 
 ## Tiered Reading (Token Discipline)
 
@@ -214,8 +220,11 @@ context length, session total with length × turns. Hence:
   "Chat context is disposable" is a cost rule as much as a safety rule.
 - Batch independent operations into one turn — every extra round trip
   re-reads the whole history.
-- Push bulk file exploration and searches to a subagent; only its
-  conclusions enter the main context (binding per `RUNBOOK.md`).
+- Keep bulk exploration and searches local unless
+  [Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules) permit delegation.
+  Under a ban, even parallel research must create no agent, copy no inputs
+  for delivery and transfer no context. If delegation is barred and local
+  work within scope is impossible, stop. Keep only conclusions.
 - Treat large evidence (screenshots, long diffs, logs) as read-once:
   summarize into the report/digest, keep the path, never re-open it.
 - When continuing a long session, compact the conversation at phase
@@ -235,6 +244,12 @@ Rules that make this work:
   holds conclusions and pointers, never copies of content.
 
 ## Shared Memory
+
+Before every dispatch, retry or resumed handoff, all coordinators follow
+[Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules) and
+[Dispatch memory](memory/README.md#dispatch-memory). Keep the coordinator's
+scope review separate from the worker's assigned memory and read evidence.
+Memory can locate an owner decision. Check the original for authority.
 
 Knowledge must survive a change of session, model, account or tool, so it is
 kept in files that every agent reads the same way, not in one tool's own
@@ -358,6 +373,7 @@ Recommended event types:
 - `handoff.completed`
 - `agent.dispatched`
 - `agent.exited`
+- `agent.not_started` (confirmed evidence that the dispatched run never started)
 - `agent.retry`
 - `agent.denied`
 - `loop.limit_reached`

@@ -8,6 +8,8 @@ orchestrator arbitrates every finding you raise.
 
 ## Read First
 
+[Dispatched Workers](ROLES.md#dispatched-workers) applies before any entry file step.
+
 - `.ai-collab/JOB.md` (especially Original Request and Forbidden Scope).
 - The task file in `.ai-collab/tasks/`.
 - The executor report in `.ai-collab/reports/`.
@@ -83,7 +85,9 @@ Keep confirmed findings and uncertain questions in separate sections.
 ## Reading a scoped contract
 
 Read only Shared plus Reviewer in Relevant Memory, once per ID.
-Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK.
+Treat legacy flat lists as Shared. Check tool and sources first per RUNBOOK
+only if both Dispatched Workers and the contract permit it (a contract
+limited to `memory.py show` does not).
 Return per-ID results to the dispatcher before dependent work. A missing
 hint is advisory. For required content pause the affected action until
 retrieval or documented confirmation from the authoritative source.

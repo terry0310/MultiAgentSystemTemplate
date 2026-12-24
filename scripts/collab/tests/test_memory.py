@@ -56,12 +56,33 @@ class Project(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name) / "proj"
+        # Worker logging must not redirect the temporary project's usage records.
+        inherited = os.environ.pop("COLLAB_MEMORY_LOG", None)
+        if inherited is not None:
+            self.addCleanup(os.environ.__setitem__, "COLLAB_MEMORY_LOG", inherited)
         (self.root / ".ai-collab" / "logs").mkdir(parents=True)
         (self.root / ".ai-collab" / "tasks").mkdir()
         self.addCleanup(self.tmp.cleanup)
 
     def entry(self, eid):
         return memory.read_entry(self.root / ".ai-collab" / "memory" / f"{eid}.md", "project")
+
+
+class LogIsolationTests(unittest.TestCase):
+    def test_project_ignores_and_restores_inherited_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp) / memory.USAGE_LOG
+            for dest in ("stderr", str(parent)):
+                with self.subTest(dest=dest), mock.patch.dict(os.environ, COLLAB_MEMORY_LOG=dest):
+                    case = Project()
+                    try:
+                        case.setUp()
+                        run(case.root, "recall", "fixture")
+                        self.assertTrue((case.root / ".ai-collab/logs" / memory.USAGE_LOG).is_file())
+                    finally:
+                        case.doCleanups()
+                    self.assertEqual(os.environ["COLLAB_MEMORY_LOG"], dest)
+                    self.assertFalse(parent.exists())
 
 
 class IntegrityTests(Project):

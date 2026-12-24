@@ -15,6 +15,12 @@ When two lanes fit, use the stricter one. A lane never removes a check required 
 
 ## Before every dispatch (all lanes)
 
+Every coordinator starts with [Dispatch Rules](ORCHESTRATOR_PROMPT.md#dispatch-rules)
+and the [common memory check](memory/README.md#dispatch-memory). Apply the
+same check to a new attempt after a retry, resume, tool switch or handoff.
+Select the preflight by the receiving tool and role, independently of which
+agent coordinates. Check scope before making any inputs available.
+
 From the pilot's rework analysis (`framework/improvements/proposals/IP-0002.md`): a third of extra rounds came from tool and environment failures and a quarter from undecided specification gaps.
 
 1. Decidable gaps decided: walk the contract's open points through the delegation classes (A1-A4 in UI-POLICY.md, generalised by the project's `Decision delegation` setting in ASSIGNMENT.md). Ask the human only class B questions, in one batch, in the question format of ORCHESTRATOR_PROMPT.md.

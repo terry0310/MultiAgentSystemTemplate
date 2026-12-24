@@ -4,6 +4,8 @@
 Usage:
   python scripts/collab/event.py add TYPE "summary" [--task T] [--job J] [--round N]
          [--actor ROLE] [--set key=value ...] [--allow-new] [--file PATH]
+  python scripts/collab/event.py denial CAUSE --job J [--task T --round N --run ID --role ROLE --agent ID]
+         [--stage STAGE] [--started VALUE] [--transferred VALUE] [--side-effects VALUE] [--file PATH]
   python scripts/collab/event.py check [--file PATH] [--strict] [--job J] [--since D] [--until D]
 
 `add` stamps the CURRENT local time itself (never an estimate), rewrites known
@@ -27,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
@@ -45,6 +48,20 @@ ACTORS = {"ORCHESTRATOR", "EXECUTOR", "REVIEWER", "VERIFIER", "SCRIBE", "HUMAN_O
 STOP_STATUS = "NEEDS_CLARIFICATION"
 STOP_REASONS = ("scope", "spec", "other")
 RUN_END_TYPES = {"report.ready", "agent.exited"}  # the executor's own event and the orchestrator's exit event
+
+
+# Select from observed evidence. Do not parse or store the raw denial.
+DENIALS = {
+    "authorization": "Check other grants and ask only for missing transfer scope.",
+    "platform": "Report the existing grant, actual platform reason and required confirmation.",
+    "sandbox": "Identify the restricted path and operation. Resolve local access only.",
+    "agent_tool": "Check the denied tool against the task contract and worker profile.",
+    "guard_timeout": "Report the guard timeout. Check whether evaluation completed.",
+    "guard_block": "Identify the blocking rule and follow its required review process.",
+    "syntax": "Locate the syntax or quoting error and check for partial execution.",
+    "task_scope": "Confirm only the missing task or round approval.",
+    "unknown": "Reconcile the available evidence before attributing a cause.",
+}
 
 
 def vocabulary(root: Path):
@@ -94,6 +111,27 @@ def build_event(root: Path, etype: str, summary: str, actor: str, task=None, job
         ev["alias_of"] = original
     ev[VIA_KEY] = VIA
     return ev
+
+
+def denial_event(root, args):
+    for label in (args.job, args.task, args.run, args.agent):
+        if label is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", label):
+            raise ValueError("use safe identifiers only")
+    if args.round is not None and (not args.task or args.round < 1):
+        raise ValueError("a round requires a task and a positive number")
+    if (args.stage, args.started) in (("prelaunch", "yes"), ("execution", "no")):
+        raise ValueError("stage contradicts worker start evidence")
+
+    kind = "decision.recorded"
+    extra = dict(cause=args.cause, stage=args.stage, started=args.started,
+                 transferred=args.transferred, side_effects=args.side_effects)
+    if args.run or args.agent or args.role:
+        if not all((args.task, args.round, args.run, args.agent, args.role)):
+            raise ValueError("a dispatch requires task, round, run, agent and role")
+        kind = "agent.denied"
+        extra.update(run=args.run, role=args.role, agent=args.agent)
+    return build_event(root, kind, "Stop. " + DENIALS[args.cause], "ORCHESTRATOR",
+                       args.task, args.job, args.round, extra)
 
 
 def append(path: Path, event: dict) -> None:
@@ -169,7 +207,20 @@ def main(argv=None) -> int:
     a.add_argument("--round", type=int)
     a.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     a.add_argument("--allow-new", action="store_true")
+    a.add_argument("--allow-incomplete", action="store_true", help="close an incomplete legacy start")
     a.add_argument("--file")
+    d = sub.add_parser("denial", help="record observed facts only, without retrying")
+    d.add_argument("cause", choices=DENIALS)
+    d.add_argument("--job", required=True)
+    d.add_argument("--task")
+    d.add_argument("--round", type=int)
+    d.add_argument("--run")
+    d.add_argument("--role", type=str.upper, choices=("EXECUTOR", "REVIEWER", "VERIFIER", "SCRIBE"))
+    d.add_argument("--agent")
+    d.add_argument("--stage", choices=("prelaunch", "execution", "unknown"), default="unknown")
+    for flag in ("--started", "--transferred", "--side-effects"):
+        d.add_argument(flag, choices=("yes", "no", "unknown"), default="unknown")
+    d.add_argument("--file")
     k = sub.add_parser("check")
     k.add_argument("--file")
     k.add_argument("--strict", action="store_true")
@@ -180,7 +231,13 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     root = C.repo_root()
     path = Path(args.file) if args.file else C.collab_dir(root) / "events.ndjson"
-    if args.cmd == "add":
+    if args.cmd == "denial":
+        try:
+            ev = denial_event(root, args)
+        except ValueError as exc:
+            print(f"event.py: {exc}", file=sys.stderr)
+            return 2
+    elif args.cmd == "add":
         extra = {}
         for kv in args.set:
             if "=" not in kv:
@@ -189,9 +246,16 @@ def main(argv=None) -> int:
             extra[key] = coerce(val)
         try:
             ev = build_event(root, args.type, args.summary, args.actor, args.task, args.job, args.round, extra, args.allow_new)
+            if ev["type"] == "agent.dispatched" or (not args.allow_incomplete and ev["type"] in
+                                                     ("agent.exited", "agent.failed", "agent.not_started")):
+                required = ("job", "run", "worktree") if ev["type"] == "agent.dispatched" else ("job", "run")
+                missing = [k for k in required if ev.get(k) is None or not str(ev[k]).strip()]
+                if missing:
+                    raise ValueError(f"{ev['type']} requires nonblank {', '.join(missing)}")
         except ValueError as exc:
             print(f"event.py: {exc}", file=sys.stderr)
             return 2
+    if args.cmd != "check":
         append(path, ev)
         print(json.dumps(ev, ensure_ascii=False))
         return 0
