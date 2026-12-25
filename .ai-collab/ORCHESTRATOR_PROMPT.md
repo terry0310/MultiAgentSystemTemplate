@@ -635,13 +635,22 @@ for UI tasks, `DECISIONS.md` otherwise).
   is `PASS` or has every finding arbitrated as non-blocking. Never mark a
   result `PASS` without evidence from this round. A UI task closes only with
   T2 `PASS` in its final round.
+- Before merging a task branch run `python scripts/collab/merge_check.py before
+  TASK-XXX --into <branch>`; before testing the merged result run
+  `merge_check.py after` (`WORKTREES.md` "Merge Policy"). On exit 1 or 2 do not
+  merge or test: clear the cause first.
+- Simulated jobs, state resets and recovery tests run in an isolated checkout,
+  never in the checkout of a real job (`WORKTREES.md` "Isolated Runs").
 
 ## Permission Denials
 
 All coordinators follow this procedure when an action is blocked, including
 during a worker run. Stop the affected action. Never seek the same effect
 through another tool, shell, wrapper, flag or path. Do not change permission
-settings or automatically resend a denied request.
+settings or automatically resend a denied request. Before you answer a worker
+that reports a denial, or decide the next step after your own, run
+`python scripts/collab/memory.py recall --role ORCHESTRATOR --trigger command-denied`
+and apply the entries it lists.
 
 1. Reconcile under [Run Recovery](#run-recovery), including service requests
    and remaining limits even on platform refusal. Record
@@ -663,7 +672,7 @@ settings or automatically resend a denied request.
 | `agent_tool` | Name the denied worker tool and compare the task contract with the active permission profile. |
 | `guard_timeout` | Report incomplete safety evaluation. Check the guard result before drawing conclusions. |
 | `guard_block` | Identify the explicit guard rule and its required review process. |
-| `syntax` | Identify the parsing or quoting error. Check for partial effects before proposing a correction. |
+| `syntax` | Identify the parsing or quoting error. Check for partial effects before proposing a correction. A worker may correct the form and resend once only if its contract says so (`Corrected form after a refusal` in the task file). |
 | `task_scope` | Identify the missing task or round decision. Transfer approval alone cannot start new work. |
 | `unknown` | State what is missing and reconcile evidence before proceeding. |
 
@@ -819,7 +828,7 @@ Before closing, verify:
 - If a template field is not applicable, write `N/A` with a reason instead of deleting the field.
 - Do not move required contract details into chat only.
 - Scope pre-check (IP-0002, framework 1.2.8): before a contract is confirmed, run `python scripts/collab/contract_check.py TASK-### --rev <commit the task's worktree starts from>`. For every listed file, add it to Allowed Files or write in the contract why it must not change; files with the same reason can share a line. The list holds at most 15 files; use `--all` when the change renames something or changes a signature that every caller uses. The check finds files by name only, so an empty list does not prove the scope is complete. (On the pilot's 79 past contracts the list held 27 of the 38 existing files that tasks later changed outside their contract.)
-- Parallel executor runs: when two or more executor runs of a job may overlap, their Required Verification lists only focused checks (the tests of changed and new files, the analyzer or linter, the type check). The full test suite moves to the verifier, run once in the main worktree after the overlapping tasks are merged (`VERIFIER_PROMPT.md`; `WORKTREES.md` "Verifier Responsibilities", Option B); a failure there goes back through the Fix Loop to the task that caused it. A wait limit in a contract covers one focused check, never a full suite under parallel load. A task that runs alone keeps its full suite. (Framework trial 1, finding 2: three executors ran the full suite at once and two reported BLOCKED after a 10-minute wait although every test passed. HUMAN_OWNER decision, 2026-12-10.)
+- Parallel executor runs: when two or more executor runs of a job may overlap, their Required Verification lists only focused checks (the tests of changed and new files, the analyzer or linter, the type check). The full test suite moves to the verifier, run once in the worktree of the branch the overlapping tasks were merged into, before the next task or tier is dispatched (`VERIFIER_PROMPT.md`; `WORKTREES.md` "Verifier Responsibilities", Option B); a failure there goes back through the Fix Loop to the task that caused it. A wait limit in a contract covers one focused check, never a full suite under parallel load. A task that runs alone keeps its full suite. (Framework trial 1, finding 2: three executors ran the full suite at once and two reported BLOCKED after a 10-minute wait although every test passed. HUMAN_OWNER decision, 2026-12-10.)
 
 ## Memory before interaction
 

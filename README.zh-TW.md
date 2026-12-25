@@ -107,6 +107,7 @@ Session 隨時可能中斷，下一個 session 接手時最多只損失一個步
 | `context_guard.py` | 給 Claude Code、Codex 與 Gemini CLI 的 context 大小 hook；`--check` 可在沒有 hook 時使用。 |
 | `event.py` | 在 `events.ndjson` 追加並檢查事件。 |
 | `contract_check.py` | 範圍預檢：列出提到合約允許檔案、但本身不在允許範圍內的檔案。 |
+| `merge_check.py` | 合併前：檢查任務分支有沒有帶入 Job 狀態檔、其他任務的檔案或其他 Job 的事件。合併後：確認受測的工作區包含每個任務。 |
 | `memory.py` | 共用記憶：查詢、新增、更新、檢查使用者層與專案的條目；搜尋框架教訓（`LESSONS.md`）與決策帳本。 |
 | `summarize.py` | 執行輸出很多的指令，完整紀錄存檔，只印出忠實的摘要。 |
 | `metrics.py`、`attribution.py`、`detect.py` | 觀測過程並起草提案。 |

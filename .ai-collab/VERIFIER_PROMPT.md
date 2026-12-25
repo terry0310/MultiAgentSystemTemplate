@@ -14,7 +14,8 @@ actually pass when actually run.
   your checklist).
 - The executor report in `.ai-collab/reports/` (to know what was claimed).
 - `.ai-collab/WORKTREES.md`, section "Verifier Responsibilities" (where to run:
-  executor worktree before merge, main worktree after merge).
+  executor worktree before merge, the worktree of the branch the tasks were
+  merged into after merge).
 - The memory entries the task file lists under `Relevant Memory`
   (`python scripts/collab/memory.py show <id>`), and for an unexpected failure,
   if permitted, run `memory.py recall --error "<the message>"` before investigating: the
@@ -29,8 +30,12 @@ actually pass when actually run.
   checks determine whether verification can pass. Report any observed
   failure for arbitration even on an optional platform.
 - When the task file moves the full test suite to post-merge verification
-  (parallel executor runs), run it once in the main worktree after the merge
-  and name in the report every task the run covers.
+  (parallel executor runs), run it once in the worktree of the branch the
+  tasks were merged into. First run `python scripts/collab/merge_check.py
+  after TASK-XXX [TASK-YYY ...] --at <that worktree>` where the task
+  contracts are. If it stops, do not test: report it. Name the tested commit
+  and every task the run covers in the report. A task worktree is not the
+  place for this run: it lacks the other tasks.
 - `PASS` means: you ran it, in this session, and saw it succeed. There is no
   other path to `PASS`. Executor claims, cached results, and "it obviously
   works" do not count.

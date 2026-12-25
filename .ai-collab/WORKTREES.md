@@ -173,16 +173,23 @@ npm test
 npm run typecheck
 ```
 
-### Option B: Verify From Main Worktree After Merge
+### Option B: Verify From The Merged Branch
 
-Use this for final verification after accepted changes are merged.
+Use this after accepted changes are merged, and always for the full test suite
+of tasks that ran in parallel. Run it in the worktree of the branch the tasks
+were merged into: the job branch while the job is open, the default branch after
+the job itself is merged. A task worktree lacks the other tasks.
 
 ```bash
-cd ../project
-git switch main
+python scripts/collab/merge_check.py after TASK-001 TASK-002 --at ../project.worktrees/JOB-1
+cd ../project.worktrees/JOB-1
 npm test
 npm run typecheck
 ```
+
+`merge_check.py after` stops when that worktree has uncommitted files or its
+commit lacks one of the tasks. Copy the tested commit it prints into the
+verification report.
 
 Verification results go to:
 
@@ -570,7 +577,8 @@ npm run typecheck
 npm run build
 ```
 
-Final verification can be run from the main worktree after merge:
+Final verification runs in the worktree of the branch the work was merged into
+("Verifier Responsibilities", Option B):
 
 ```bash
 cd ../project
@@ -579,6 +587,14 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## Isolated Runs
+
+Simulated jobs, state resets and recovery tests run in an isolated checkout: a
+clone, or a new repository with made-up data. Never run them in the main
+worktree or in a worktree of a real job. Their state, tasks and events never
+reach the real job's files, and their branches are never merged. When the test
+writes to the shared memory, also set `COLLAB_HOME` to a temporary folder.
 
 ## External Resource Isolation
 
@@ -683,7 +699,7 @@ Example:
 
 The orchestrator reads them from the worktree and commits them with the
 task's changes when the executor could not commit; the merge brings them to
-the main worktree.
+the target branch.
 
 Reviews and verification reports belong to the main control worktree:
 
@@ -732,15 +748,22 @@ Before merging:
 - [ ] No forbidden files were modified.
 - [ ] Acceptance criteria are satisfied.
 - [ ] Human owner approval is obtained if required.
+- [ ] `python scripts/collab/merge_check.py before TASK-001 --into <branch>` passes.
 
-Merge command:
+The merge check stops on job state (`STATE.md`, `CONTEXT.md`, `BOARD.md` and so
+on), files of other tasks and events of other jobs that a task branch carries,
+and on work left uncommitted in the task worktree. A file the contract names
+under Allowed Files is accepted. It is for task branches only: a job branch
+carries its state files on purpose. Exit code 0 passed, 1 stop, 2 could not
+check. Do not merge on 1 or 2.
+
+Merge command, in the worktree of the target branch:
 
 ```bash
-git switch main
 git merge --no-ff agent/TASK-001
 ```
 
-After merge, run final verification from the main worktree.
+After the merge, verify as in "Verifier Responsibilities", Option B.
 
 ## Cleanup Policy
 
