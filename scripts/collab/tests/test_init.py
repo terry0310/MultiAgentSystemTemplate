@@ -90,9 +90,18 @@ class InitTests(unittest.TestCase):
         task.write_text("## Relevant Memory\n\n- Shared: None\n")
         env = {k: v for k, v in os.environ.items() if not k.startswith("COLLAB_")}
         env["COLLAB_HOME"] = str(home)
-        p = subprocess.run([sys.executable, "-B", "scripts/collab/dispatch_check.py", "TASK-001",
-                            "--role", "EXECUTOR", "--preflight", "--json"], cwd=self.proj,
-                           env=env, capture_output=True, text=True)
+
+        def run(*argv):
+            return subprocess.run([sys.executable, "-B", *argv], cwd=self.proj, env=env, capture_output=True, text=True)
+
+        check = ("scripts/collab/dispatch_check.py", "TASK-001", "--role", "EXECUTOR", "--preflight", "--json")
+        p = run(*check)  # an empty memory still needs the lookup; the answer names the command
+        self.assertEqual(p.returncode, 1, p.stderr + p.stdout)
+        found = json.loads(p.stdout)
+        self.assertEqual((found["next"], found["reasons"]), ("recall_task", ["missing_query"]))
+        p = run(*found["command"].split()[1:])
+        self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
+        p = run(*check)
         self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
         self.assertEqual(json.loads(p.stdout)["user_layer"], "not_set_up")
 
