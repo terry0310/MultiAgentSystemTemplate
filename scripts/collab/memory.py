@@ -33,7 +33,8 @@ Write:
   memory.py update ID [--if-sha SHA] [field options] [--body-file F]
   memory.py verify ID [--evidence ..]            Mark as checked today (status validated).
   memory.py supersede OLD --by NEW [--reason ..]
-  memory.py archive ID --reason ..
+  memory.py archive ID --reason ..       Marks the entry obsolete. A replaced or obsolete file may then be moved to
+      `archive/` next to the entries: lookups leave it out, `show ID` and `--all` still find it.
   memory.py feedback ID helped|irrelevant|wrong [--note ..]
 
 Check:
@@ -60,6 +61,7 @@ superseded. Format and rules: .ai-collab/memory/README.md.
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime as dt
 import difflib
 import fnmatch
@@ -113,6 +115,7 @@ SECRET_PATTERNS = [
 TASK_SECTIONS = ("objective", "background", "allowed files", "acceptance criteria", "workflow", "relevant skills",
                  "required verification")
 SKIP_FILES = {"README.md", "INDEX.md"}
+ARCHIVE = "archive"  # folder next to the entries: history that `show` and `--all` find and nothing recommends
 LOCATION_FILE = "location.json"  # project-owned, committed; never shipped by the framework
 LOCATIONS = ("outside", "repo")
 PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$")
@@ -343,7 +346,9 @@ def sources(root, collected=None):
             else:
                 entries = dir_entries(folder, layer)
                 next(folder.iterdir(), None)
-                state = "available" if entries else "empty"
+                if (folder / ARCHIVE).is_dir():
+                    next((folder / ARCHIVE).iterdir(), None)
+                state = "available" if any(not e["archived"] for e in entries) else "empty"
                 if collected is not None:
                     collected.extend(entries)
         except PermissionError:
@@ -409,12 +414,13 @@ def dir_entries(folder, layer: str):
     if not folder or not Path(folder).is_dir():
         return []
     out = []
-    for p in sorted(Path(folder).glob("*.md")):
-        if p.name in SKIP_FILES or p.name.startswith("_"):
-            continue
-        e = read_entry(p, layer)
-        if e:
-            out.append(e)
+    for place in (Path(folder), Path(folder) / ARCHIVE):
+        for p in sorted(place.glob("*.md")):
+            if p.name in SKIP_FILES or p.name.startswith("_"):
+                continue
+            e = read_entry(p, layer)
+            if e:
+                out.append(dict(e, archived=place != Path(folder)))
     return out
 
 
@@ -441,7 +447,11 @@ def load(root: Path, file=None):
 
 
 def active(e: dict) -> bool:
-    return e["status"] not in ("obsolete", "superseded")
+    return e["status"] not in ("obsolete", "superseded") and not e.get("archived")
+
+
+def archived_refusal(e: dict) -> str:
+    return f"memory: {e['id']} is archived ({ARCHIVE}/{e['path'].name}) and is not changed; move the file back first, or add a new entry"
 
 
 def find(entries, eid: str):
@@ -741,6 +751,7 @@ def score(e: dict, words, qtags, qpaths, qtext: str, role: str, corpus=None):
 
 def line_of(e: dict, why=None) -> str:
     mark = "" if e["status"] == "validated" else f" {e['status'].upper()}"
+    mark += " ARCHIVED" if e.get("archived") else ""
     tail = f"  (why: {', '.join(why[:3])})" if why else ""
     return f"{e['id']} [{e['type']}, {e['layer']}{mark}] {e['summary'] or e['title']}{tail}"
 
@@ -1086,8 +1097,10 @@ def cmd_add(args, root: Path, entries) -> int:
     if e["status"] == "validated":
         e["verified"] = today()
     problems = write_problems(args, root, e, args.layer, entries)
-    if find([x for x in entries if x["layer"] == args.layer or x["store"] == "file"], args.id):
-        problems.append(f"{args.id} already exists; use `update`, or `supersede` it with a new entry")
+    known = find([x for x in entries if x["layer"] == args.layer or x["store"] == "file"], args.id)
+    if known:
+        problems.append(f"{args.id} is the id of an archived entry; choose another id" if known.get("archived") else
+                        f"{args.id} already exists; use `update`, or `supersede` it with a new entry")
     if problems:
         print("memory add refused:\n- " + "\n- ".join(problems))
         return 1
@@ -1117,6 +1130,9 @@ def mutate(root: Path, entries, eid: str, change, if_sha=None, update=None, laye
         return 1
     if e["store"] != "dir":
         print(f"memory: {eid} lives in {e['path'].name}; edit that file by hand (legacy entry)")
+        return 1
+    if e.get("archived"):
+        print(archived_refusal(e))
         return 1
     with Lock(e["path"]):
         cur = read_entry(e["path"], e["layer"])  # read again inside the lock: never write over a newer version
@@ -1178,6 +1194,10 @@ def cmd_supersede(args, root: Path, entries) -> int:
     if not old or not new or old["store"] != "dir" or new["store"] != "dir" or old["layer"] != new["layer"]:
         print("memory: supersede needs two writable entries in the same layer")
         return 1
+    for e in (old, new):
+        if e.get("archived"):
+            print(archived_refusal(e))
+            return 1
     if old["path"] == new["path"]:
         print("memory: cannot supersede an entry with itself")
         return 1
@@ -1281,11 +1301,17 @@ def cmd_lint(args, root: Path, entries) -> int:
     files = [e for e in entries if e["store"] == "dir"]
     problems = lint_legacy(legacy, args.stale_days)
     ids = {e["id"] for e in entries}
+    for (layer, eid), n in collections.Counter((e["layer"], e["id"]) for e in files).items():
+        if n > 1:
+            problems.append(f"{eid} ({layer}): {n} files have this id ({ARCHIVE}/ included); keep one")
     for e in files:
         tag = f"{e['id']} ({e['layer']})"
         if e["path"].stem != e["id"]:
             problems.append(f"{tag}: id does not match the file name {e['path'].name}")
         problems += [f"{tag}: {p}" for p in check_entry(e)]
+        if e["archived"] and e["status"] not in ("obsolete", "superseded"):
+            problems.append(f"{tag}: is in {ARCHIVE}/ but its status is {e['status']}; move the file back and run `archive` or "
+                            "`supersede` first")
         if e["superseded_by"] and e["superseded_by"] not in ids:
             problems.append(f"{tag}: superseded_by {e['superseded_by']} does not exist")
         for old in e["supersedes"]:
@@ -2054,12 +2080,16 @@ def main(argv=None) -> int:
                 size += emit(f"memory: no entry {eid}")
                 rc = 1
                 continue
-            where = f"{e['layer']}, {e['path'].name}" + (f", sha {e['sha']}" if e.get("sha") else "")
+            name = f"{ARCHIVE}/{e['path'].name}" if e.get("archived") else e["path"].name
+            where = f"{e['layer']}, {name}" + (f", sha {e['sha']}" if e.get("sha") else "")
+            state = f"{e['id']} is {e['status']}" + (f"; use {e['superseded_by']} instead" if e["superseded_by"] else "")
+            if e.get("archived"):  # before the text, so that nobody takes history for a rule
+                size += emit(f"ARCHIVED: {state}")
             meta = "; ".join(f"{k}: {', '.join(e[k]) if k in LIST_KEYS else e[k]}" for k in
                              ("type", "status", "tags", "source", "verified", "evidence", "enforced_by", "superseded_by") if e.get(k))
             size += emit(f"### {e['id']} — {e['title']} ({where})\n{meta}\n\n{e['body']}\n")
-            if not active(e):
-                size += emit(f"NOTE: {e['id']} is {e['status']}" + (f"; use {e['superseded_by']} instead" if e["superseded_by"] else "") + "\n")
+            if not active(e) and not e.get("archived"):
+                size += emit(f"NOTE: {state}\n")
         log_usage(root, {"cmd": "show", "ids": [x["id"] for x in items], "items": items, "bytes": size})
         return rc
     if args.cmd in ("index", "list"):

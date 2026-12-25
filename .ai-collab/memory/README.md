@@ -176,12 +176,35 @@ What happens, why, what to do, when it does not apply.
 | Validate, update | `memory.py verify <id> --evidence ..`, `memory.py update <id> --if-sha <sha>` | `--if-sha` refuses to write over a version you did not read |
 | Supersede | `memory.py supersede <old> --by <new>` | use two distinct active, writable entries in the same layer |
 | Archive | `memory.py archive <id> --reason ..` | never delete an entry that was ever cited |
+| Move to history (optional) | move the file to `archive/` next to the entries | only an entry that is already `obsolete` or `superseded` |
 
 `show` prefers active entries. Use `--layer project` or `--layer user` to select
 an entry when IDs overlap. This is required for ambiguous `update`, `verify`,
 `archive` and `supersede` commands, including archived matches. The layer
 applies to both ends of a replacement. Both files are locked during the
 change. A failed second write triggers restoration of the original entry.
+
+### The archive folder
+
+`archive/` sits next to the entries of the project layer and of the user layer.
+Moving a file there keeps old references readable and the folder short.
+
+- `recall`, `index`, `search`, the user index and the rule checks leave it out,
+  whatever the file's status says. `index --all` and `search --all` list it as
+  `ARCHIVED`.
+- `memory.py show <id>` prints `ARCHIVED`, the status and the replacement before
+  the old text. An `M-###` that the entry replaced opens it too.
+- A contract must not list an archived ID (`listed_not_active`). Replacement
+  links that lead through the archive stay valid for `lint` and for the
+  dispatch check.
+- Archived entries are not changed, and `add` refuses their IDs. To use one
+  again, move the file back or write a new entry.
+- `lint` reports an archived file whose status is still active, and an ID that
+  exists twice in one layer.
+
+With the location `repo`, move the file with `git mv` and commit it. No command
+moves files. The folder hides history from lookups; it protects nothing from
+being read.
 
 Changing content, source, type, scope or enforcement without new evidence,
 a new enforcing asset or a new human source clears previous validation and

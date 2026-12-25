@@ -489,6 +489,120 @@ class AssignmentTests(Project):
         self.assertEqual(passed, 6)
 
 
+class ArchiveTests(Project):
+    """Entries moved to `archive/` next to the active ones: history, found by ID, never advice."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = self.root / ".ai-collab/memory"
+        for eid, words in (("new-way", "Compile with the ninja generator"), ("old-way", "Launch the legacy batch script"),
+                           ("gone-tip", "Restart the print spooler service")):
+            self.assertEqual(add(self.root, eid, title=words, summary=words + " every single time", body=words + ".",
+                                 tags="build")[0], 0)
+        self.assertEqual(run(self.root, "supersede", "old-way", "--by", "new-way")[0], 0)
+        self.assertEqual(run(self.root, "archive", "gone-tip", "--reason", "printer removed")[0], 0)
+        for eid in ("old-way", "gone-tip"):
+            self.move(eid)
+
+    def move(self, eid, folder=None):
+        folder = folder or self.folder
+        (folder / "archive").mkdir(exist_ok=True)
+        (folder / f"{eid}.md").replace(folder / "archive" / f"{eid}.md")
+
+    def test_lookups_leave_archived_entries_out(self):
+        for args in (["recall", "build", "legacy", "spooler"], ["recall", "--tags", "build"], ["index"], ["list"],
+                     ["search", "legacy"], ["search", "spooler"]):
+            with self.subTest(args=args):
+                out = run(self.root, *args)[1]
+                self.assertNotIn("old-way", out)
+                self.assertNotIn("gone-tip", out)
+        self.assertIn("new-way", run(self.root, "recall", "build")[1])
+        for args in (["index", "--all"], ["search", "way", "--all"]):
+            self.assertIn("old-way", run(self.root, *args)[1])
+        self.assertRegex(run(self.root, "index", "--all")[1], r"gone-tip \[[^]]*ARCHIVED")
+
+    def test_show_gives_the_text_the_state_and_the_replacement(self):
+        rc, out = run(self.root, "show", "old-way")
+        self.assertEqual(rc, 0)
+        self.assertIn("archive/old-way.md", out)
+        self.assertIn("Launch the legacy batch script.", out)
+        self.assertLess(out.index("ARCHIVED: old-way is superseded; use new-way instead"), out.index("Launch the legacy batch"))
+        self.assertIn("ARCHIVED: gone-tip is obsolete", run(self.root, "show", "gone-tip")[1])
+
+    def test_old_lesson_id_opens_the_archived_entry(self):
+        p = self.folder / "archive/old-way.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("status: superseded", "status: superseded\nsupersedes: M-008"), encoding="utf-8")
+        self.assertIn("### old-way", run(self.root, "show", "M-008")[1])
+
+    def test_archived_entries_cannot_be_changed_or_shadowed(self):
+        path = self.folder / "archive/old-way.md"
+        before = path.read_bytes()
+        for args in (["update", "old-way", "--title", "Changed"], ["verify", "old-way", "--evidence", "x"],
+                     ["archive", "old-way", "--reason", "again"], ["supersede", "old-way", "--by", "new-way"],
+                     ["supersede", "new-way", "--by", "gone-tip"]):
+            with self.subTest(args=args):
+                rc, out = run(self.root, *args)
+                self.assertEqual(rc, 1)
+                self.assertIn("archived", out)
+        rc, out = add(self.root, "old-way", title="Another topic", summary="Something else entirely")
+        self.assertEqual(rc, 1)
+        self.assertIn("archived", out)
+        self.assertFalse((self.folder / "old-way.md").exists())
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_lint(self):
+        rc, out = run(self.root, "lint")
+        self.assertEqual(rc, 0, out)
+        path = self.folder / "archive/gone-tip.md"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("status: obsolete", "status: unverified"), encoding="utf-8")
+        rc, out = run(self.root, "lint")
+        self.assertEqual(rc, 1)
+        self.assertIn("gone-tip (project): is in archive/ but its status is unverified", out)
+        self.assertNotIn("gone-tip", run(self.root, "recall", "spooler")[1])  # the folder decides, not the status
+        path.write_text(text, encoding="utf-8")
+        (self.folder / "gone-tip.md").write_text(text, encoding="utf-8")
+        rc, out = run(self.root, "lint")
+        self.assertEqual(rc, 1)
+        self.assertIn("gone-tip (project): 2 files have this id", out)
+
+    def test_required_rule_in_the_archive_binds_nobody(self):
+        import contract_check as cc
+        from types import SimpleNamespace
+
+        add(self.root, "disk-check", title="Look at free space", summary="Look at the free space before upgrading", status="validated",
+            source="human", roles="EXECUTOR", triggers="upgrade", enforcement="required")
+        task = self.root / ".ai-collab/tasks/TASK-130.md"
+        args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
+        head = "## Memory Triggers\n- upgrade: AC1\n## Relevant Memory\n- Executor: "
+        task.write_text(head + "None\n")
+        run(self.root, "recall", "--task", task.stem)
+        self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], ["required_not_listed"])
+        self.move("disk-check")  # still marked validated
+        self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], [])
+        task.write_text(head + "disk-check, old-way, new-way\n")
+        self.assertNotIn("disk-check", run(self.root, "recall", "--task", task.stem)[1])
+        diff = cc.check_memory(self.root, task, args)
+        self.assertEqual((diff["reasons"], diff["unavailable"]), (["listed_not_active"], ["disk-check", "old-way"]))
+
+    def test_user_layer_and_sources(self):
+        user = self.root.parent / "user"
+        with mock.patch.dict(os.environ, COLLAB_USER_MEMORY=str(user)):
+            add(self.root, "my-habit", layer="user", type="user", title="Answer briefly", summary="Keep every answer short", source="human")
+            run(self.root, "archive", "my-habit", "--reason", "changed")
+            self.move("my-habit", user)
+            self.assertEqual(memory.sources(self.root)["user"], "empty")  # nothing here can be recalled
+            self.assertIn("ARCHIVED: my-habit", run(self.root, "show", "my-habit")[1])
+            self.assertEqual(run(self.root, "index", "--write-user-index")[0], 0)
+            self.assertNotIn("my-habit", (user / "INDEX.md").read_text(encoding="utf-8"))
+            rc, out = run(self.root, "lint")
+            self.assertEqual(rc, 0, out)
+
+    def test_entry_files_left_behind_are_counted_with_the_archive(self):
+        with mock.patch.dict(os.environ, COLLAB_PROJECT_MEMORY=str(self.root.parent / "elsewhere")):
+            self.assertIn("3 entry file(s)", run(self.root, "lint")[1])
+
+
 class SourceTests(Project):
     def test_reentry_and_legacy_instructions(self):
         for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".ai-collab/ORCHESTRATOR_PROMPT.md",

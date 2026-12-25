@@ -912,6 +912,28 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         entry(self.dst, "old")
         self.assertNotEqual(self.check("--id", "old", code=1)["result"], "consistent")
 
+    def test_archived_predecessor_keeps_the_chain(self):
+        for folder in (self.src, self.dst):
+            entry(folder, "old", status="superseded", superseded_by="new")
+            entry(folder, "new", supersedes="old")
+            entry(folder, "retired", status="obsolete")
+        self.assertIn("source_obsolete", [r["comparison"] for r in self.check(code=1)["entries"]])
+        for folder in (self.src, self.dst):
+            (folder / "archive").mkdir()
+            for eid in ("old", "retired"):
+                (folder / f"{eid}.md").replace(folder / "archive" / f"{eid}.md")
+        data = self.check()
+        self.assertEqual((data["result"], [r["id"] for r in data["entries"]]), ("consistent", ["new"]))
+        row = next(r for r in self.check("--id", "old")["entries"] if r["id"] == "old")
+        self.assertEqual((row["effective_id"], row["comparison"]), ("new", "same"))
+        self.assertIn("source_archived", [r["comparison"] for r in self.check("--id", "retired", code=1)["entries"]])
+        # Moved in the control checkout only: both sides still end at the same entry.
+        (self.dst / "archive/old.md").replace(self.dst / "old.md")
+        self.assertEqual(self.check()["result"], "consistent")
+        # The folder decides: a rule that was moved without a status change is not in force.
+        (self.src / "new.md").replace(self.src / "archive/new.md")
+        self.assertNotEqual(self.check(code=1)["result"], "consistent")
+
     def test_incomplete_and_circular_links(self):
         entry(self.src, "old", status="superseded", superseded_by="new")
         for case in ("missing", "one-way", "cycle"):

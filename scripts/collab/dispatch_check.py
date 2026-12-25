@@ -67,8 +67,9 @@ def inspect_checkout(root, paths, project_id):
     ids = set(plan["required"]) | set(plan["classify"]) | set(plan["scope_review"])
     # rule_plan drops invalid rules, superseded rows and duplicate IDs.
     # Inspect their links before trusting the effective selection.
+    # A retired rule in the archive folder is history; a link that leads to it is still followed.
     for e in entries:
-        if (e.get("enforcement") == "required" and TRIGGER in e["triggers"]
+        if (e.get("enforcement") == "required" and TRIGGER in e["triggers"] and not e.get("archived")
                 and e["status"] != "unverified"
                 and (not e["roles"] or OWNER in map(str.upper, e["roles"]))
                 and (not e["paths"] or any(memory.rule_scope(p, g) is not False
@@ -115,6 +116,8 @@ def resolve_entry(entries, eid):
             seen.add(eid)
             eid = new
             continue
+        if e.get("archived"):
+            return e, "archived"
         if e["status"] in ("obsolete", "unverified"):
             return e, e["status"]
         if e["store"] == "dir" and (memory.check_entry(e) or e["path"].stem != eid):
