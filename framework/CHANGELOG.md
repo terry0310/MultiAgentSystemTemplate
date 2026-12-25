@@ -1,5 +1,32 @@
 # Framework changelog
 
+## 1.5.0 (2026-12-25)
+
+Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
+
+Added
+- The dispatch check also checks the contract's memory list, for an executor, a reviewer and a verifier. It refuses when nobody looked up the memory for this version of the contract, when a required entry is not listed, when a listed entry does not exist, is replaced or is archived, when a source cannot be read, and when required entries conflict. The answer names the reason and the next command, never an entry ID. Before 1.5.0 this check existed only as a separate command, so a dispatch without it went through.
+- `recall --task` records the job and the exact contract text it was run for. `contract_check.py --memory ROLE --enforce` gives the same reasons as codes. Table: `.ai-collab/memory/README.md`.
+- An `archive/` folder next to the memory entries. Entries moved there are left out of every lookup. `show ID` and `--all` still find them, marked `ARCHIVED`, and replacement links through them stay valid. Moving files there is optional and done by hand.
+- `scripts/collab/merge_check.py`, read-only. `before` stops when a task branch carries job state, files of another task or events of another job, or when its worktree holds uncommitted work. `after` stops when the tested checkout is not clean or lacks one of the tasks, and prints the tested commit for the report.
+- `Corrected form after a refusal` in the task contract, default `no`. With `yes` a worker may correct the form of a refused command and send it once more, and must report it. It never covers another way to a refused action.
+- The verification report names the tested commit and the tasks it covers.
+
+Changed
+- After parallel tasks, the full tests run in the worktree of the branch they were merged into. The prompts, `WORKTREES.md` and F-012 said this in different ways.
+- F-009 no longer suggests announcing uncommitted files in the contract: since 1.4.0 the dispatch check stops on them.
+- Simulated jobs, state resets and recovery tests run in an isolated checkout.
+- The coordinator looks up the entries for a refused command (`recall --trigger command-denied`) before the next step.
+
+Known limits
+- Every change to a contract, its `Status` included, needs a new `recall --task` before the next dispatch.
+- One lookup serves every retry, round and role as long as the contract text stays the same. An entry added after the lookup is noticed only when it is required.
+- The check shows that a lookup ran and that the list is complete. It cannot show that the coordinator judged the hints well.
+- `merge_check.py` does not recognize a squash or rebase merge.
+- A project on an older version does not read `archive/`. Before moving entries of the user layer, upgrade every project that uses it.
+
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `RUNBOOK.md` and `WORKTREES.md` belong to the project and are not touched: compare both with the template's copies, in `WORKTREES.md` "Verifier Responsibilities", "Isolated Runs" and "Merge Policy". For every task that is not dispatched yet run `python scripts/collab/memory.py recall --task TASK-###` once, also when the memory is empty, and correct its `Relevant Memory` list. Rollback: `git revert` of the upgrade commit. Before a rollback, move files out of `archive/` again, or the older version does not find them.
+
 ## 1.4.0 (2026-12-24)
 
 Rules and checks for handing work to another agent, requested by the HUMAN_OWNER (FD-0012). The HUMAN_OWNER releases them by merging the pull request. One protected path changed, `.ai-collab/ROLES.md`, approved in FD-0011. No improvement proposal is promoted.

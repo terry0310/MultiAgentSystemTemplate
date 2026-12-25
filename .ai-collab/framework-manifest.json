@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -23,7 +23,7 @@
     },
     ".ai-collab/EXECUTOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "9aade2c094dfc26b8b998346fe88392a87669d1cc535ac98c2bfba715ea9bad0"
+      "sha256": "3db1f3eea6f085f0f1569c1141643fc88efbf95a42437c67a7427f5075229840"
     },
     ".ai-collab/INTAKE.md": {
       "owner": "framework",
@@ -43,11 +43,11 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "712d4e30e8f39ac20a52c7531212b5cbe6793046ec18fe89c40dc2390862978f"
+      "sha256": "ffe032898937986cc669ee1ce0007488cfa3876d982418cc4e532cf6104533f4"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
-      "sha256": "90ee8ac3abf84217d71dc9b3930d15fd4418d6152201edf1ff1cef3752bec715"
+      "sha256": "cf47b2a202a785f8f3366f8ce59a0e39ee60a7cf66db3f89dd1fd504c92074f1"
     },
     ".ai-collab/REVIEWER_PROMPT.md": {
       "owner": "framework",
@@ -59,7 +59,7 @@
     },
     ".ai-collab/RUNBOOK.md": {
       "owner": "seed",
-      "sha256": "d8d72adc1cfafc7bf9c7a8040feb4cfe53acb3df280020458b0bb295668639e6"
+      "sha256": "17d2f92a96b189acb385f645da58c4a64ff5db78430022fe21cfaf4085fb94fa"
     },
     ".ai-collab/STATE.md": {
       "owner": "seed",
@@ -75,7 +75,7 @@
     },
     ".ai-collab/VERIFIER_PROMPT.md": {
       "owner": "framework",
-      "sha256": "5880fc96b74447a2fd65fef75e97a746e387c8fa951415725005e8678736915e"
+      "sha256": "a6842afd4b31717775e92ded0f482f4ecd86f3b667165992337e0fc964c83157"
     },
     ".ai-collab/WORKFLOW_ROUTING.md": {
       "owner": "framework",
@@ -83,7 +83,7 @@
     },
     ".ai-collab/WORKTREES.md": {
       "owner": "seed",
-      "sha256": "19bb13776dfceb94aef73021edcc6d53cf3d3c865f141e39ce5c3c04931fec99"
+      "sha256": "4cb474e9baa7b4ee2dacbceab28ca7a97d78e4d15007bf003b181007e3420a0d"
     },
     ".ai-collab/context-limits.json": {
       "owner": "seed",
@@ -99,7 +99,7 @@
     },
     ".ai-collab/improve/LESSONS.md": {
       "owner": "framework",
-      "sha256": "b5248b8e81256d3b81ba8b09d02b9089468491fd9ecc5976283b0c98ed3f5fbf"
+      "sha256": "076387f08fe66a2d56d1f66963c43c7a5c5d6ea9282e3234ef738cb327fb64a6"
     },
     ".ai-collab/improve/README.md": {
       "owner": "framework",
@@ -139,7 +139,7 @@
     },
     ".ai-collab/memory/README.md": {
       "owner": "framework",
-      "sha256": "540e81609d973fdb268edc153225be88ca7e6071c2ec800315432fb05978506a"
+      "sha256": "a14720e270f14de0d7d02b9b2f5ab834f506eaaea974baa507cca656c87c0d04"
     },
     ".ai-collab/skills/README.md": {
       "owner": "framework",
@@ -291,7 +291,7 @@
     },
     ".ai-collab/templates/TASK_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "01bda27da72a8fe988717c041aa289be8a466d37d89100e801104bbe1997b772"
+      "sha256": "752a4d07316cfe09263ccf49a1fe848a170c99fe292e87f340cefc5ce4a7aa28"
     },
     ".ai-collab/templates/UI_CHECK_REQUEST_TEMPLATE.md": {
       "owner": "framework",
@@ -299,7 +299,7 @@
     },
     ".ai-collab/templates/VERIFY_TEMPLATE.md": {
       "owner": "framework",
-      "sha256": "1d5f46db94048319a88e997365e55025c3ce5f1bffa21454fb2725ab5dbba7dc"
+      "sha256": "94acf9779507d7e277df2fe727b0d033bee31aa189c4c9bfff4ce2f095f6cbe8"
     },
     ".claude/settings.json": {
       "owner": "seed",
@@ -379,7 +379,7 @@
     },
     "scripts/collab/contract_check.py": {
       "owner": "framework",
-      "sha256": "9e28a77a3a5f6318fdbd960ce533edce420428834963f96012446edb509066dc"
+      "sha256": "b0c6ea353056c778fff6fcb929737a38bdfdecefbebab0dbae8173d1f5735192"
     },
     "scripts/collab/detect.py": {
       "owner": "framework",
@@ -387,7 +387,7 @@
     },
     "scripts/collab/dispatch_check.py": {
       "owner": "framework",
-      "sha256": "93d1b679f0b9e0df9d91440254486b3b153382ebfb233c1f7e53b91a55a0e6e8"
+      "sha256": "341cfe050de0a3c878ed55d89d3719de26a8609a7802fac645f44ff5952345cf"
     },
     "scripts/collab/evaluate.py": {
       "owner": "framework",
@@ -415,7 +415,11 @@
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
-      "sha256": "19d3a418a9b627a6e30188f29a04d6a43e52e1cdb8fe3122a706348a084b8008"
+      "sha256": "8617cd7a8d519453cb5a448619b05d536d21d8a74a65bdf6e847b96b312e8ebe"
+    },
+    "scripts/collab/merge_check.py": {
+      "owner": "framework",
+      "sha256": "14b88f63a295f26f0d9f12140c76e2232979998043bc3934e143d2b2b172e41b"
     },
     "scripts/collab/metrics.py": {
       "owner": "framework",
@@ -439,23 +443,27 @@
     },
     "scripts/collab/tests/test_contract_check.py": {
       "owner": "framework",
-      "sha256": "b9ccf1d198e7afe04f5e7cda30e6b96ea764ef47982dde1cf16e326c9e719d83"
+      "sha256": "b8729e78bf4c388efa56c63d0f2e63a1bd2b5b559a1eada4b0874e5da0ecb65b"
     },
     "scripts/collab/tests/test_dispatch_check.py": {
       "owner": "framework",
-      "sha256": "a13e119e93ec4e0b5ceb8560024aefdf99b08070eecb5c39d85d13393e00492b"
+      "sha256": "0c33cf6caa555614c9d3327c2628f61e5339d9f4e8d2c290c2b6dbb392c7cd5a"
     },
     "scripts/collab/tests/test_init.py": {
       "owner": "framework",
-      "sha256": "ee797bed63aa604640384aca350e444f9bc9ec873668c62e744a6254983bc087"
+      "sha256": "baccf5ab2e8021522507ab439d6166d02207b380673f476f47e52682080ac1d3"
     },
     "scripts/collab/tests/test_memory.py": {
       "owner": "framework",
-      "sha256": "4a6b25cc222d1ecb9b0864737bc3b04af41daaba476ce56d78015af34f606511"
+      "sha256": "a4a7ffea9d20ce3863922452dc86bd6263be91e5dc1c1ed54cbc5bd26b34db38"
+    },
+    "scripts/collab/tests/test_merge_check.py": {
+      "owner": "framework",
+      "sha256": "60b59e771c43acb25ef840d9127c4b3a83d7863341d635aecd7c9b883e5c6a1e"
     },
     "scripts/collab/tests/test_worktree_location.py": {
       "owner": "framework",
-      "sha256": "1f9c2e3edcf6a5115f210ecb67847ca76fc5ba34c2699f8b30f0171b4faaaab2"
+      "sha256": "849fe761e82cb717266954ffee847f4335470b39b8020a999d23dd988b37084d"
     },
     "scripts/collab/worktree_location.py": {
       "owner": "framework",
