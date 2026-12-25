@@ -3,8 +3,10 @@
 Run the trusted copy from the control checkout with TASK-001 --role EXECUTOR
 [--source DIR] [--target DIR] [--id ID ...] [--json]. Omit the target for
 same-checkout dispatch. With --preflight, a coordinator-only target gap
-can proceed to local review. Successful preflight includes a local approval
-template. Complete it only after reviewing scope, before the actual request.
+can proceed to local review, and the memory assignment of an executor,
+reviewer or verifier must pass contract_check.py --memory ROLE --enforce.
+Successful preflight includes a local approval template. Complete it only
+after reviewing scope, before the actual request.
 Exit 0: review scope or check other evidence,
 1: investigate evidence, 2: invalid request or failed inspection.
 """
@@ -24,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _collab as C
 import memory
 import worktree_location
-from contract_check import allowed_entries, memory_ids
+from contract_check import allowed_entries, check_memory, memory_ids
 
 TRIGGER = "agent-dispatch"
 OWNER = "ORCHESTRATOR"
@@ -426,6 +428,16 @@ def check_dispatch(source, target, task, role, ids, preflight=False):
     result = dict(task=task, role=role, trigger=TRIGGER, entries=[], conflicts=[], project_match=None)
 
     def finish(code, outcome, action="resolve_evidence"):
+        if preflight and not code and role in memory.CONTRACT_READERS:
+            # Last, so that every other refusal keeps its own result. IDs stay in contract_check's output.
+            reasons = check_memory(source, contract, argparse.Namespace(task=task, memory=role, reads=False))["reasons"]
+            if reasons:
+                result["reasons"] = reasons
+                lookup = reasons == ["missing_query"]
+                result["command"] = "python scripts/collab/" + (
+                    f"memory.py recall --task {task}" if lookup else f"contract_check.py {task} --memory {role}")
+                return 1, dict(result, result="contract_memory",
+                               next="recall_task" if lookup else "review_contract_memory")
         return code, dict(result, result=outcome, next=action)
 
     common = common_dir(source)
@@ -561,6 +573,9 @@ def main(argv=None):
             print("user_layer:", result["user_layer"])
         if result["next"] == "create_project_memory":
             print("python scripts/collab/memory.py location --create")
+        if "reasons" in result:
+            print("reasons:", ", ".join(result["reasons"]))
+            print(result["command"])
         for side in ("event_log", "source_git", "target_git", "sources", "target_sources"):
             if side in result:
                 print(side, result[side])

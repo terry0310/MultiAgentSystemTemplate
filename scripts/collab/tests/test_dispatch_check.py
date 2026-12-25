@@ -1,4 +1,5 @@
 """Black-box dispatch checks with synthetic memory and disposable Git worktrees."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -296,6 +297,9 @@ sys.exit(check.main())
 
     def test_missing_inspection_errors(self):
         self.missing_log()
+        logs = self.src.parent / "logs"
+        self.assertFalse(logs.exists())  # an absent run log folder counts as empty
+        self.assertEqual(self.contract_memory(["missing_query"], "recall_task")["event_log"], "missing_no_run_found")
         self.clear_missing()
         self.state.unlink()
         self.blocked_missing(2)
@@ -307,7 +311,8 @@ sys.exit(check.main())
         self.state.rmdir()
         self.state.write_text("## Active Runs\n")
         self.clear_missing()
-        logs = self.src.parent / "logs"
+        (logs / "memory-usage.ndjson").unlink()
+        logs.rmdir()
         logs.touch()
         self.blocked_missing(2)
         logs.unlink()
@@ -707,7 +712,22 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
         self.assertIn("no_matching_entry", p.stdout)
 
+    def query(self, **fields):
+        """What `memory.py recall --task` records for the current contract, once per contract text."""
+        contract = self.src.parent / "tasks/TASK-001.md"
+        row = dict(cmd="recall", action="task", job="", task="TASK-001",
+                   contract=hashlib.sha256(contract.read_bytes()).hexdigest().upper(), items=[])
+        row.update(fields)
+        log = self.src.parent / "logs/memory-usage.ndjson"
+        log.parent.mkdir(exist_ok=True)
+        line = json.dumps(row) + "\n"
+        if not log.exists() or line not in log.read_text(encoding="utf-8"):
+            with log.open("a", encoding="utf-8") as stream:
+                stream.write(line)
+
     def check(self, *args, code=0, target=None, role="EXECUTOR"):
+        if "--preflight" in args and not code:
+            self.query()
         p = subprocess.run([sys.executable, CHECK, "TASK-001", "--role", role,
                             "--target", target or self.target, "--json", *args],
                            cwd=self.root, env=self.env, capture_output=True, encoding="utf-8")
@@ -1008,8 +1028,68 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         self.assertNotIn("scope-rule", draft)
         self.assertNotIn(gap["entries"][0]["source_version"], draft)
 
+    def contract_memory(self, reasons, next_step="review_contract_memory", role="EXECUTOR"):
+        data = self.check("--preflight", role=role, code=1)
+        self.assertEqual((data["result"], data["next"], data["reasons"]), ("contract_memory", next_step, reasons))
+        return data
+
+    def test_preflight_needs_the_contract_lookup(self):
+        for role in ("EXECUTOR", "REVIEWER", "VERIFIER"):
+            data = self.contract_memory(["missing_query"], "recall_task", role)
+            self.assertEqual(data["command"], "python scripts/collab/memory.py recall --task TASK-001")
+        self.assertEqual(self.check()["result"], "no_matching_entry")  # the comparison alone needs no lookup
+        p = subprocess.run([sys.executable, CHECK, "TASK-001", "--role", "SCRIBE", "--target", self.target, "--preflight"],
+                           cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)  # a scribe has no list of its own in a contract
+        for wrong in (dict(contract="OLD"), dict(task="TASK-002"), dict(job="other"), dict(action="general")):
+            self.query(**wrong)
+            self.contract_memory(["missing_query"], "recall_task")
+        self.query()
+        self.check("--preflight")
+        self.query(job="J-1")
+        (self.src.parent / "STATE.md").write_text("## Current Job\n\nJ-2\n", encoding="utf-8")
+        self.contract_memory(["missing_query"], "recall_task")
+        (self.src.parent / "STATE.md").write_text("## Current Job\n\n`J-1`\n", encoding="utf-8")
+        self.check("--preflight")
+
+    def test_printed_lookup_makes_the_preflight_pass(self):
+        (self.src.parent / "STATE.md").write_text("## Current Job\n\nJ-1\n", encoding="utf-8")
+        (self.src.parent / "tasks/TASK-001-notes.md").write_text("another file of the task\n")
+        cmd = [sys.executable, CHECK, "TASK-001", "--role", "EXECUTOR", "--target", self.target, "--preflight"]
+        p = subprocess.run(cmd, cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("reasons: missing_query", p.stdout)
+        line = next(x for x in p.stdout.splitlines() if x.startswith("python scripts/collab/memory.py recall"))
+        self.assertFalse((self.src.parent / "logs").exists())
+        r = subprocess.run([sys.executable, "-B", CHECK.with_name("memory.py"), *line.split()[2:]],
+                           cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        p = subprocess.run(cmd, cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_preflight_refuses_a_bad_worker_list(self):
+        contract = self.src.parent / "tasks/TASK-001.md"
+        for folder in (self.src, self.dst):
+            entry(folder, "disk-check", roles="EXECUTOR", triggers="upgrade")
+            entry(folder, "gone", roles="EXECUTOR", triggers="other", status="obsolete")
+        git(self.target, "add", ".")
+        git(self.target, "commit", "-qm", "entries")
+        head = "## Memory Triggers\n\n- upgrade: AC1\n\n## Relevant Memory\n\n- Executor: "
+        for ids, reasons in (("None", ["required_not_listed"]), ("disk-check, absent", ["listed_not_active"]),
+                             ("disk-check, gone", ["listed_not_active"]), ("gone", ["required_not_listed", "listed_not_active"])):
+            with self.subTest(ids=ids):
+                contract.write_text(head + ids + "\n")
+                self.query()
+                data = self.contract_memory(reasons)
+                for private in ("absent", "gone", "disk-check"):
+                    self.assertNotIn(private, json.dumps(data))
+        contract.write_text(head + "disk-check\n")
+        self.query()
+        self.check("--preflight")
+
     def test_preflight_allows_only_coordinator_gap_for_local_review(self):
         entry(self.src)
+        self.query()
         before = self.snapshot()
         data = self.check("--preflight")
         self.assertEqual(data["result"], "target_gap")

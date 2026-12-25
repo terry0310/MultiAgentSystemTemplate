@@ -258,6 +258,9 @@ class ShellIntegrationTests(unittest.TestCase):
         row = f"| TASK-001 | t | agent/TASK-001 | {wt.as_posix()} |\n"
         (self.main / ".ai-collab" / "WORKTREES.md").write_text("| Task | Title | Branch | Path |\n|---|---|---|---|\n" + row, encoding="utf-8")
         out = self.main / ".ai-collab" / "logs" / f"TASK-001-R1-{role}{attempt}.last.md"
+        lookup = subprocess.run([sys.executable, "-B", "scripts/collab/memory.py", "recall", "--task", "TASK-001"],
+                                cwd=self.main, env=self.env, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(lookup.returncode, 0, lookup.stderr)
         return self.bash(self.main, "scripts/codex-preflight.sh", "TASK-001", role, str(wt), str(out))
 
     def test_preflight_rechecks_coordinator_evidence_before_retry_and_resume(self):
@@ -283,7 +286,7 @@ class ShellIntegrationTests(unittest.TestCase):
             self.assertIn("source_obsolete", output)
             self.assertNotIn("approval_template:", output)
             self.assertNotIn("codex-preflight: OK", output)
-        self.assertEqual(list((ac / "logs").iterdir()), [])
+        self.assertEqual([p.name for p in (ac / "logs").iterdir()], ["memory-usage.ndjson"])
 
     def test_preflight_fails_when_checker_is_missing(self):
         wt = add_wt(self.main, self.td / "proj.worktrees" / "TASK-001", "agent/TASK-001")

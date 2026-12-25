@@ -380,6 +380,7 @@ class AssignmentTests(Project):
                 diff = cc.check_memory(self.root, task, args)
                 self.assertEqual("required EXECUTOR" in out, expected == "required")
                 self.assertEqual("real-db" in diff["required"], expected == "required")
+                self.assertEqual(diff["reasons"], ["required_not_listed"] if expected == "required" else [])
                 self.assertEqual(diff["would_block"], expected == "required")
                 self.assertEqual("Review scope manually: real-db" in out, expected == "review")
                 self.assertEqual("real-db" in diff["scope_review"], expected == "review")
@@ -403,14 +404,44 @@ class AssignmentTests(Project):
         task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Relevant Memory\n- None\n")
         args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
         self.rule()
+        run(self.root, "recall", "--task", task.stem)
         with mock.patch.object(memory, "user_dir", side_effect=PermissionError):
             result = cc.check_memory(self.root, task, args)
             self.assertTrue(result["would_block"])
             self.assertEqual(result["unassigned"], ["real-db"])
             self.assertEqual(result["sources"]["user"], "permission")
             self.assertEqual(result["coverage"], "partial")
-            args.memory = "REVIEWER"
-            self.assertFalse(cc.check_memory(self.root, task, args)["would_block"])
+            args.memory = "REVIEWER"  # nothing required is known, but an unread layer could hold such a rule
+            self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], ["source_unavailable"])
+        # A user layer nobody set up is no gap; one that is named and missing is.
+        with mock.patch.dict(os.environ, COLLAB_HOME=str(self.root / "home")):
+            del os.environ["COLLAB_USER_MEMORY"]
+            result = cc.check_memory(self.root, task, args)
+            self.assertEqual((result["sources"]["user"], result["reasons"]), ("missing", []))
+            os.environ["COLLAB_USER_MEMORY"] = str(self.root / "typo")
+            self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], ["source_unavailable"])
+
+    def test_task_recall_records_job_and_contract(self):
+        import contract_check as cc
+
+        tasks, log = self.root / ".ai-collab/tasks", self.root / ".ai-collab/logs/memory-usage.ndjson"
+        task = tasks / "TASK-120.md"
+        task.write_text("## Objective\n\nWork.\n")
+        (tasks / "TASK-120-notes.md").write_text("not the contract\n")
+        state = self.root / ".ai-collab/STATE.md"
+        want = cc.hashlib.sha256(task.read_bytes()).hexdigest().upper()
+        for text, job in [("# STATE\n\n## Current Job\n\nJOB-7 - title\n\n## Current Phase\n\nX\n", "JOB-7"),
+                          ("## Current Job\n\nNO ACTIVE JOB\n", ""), ("## Current Job\n\n## Next\n\nJOB-8\n", "")]:
+            state.write_text(text, encoding="utf-8")
+            run(self.root, "recall", "--task", "TASK-120")
+            row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+            self.assertEqual((row["job"], row["task"], row["contract"]), (job, "TASK-120", want))
+        with mock.patch.dict(os.environ, COLLAB_JOB="mine", COLLAB_CONTRACT="ABC"):
+            run(self.root, "recall", "--task", "TASK-120")
+        row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual((row["job"], row["contract"]), ("mine", "ABC"))
+        run(self.root, "recall", "words")
+        self.assertEqual(json.loads(log.read_text(encoding="utf-8").splitlines()[-1])["contract"], "")
 
     def test_round2_matrix(self):
         import contract_check as cc

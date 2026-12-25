@@ -379,8 +379,11 @@ def memory_diff(text, plan, identity, records, reads):
     queried, delivered, stale = False, set(), set()
     drift = set()
     versions = plan.get("versions", required)
+    dispatched = False
     for row in records:
-        if not all(identity[k] and identity[k] == row.get(k) for k in ("job", "task", "contract")):
+        if not all(identity[k] and identity[k] == row.get(k) for k in ("task", "contract")):
+            continue
+        if (identity["job"] or "") != (row.get("job") or ""):
             continue
         if row.get("cmd") == "recall" and row.get("action") == "task":
             queried = True
@@ -388,6 +391,7 @@ def memory_diff(text, plan, identity, records, reads):
                    for k in ("round", "run", "role")):
             continue
         if row.get("cmd") == "dispatch" and reads:
+            dispatched = True
             snapshot = {item.get("id"): item.get("version") for item in row.get("items") or []
                         if isinstance(item, dict) and isinstance(item.get("id"), str)}
             drift.update(eid for eid in ids if eid in versions and snapshot.get(eid) != versions[eid]["version"])
@@ -403,10 +407,16 @@ def memory_diff(text, plan, identity, records, reads):
                 else:
                     stale.add(eid)
     unread = sorted(set(required).difference(delivered)) if reads else []
+    inactive = plan.get("inactive", [])
+    reasons = [name for name, found in (
+        ("missing_query", not queried), ("required_not_listed", missing), ("listed_not_active", inactive),
+        ("source_unavailable", plan.get("partial")), ("rule_conflict", plan["conflicts"]),
+        ("required_not_read", unread), ("no_dispatch_record", reads and ids and not dispatched),
+        ("dispatch_changed", drift.intersection(required))) if found]
     return dict(ids=ids, required=required, conflicts=plan["conflicts"], missing_query=not queried,
                 unassigned=missing, unread=unread, stale=sorted(drift.union(stale.difference(delivered))),
                 unknown_reads=sorted(set(ids).difference(delivered)) if reads else [],
-                would_block=bool(missing or unread or plan["conflicts"] or drift.intersection(required)))
+                unavailable=inactive, reasons=reasons, would_block=bool(reasons))
 
 
 def report_evidence(text):
@@ -431,14 +441,21 @@ def check_memory(root, path, args):
 
     text = C.read_text(path)
     triggers = memory.task_values(text, "Memory Triggers")
-    identity = {k: os.environ.get("COLLAB_" + k.upper()) for k in ("job", "round", "run")}
-    identity.update(task=args.task, role=args.memory, contract=hashlib.sha256(path.read_bytes()).hexdigest().upper())
+    identity = {k: os.environ.get("COLLAB_" + k.upper()) for k in ("round", "run")}
+    identity.update(job=memory.current_job(root), task=args.task, role=args.memory,
+                    contract=hashlib.sha256(path.read_bytes()).hexdigest().upper())
     entries = []
     states = memory.sources(root, entries)
     memory.add_legacy(root, entries, states)
     entries = memory.selected_entries(entries)
-    partial = any(state not in ("available", "empty", "disabled") for state in states.values())
+    # A user layer that nobody set up is not a gap; one that COLLAB_USER_MEMORY names is.
+    absent = "" if "COLLAB_USER_MEMORY" in os.environ else "missing"
+    partial = any(state not in ("available", "empty", "disabled") and (layer, state) != ("user", absent)
+                  for layer, state in states.items())
     plan = memory.rule_plan(entries, triggers, [args.memory], allowed_entries(text))
+    # An older lesson ID counts when `show` opens an active entry for it.
+    listed = {eid: memory.find(entries, eid) for eid in memory_ids(text, args.memory)}
+    plan.update(partial=partial, inactive=sorted(eid for eid, e in listed.items() if not e or not memory.active(e)))
     plan["versions"] = {e["id"]: memory.item(e["id"], e) for e in entries if memory.active(e)}
     logs = C.collab_dir(root) / "logs"
     records = []
@@ -448,8 +465,7 @@ def check_memory(root, path, args):
     diff = memory_diff(text, plan, identity, records, args.reads)
     diff.update(scope_review=plan["scope_review"],
                 coverage="partial" if partial else "complete", sources=states, triggers=triggers,
-                contract=identity["contract"],
-                unavailable=sorted(set(diff["ids"]).difference(plan["versions"])))
+                contract=identity["contract"])
     return diff
 
 
@@ -463,9 +479,10 @@ def main(argv=None) -> int:
     ap.add_argument("--all", action="store_true", help="list every file, not only the first --limit")
     ap.add_argument("--json", action="store_true", help="print the result as JSON")
     ap.add_argument("--report", help="summarize human evidence and dispositions from a report")
-    ap.add_argument("--memory", choices=("EXECUTOR", "REVIEWER", "VERIFIER"))
-    ap.add_argument("--enforce", action="store_true")
-    ap.add_argument("--reads", action="store_true")
+    ap.add_argument("--memory", choices=("EXECUTOR", "REVIEWER", "VERIFIER"),
+                    help="check the role's memory assignment instead of the file scope (prints JSON)")
+    ap.add_argument("--enforce", action="store_true", help="with --memory: exit 1 when `reasons` is not empty")
+    ap.add_argument("--reads", action="store_true", help="with --memory: also check the dispatch list and the reads of the run")
     args = ap.parse_args(argv)
     root = C.repo_root()
     path = Path(args.contract) if args.contract else C.collab_dir(root) / "tasks" / f"{args.task}.md"

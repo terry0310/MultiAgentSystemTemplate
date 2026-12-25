@@ -121,8 +121,9 @@ job, task, round, run and role. Give retries a new run suffix even within one
 round. Once launch succeeds use event.py add note "worker started" with
 --set started=true and the same job, task, round, run and role. A denial
 during execution remains visible as denial_recorded even after exit.
-For intake set job, phase, role and agent only. For contract lookups add
-task and contract hash and use recall --task. Never reuse a worker's environment.
+For intake set job, phase, role and agent only. A contract lookup
+(recall --task) needs no variable: it records the task, the contract hash and
+the job from STATE.md. Never reuse a worker's environment.
 
 For a read-only worker set COLLAB_MEMORY_LOG to stderr in the child only.
 Have the dispatcher capture the memory command's UTF-8 stderr JSON lines in
@@ -447,9 +448,10 @@ In the retained job checkout with dispatch environment set run
 python scripts/collab/contract_check.py TASK-### --memory VERIFIER
 (substitute the actual role). Compare triggers, scope, roles, layers and
 versions with the last snapshot and retain the reviewed output privately.
-Resolve missing queries, conflicts and unknown source coverage manually.
-Use --enforce for required rules after reviewing warnings. Dispatch exactly
-the returned ids and have the worker show those IDs in batches if needed.
+The common preflight runs this check with --enforce and refuses the dispatch
+while `reasons` is not empty (memory/README.md "Reasons of the contract check").
+Dispatch exactly the returned ids and have the worker show those IDs in
+batches if needed.
 Then repeat with --reads --enforce before relying on the work. Capture
 read-only evidence first. Investigate missing files, permissions, old tools
 and missing logs separately. Never count unknown delivery as success.

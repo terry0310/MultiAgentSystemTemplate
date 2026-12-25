@@ -63,6 +63,7 @@ import argparse
 import datetime as dt
 import difflib
 import fnmatch
+import hashlib
 import json
 import math
 import os
@@ -550,6 +551,20 @@ def item(eid, entry):
     return {"id": safe_id(eid), "version": (entry.get("sha") or C.sha256_text(entry["body"])[:12]) if entry else ""}
 
 
+def current_job(root: Path) -> str:
+    """The job a lookup or a check belongs to: COLLAB_JOB, else `Current Job` of STATE.md, else empty."""
+    if os.environ.get("COLLAB_JOB"):
+        return safe_id(os.environ["COLLAB_JOB"])
+    try:
+        text = C.read_text(C.collab_dir(root) / "STATE.md")
+    except OSError:
+        return ""
+    m = re.search(r"(?m)^## Current Job[ \t]*\n\s*(.*)$", text)
+    if not m or m[1].startswith("NO ACTIVE JOB"):
+        return ""
+    return safe_id(re.match(r"`?([\w.-]*)", m[1])[1])
+
+
 def log_usage(root: Path, record: dict) -> None:
     """Route evidence to the dispatcher's retained log, even across worktrees."""
     if os.environ.get("COLLAB_MEMORY_NOLOG"):
@@ -557,6 +572,11 @@ def log_usage(root: Path, record: dict) -> None:
     context = {k: safe_id(os.environ.get("COLLAB_" + k.upper()))
                for k in ("job", "task", "round", "run", "role", "agent", "contract", "phase")}
     path = Path(os.environ.get("COLLAB_MEMORY_LOG") or C.collab_dir(root) / "logs" / USAGE_LOG)
+    if record.get("action") == "task" and not os.environ.get("COLLAB_MEMORY_LOG"):
+        try:
+            path.parent.mkdir(exist_ok=True)  # the dispatch check needs this record
+        except OSError:
+            pass  # reported below
     if not context["job"] and not path.parent.is_dir() and not os.environ.get("COLLAB_MEMORY_LOG"):
         return
     row = {**context, "ts": C.iso_now(), "event_id": uuid.uuid4().hex, "action": record["cmd"], **record}
@@ -630,7 +650,9 @@ def task_query(root: Path, ref: str):
     """Return the work description and paths for scoring, plus the full contract for explicit metadata."""
     p = Path(ref)
     if not p.is_file():
-        hits = sorted((C.collab_dir(root) / "tasks").glob(ref + "*.md"))
+        folder = C.collab_dir(root) / "tasks"
+        exact = folder / f"{ref}.md"  # before TASK-001-notes.md, which sorts first
+        hits = [exact] if exact.is_file() else sorted(folder.glob(ref + "*.md"))
         if not hits:
             raise SystemExit(f"memory: no task file for {ref!r} under .ai-collab/tasks/")
         p = hits[0]
@@ -649,7 +671,7 @@ def task_query(root: Path, ref: str):
                         cand = cand.strip()
                         if cand and " " not in cand and not cand.startswith("[") and ("/" in cand or "." in cand):
                             paths.append(cand)
-    return "\n".join(kept), paths, text
+    return "\n".join(kept), paths, text, p
 
 
 class Corpus:
@@ -669,7 +691,7 @@ class Corpus:
             self.docs = []
             for p in sorted((C.collab_dir(self.root) / "tasks").glob("TASK-*.md")):
                 try:
-                    text, paths, _ = task_query(self.root, str(p))
+                    text, paths, *_ = task_query(self.root, str(p))
                 except OSError:
                     continue
                 self.docs.append((text.lower(), paths))
@@ -809,7 +831,7 @@ def cmd_recall(args, root: Path, entries) -> int:
     qtags = {t.lower() for t in (args.tags or [])}
     triggers = set(args.trigger)
     if args.task:
-        t, p, contract = task_query(root, args.task)
+        t, p, contract, task_file = task_query(root, args.task)
         triggers.update(task_values(contract, "Memory Triggers"))
         qtags.update(tag.lower() for tag in task_values(contract, "Memory Tags"))
         qtext += "\n" + t
@@ -898,7 +920,11 @@ def cmd_recall(args, root: Path, entries) -> int:
               "words": len(words), "paths": len(qpaths), "pool": len(pool), "items": items,
               "hits": [x["id"] for x in items], "bytes": size}
     if args.task:
-        record["task"] = safe_id(Path(args.task).stem)
+        # The dispatch check looks for this lookup by job, task and contract text.
+        record["task"] = safe_id(task_file.stem)
+        record["job"] = current_job(root)
+        record["contract"] = (safe_id(os.environ.get("COLLAB_CONTRACT"))
+                              or hashlib.sha256(task_file.read_bytes()).hexdigest().upper())
     if args.role and not os.environ.get("COLLAB_ROLE"):
         record["role"] = safe_id(args.role)
     if args.phase:

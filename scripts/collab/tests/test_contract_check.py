@@ -22,8 +22,33 @@ class DispatchTests(unittest.TestCase):
     db = dict(id="db", version="v1", result="ok")
     plan = dict(required={"db": dict(db, layer="project")}, conflicts=[], classify=[])
 
-    def check(self, text=None, rows=()):
-        return cc.memory_diff(text or self.contract, self.plan, self.identity, rows, True)
+    lookup = dict(identity, cmd="recall", action="task", items=[db])
+    sent = dict(identity, cmd="dispatch", items=[db])
+
+    def check(self, text=None, rows=(), reads=True):
+        return cc.memory_diff(text or self.contract, self.plan, self.identity, rows, reads)
+
+    def test_reasons(self):
+        read = dict(self.identity, cmd="show", items=[self.db])
+        good = [self.lookup, self.sent, read]
+        for rows, reads, reasons in [
+                ((), False, ["missing_query"]), ([self.lookup], False, []),
+                ([self.lookup], True, ["required_not_read", "no_dispatch_record"]),
+                ([self.lookup, read], True, ["no_dispatch_record"]), (good, True, []),
+                ([self.lookup, read, dict(self.sent, run="old")], True, ["no_dispatch_record"]),
+                ([self.lookup, read, dict(self.sent, items=[])], True, ["dispatch_changed"])]:
+            with self.subTest(rows=rows, reads=reads):
+                diff = self.check(rows=rows, reads=reads)
+                self.assertEqual(diff["reasons"], reasons)
+                self.assertEqual(diff["would_block"], bool(reasons))
+        # A worker without any listed entry needs no dispatch list.
+        plan = dict(self.plan, required={})
+        self.assertEqual(cc.memory_diff("## Relevant Memory\n- None\n", plan, self.identity, [self.lookup], True)["reasons"], [])
+
+    def test_job_is_compared_even_when_unknown(self):
+        for ours, theirs, missing in [("", "", False), (None, "", False), ("", "job", True), ("job", "", True)]:
+            diff = cc.memory_diff(self.contract, self.plan, dict(self.identity, job=ours), [dict(self.lookup, job=theirs)], False)
+            self.assertEqual(diff["missing_query"], missing)
 
     def test_explicit_trigger_bullets_only(self):
         import memory
@@ -39,8 +64,7 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(cc.memory_ids(self.contract, "VERIFIER"), ["common", "db", "maybe"])
 
     def test_synthetic_112_later_hit(self):
-        lookup = dict(self.identity, cmd="recall", action="task", items=[self.db])
-        diff = self.check(self.contract.replace("db, ", ""), [lookup])
+        diff = self.check(self.contract.replace("db, ", ""), [self.lookup])
         self.assertEqual(diff["unassigned"], ["db"])
         self.assertFalse(diff["missing_query"])
 
@@ -51,7 +75,7 @@ class DispatchTests(unittest.TestCase):
         for wrong in (dict(read, role="EXECUTOR"), dict(read, run="old"), dict(read, contract="old"),
                       dict(read, items=[dict(self.db, version="old")]), dict(read, items=[dict(self.db, result="missing")])):
             self.assertEqual(self.check(rows=[wrong])["unread"], ["db"])
-        diff = self.check(rows=[read])
+        diff = self.check(rows=[self.lookup, self.sent, read])
         self.assertEqual(diff["unread"], [])
         self.assertIn("maybe", diff["unknown_reads"])
         self.assertFalse(diff["would_block"])
@@ -61,12 +85,13 @@ class DispatchTests(unittest.TestCase):
         dispatch = dict(self.identity, cmd="dispatch", items=[dict(self.db, version="old")])
         read = dict(self.identity, cmd="show", items=[self.db])
         for row in [dispatch, dict(dispatch, items=[])]:
-            diff = self.check(rows=[row, read])
+            diff = self.check(rows=[self.lookup, row, read])
             self.assertEqual(diff["stale"], ["db"])
+            self.assertEqual(diff["reasons"], ["dispatch_changed"])
             self.assertTrue(diff["would_block"])
         for row in [dict(dispatch, role="EXECUTOR"), dict(dispatch, round="0"),
                     dict(dispatch, run="retry"), dict(dispatch, items=[self.db])]:
-            self.assertFalse(self.check(rows=[row, read])["would_block"])
+            self.assertFalse(self.check(rows=[self.lookup, self.sent, row, read])["would_block"])
 
 
 class BehaviorTests(unittest.TestCase):

@@ -317,7 +317,9 @@ local checks without a handoff stay local.
    resume, reassignment, round, checkout or session change, coordinator
    handoff and compaction. Carry limits forward and reuse covered authority
    without asking again.
-4. Complete the worker's own role checks and tool-specific checks. Recheck
+4. Complete the worker's own role checks and tool-specific checks. The
+   common preflight refuses a contract whose memory was not looked up or whose
+   list for the role is incomplete (`contract_memory`). Recheck
    if the contract, evidence or scope changed. Only then snapshot worker
    IDs, record the run and follow [Approval request before transfer](#approval-request-before-transfer)
    under the existing permission profile. A successful check never grants permission.
