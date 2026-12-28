@@ -1,6 +1,6 @@
 # Framework changelog
 
-## 1.5.0 (2026-12-25)
+## 1.5.0 (2026-12-29)
 
 Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
 
@@ -11,12 +11,23 @@ Added
 - `scripts/collab/merge_check.py`, read-only. `before` stops when a task branch carries job state, files of another task or events of another job, or when its worktree holds uncommitted work. `after` stops when the tested checkout is not clean or lacks one of the tasks, and prints the tested commit for the report.
 - `Corrected form after a refusal` in the task contract, default `no`. With `yes` a worker may correct the form of a refused command and send it once more, and must report it. It never covers another way to a refused action.
 - The verification report names the tested commit and the tasks it covers.
+- The set-up script finds claude and codex inside VS Code extensions and prints their full paths. It says when git has no name and e-mail for commits, and when `README.md` is still the template's own.
+- `WORKTREES.md` "Verifier Responsibilities", Option C: test tasks that only work together in a throwaway checkout before any of them is merged.
 
 Changed
 - After parallel tasks, the full tests run in the worktree of the branch they were merged into. The prompts, `WORKTREES.md` and F-012 said this in different ways.
 - F-009 no longer suggests announcing uncommitted files in the contract: since 1.4.0 the dispatch check stops on them.
 - Simulated jobs, state resets and recovery tests run in an isolated checkout.
 - The coordinator looks up the entries for a refused command (`recall --trigger command-denied`) before the next step.
+- When verification fails because of the task's work, the round's review may be skipped. The first round that passes is reviewed over everything since the task's base commit.
+- A reviewer without a read-only sandbox writes its own review file and nothing else. `RUNBOOK.md` said it writes nothing, `REVIEWER_PROMPT.md` said it writes the file.
+- `RUNBOOK.md`: how to find Codex on Windows, `--effort` where the installed Codex has it, and that the Codex sandbox on Windows also blocks 127.0.0.1.
+- The dispatch check waits up to 30 seconds for the process list (before: 10).
+
+Fixed (found in a trial of 1.4.0 on a machine without Node.js)
+- `collab-lint.sh` needed `node`, which the requirements never named. Without it the lint stopped at the event log and the set-up script reported a failure. It now uses Python.
+- The dispatch check let a recorded run pass when its worktree path held a NUL character and the Python version resolves such a path instead of raising (seen with 3.13.17 on Windows).
+- `JOB.md` lacked the section "UI delegation" of its template. `WORKFLOW_ROUTING.md` named a field that the task template does not have. The help of `init.py` did not say that it creates the project's memory folder.
 
 Known limits
 - Every change to a contract, its `Status` included, needs a new `recall --task` before the next dispatch.
@@ -25,7 +36,7 @@ Known limits
 - `merge_check.py` does not recognize a squash or rebase merge.
 - A project on an older version does not read `archive/`. Before moving entries of the user layer, upgrade every project that uses it.
 
-Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `RUNBOOK.md` and `WORKTREES.md` belong to the project and are not touched: compare both with the template's copies, in `WORKTREES.md` "Verifier Responsibilities", "Isolated Runs" and "Merge Policy". For every task that is not dispatched yet run `python scripts/collab/memory.py recall --task TASK-###` once, also when the memory is empty, and correct its `Relevant Memory` list. Rollback: `git revert` of the upgrade commit. Before a rollback, move files out of `archive/` again, or the older version does not find them.
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `RUNBOOK.md` and `WORKTREES.md` belong to the project and are not touched: compare both with the template's copies, in `WORKTREES.md` "Verifier Responsibilities", "Isolated Runs" and "Merge Policy", in `RUNBOOK.md` "Availability Checks", "Agent Permission Profiles", "Codex CLI Binding" and "Model And Effort Binding". A project that repaired `collab-lint.sh` or `dispatch_check.py` itself keeps its copy: take the template's version of both by hand. For every task that is not dispatched yet run `python scripts/collab/memory.py recall --task TASK-###` once, also when the memory is empty, and correct its `Relevant Memory` list. Rollback: `git revert` of the upgrade commit. Before a rollback, move files out of `archive/` again, or the older version does not find them.
 
 ## 1.4.0 (2026-12-24)
 
