@@ -116,6 +116,8 @@ Each role reads only Shared plus its own list via memory.py show.
 - Network: off
 - Extra writable paths: none
 - Host-only verification (run by VERIFIER from the orchestrator's terminal): none
+  <!-- List here what the sandbox cannot run. Codex on Windows blocks 127.0.0.1 too, so tests that use a
+       local port and browser checks belong here (RUNBOOK.md "Codex CLI Binding"). -->
 - Corrected form after a refusal: no
   <!-- `yes`: when only the form of a command was refused, the worker may correct it and resend once,
        and must report it. It never covers another way to a refused action. -->

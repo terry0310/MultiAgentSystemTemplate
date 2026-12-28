@@ -160,7 +160,7 @@ git log --oneline --decorate master..agent/TASK-001
 
 Verifiers do not need a separate worktree by default.
 
-Verification can happen in one of two ways.
+Verification can happen in one of three ways.
 
 ### Option A: Verify From Executor Worktree
 
@@ -190,6 +190,31 @@ npm run typecheck
 `merge_check.py after` stops when that worktree has uncommitted files or its
 commit lacks one of the tasks. Copy the tested commit it prints into the
 verification report.
+
+### Option C: Verify Unmerged Tasks Together
+
+Use this when tasks can only be tested together, such as a page, its server and
+the browser tests, and none of them is merged yet. Merge their branches in a
+throwaway checkout and test there. Start from the branch they will be merged
+into (`main` here).
+
+```bash
+git worktree add --detach ../project.worktrees/INT-1 main
+git -C ../project.worktrees/INT-1 merge --no-ff --no-edit agent/TASK-001
+git -C ../project.worktrees/INT-1 merge --no-ff --no-edit agent/TASK-002
+python scripts/collab/merge_check.py after TASK-001 TASK-002 --at ../project.worktrees/INT-1
+cd ../project.worktrees/INT-1
+npm test
+```
+
+- The work of every task is committed on its own branch first.
+- Nobody changes code there. A problem, a merge conflict included, goes back to
+  the task it belongs to, and the next round uses a new checkout.
+- Each task's verification report names the commit of every task branch that
+  was tested.
+- The result counts as this round's verification of those tasks. After the real
+  merge, Option B still applies.
+- The checkout has no branch and is never merged. Remove it after the check.
 
 Verification results go to:
 

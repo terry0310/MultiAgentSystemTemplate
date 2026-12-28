@@ -68,6 +68,9 @@ the review path named in the review request
 status: `PASS`, `NEEDS_ARBITRATION`, or `BLOCKED`. Append a `review.ready`
 event.
 
+Without a read-only sandbox (for example as a subagent of the same session)
+the review file and that event are the only things you write.
+
 Read-only mode: when you run in a read-only sandbox, do not try to write any
 file. Your final message must be the complete review; the dispatcher saves it
 to the review path, and the orchestrator appends the `review.ready` event.

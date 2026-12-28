@@ -609,6 +609,13 @@ keeps its own files: `reports/TASK-XXX-R<n>-EXECUTOR-REPORT.md`,
 and arbitration entries in the appropriate decision ledger (`UI-DECISIONS.md`
 for UI tasks, `DECISIONS.md` otherwise).
 
+- When verification fails because of the task's work, you may skip this
+  round's review: record the ruling on the failure and make it the next round.
+  The skipped review does not change the count: the round still counts toward
+  `Max Rounds` and the stop rules below. The first round that passes
+  verification is reviewed over everything since the task's base commit, not
+  only over its last change. When the check itself or the environment was at
+  fault, correct that and verify again in the same round.
 - After arbitration, accepted findings that stay inside the task's scope
   become a new `## Round <n+1>` section at the end of the task file (the
   findings are its acceptance criteria). Before dispatch in any loop,

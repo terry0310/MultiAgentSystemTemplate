@@ -379,6 +379,12 @@ class InitTests(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn("README.md, README.zh-TW.md", out.split("Left for you")[1])
 
+    def test_the_empty_job_file_has_every_section_of_its_template(self):
+        folder = FRAMEWORK / ".ai-collab"
+        heads = [[line for line in (folder / name).read_text(encoding="utf-8").splitlines() if line.startswith("## ")]
+                 for name in ("JOB.md", "templates/JOB_TEMPLATE.md")]
+        self.assertEqual(*heads)
+
     def test_refuses_what_is_not_a_project(self):
         rc, out = self.run_init(project=FRAMEWORK)
         self.assertEqual(rc, 1)

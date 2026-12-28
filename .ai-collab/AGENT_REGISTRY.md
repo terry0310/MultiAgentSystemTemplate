@@ -47,8 +47,11 @@ command -v claude codex gemini cursor-agent ollama
 
 (PowerShell: `Get-Command claude, codex, gemini, cursor-agent, ollama`.)
 
+An agent that is not on PATH can still be inside a VS Code extension: look
+there too, as `RUNBOOK.md` "Availability Checks" describes.
+
 Record the results in the `Agent Availability` table in `ASSIGNMENT.md` for
-the current job only. An agent that fails the check is `UNAVAILABLE` for this
+the current job only. An agent that is found in neither place is `UNAVAILABLE` for this
 job and must not be assigned.
 
 ## Minimum Tier Per Role
