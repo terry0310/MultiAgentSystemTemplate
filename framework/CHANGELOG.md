@@ -2,7 +2,7 @@
 
 ## 1.5.0 (2026-12-29)
 
-Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
+Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013), and fixes from a trial of 1.4.0 (FD-0014). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
 
 Added
 - The dispatch check also checks the contract's memory list, for an executor, a reviewer and a verifier. It refuses when nobody looked up the memory for this version of the contract, when a required entry is not listed, when a listed entry does not exist, is replaced or is archived, when a source cannot be read, and when required entries conflict. The answer names the reason and the next command, never an entry ID. Before 1.5.0 this check existed only as a separate command, so a dispatch without it went through.
