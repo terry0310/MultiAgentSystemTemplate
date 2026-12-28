@@ -312,6 +312,73 @@ class InitTests(unittest.TestCase):
         rc, out = self.run_init(user_memory=None, answers=[])  # all done: no question at all
         self.assertIn("nothing to change", out)
 
+    def extension(self, name, folder, program, listed=True):
+        root = self.home / ".vscode" / "extensions"
+        path = root / folder / program
+        path.parent.mkdir(parents=True)
+        path.write_text("", encoding="utf-8")
+        if listed:
+            index = root / "extensions.json"
+            rows = json.loads(index.read_text(encoding="utf-8")) if index.exists() else []
+            rows.append({"identifier": {"id": name}, "relativeLocation": folder})
+            index.write_text(json.dumps(rows), encoding="utf-8")
+        return path.as_posix()
+
+    def test_it_finds_agent_tools_inside_vs_code_extensions(self):
+        self.commit()
+        exe = ".exe" if os.name == "nt" else ""
+        self.extension("anthropic.claude-code", "anthropic.claude-code-1", "resources/native-binary/claude" + exe, listed=False)
+        claude = self.extension("anthropic.claude-code", "anthropic.claude-code-2", "resources/native-binary/claude" + exe)
+        codex = self.extension("openai.chatgpt", "openai.chatgpt-1", "bin/some-platform/codex" + exe)
+        which = init.shutil.which
+        with mock.patch.object(init.shutil, "which", side_effect=lambda n, *a: None if n in init.AGENT_TOOLS else which(n, *a)):
+            rc, out = self.run_init()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("agent tools on PATH: none", out)
+        self.assertIn(claude, out)
+        self.assertIn(codex, out)
+        self.assertNotIn("claude-code-1/", out)
+        self.assertNotIn("no agent tool was found", out)
+        self.assertRegex(out, "role presets .*: solo, standard")
+
+    def test_a_broken_extension_list_is_ignored(self):
+        self.commit()
+        index = self.home / ".vscode" / "extensions" / "extensions.json"
+        index.parent.mkdir(parents=True)
+        for text in ("{", "[]", "{}", '[5, {"identifier": 5}, {"identifier": {"id": "openai.chatgpt"}}]'):
+            with self.subTest(text=text):
+                index.write_text(text, encoding="utf-8")
+                rc, out = self.run_init()
+                self.assertEqual(rc, 0, out)
+
+    def test_it_says_when_git_has_no_identity(self):
+        self.commit()
+        config = self.td / "gitconfig"
+        env = {k: "" for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")}
+        env.update(GIT_CONFIG_GLOBAL=str(config), GIT_CONFIG_NOSYSTEM="1")
+        config.write_text("[user]\n\tuseConfigOnly = true\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, env):
+            for key in env:
+                if not env[key]:
+                    del os.environ[key]
+            rc, out = self.run_init()
+            self.assertEqual(rc, 0, out)
+            self.assertIn("user.email", out.split("Left for you")[1])
+            config.write_text("[user]\n\tname = A\n\temail = a@example.invalid\n", encoding="utf-8")
+            rc, out = self.run_init()
+            self.assertEqual(rc, 0, out)
+            self.assertNotIn("user.email", out)
+
+    def test_it_says_when_the_readme_is_still_the_templates(self):
+        self.commit()
+        rc, out = self.run_init()
+        self.assertNotIn("README.md describes the template", out)
+        for name in ("README.md", "README.zh-TW.md"):
+            (self.proj / name).write_bytes((FRAMEWORK / name).read_bytes())
+        rc, out = self.run_init()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("README.md, README.zh-TW.md", out.split("Left for you")[1])
+
     def test_refuses_what_is_not_a_project(self):
         rc, out = self.run_init(project=FRAMEWORK)
         self.assertEqual(rc, 1)

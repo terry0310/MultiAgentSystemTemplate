@@ -19,6 +19,10 @@ cd "$ROOT"
 ERRORS=0
 err()  { echo "ERROR: $*"; ERRORS=$((ERRORS + 1)); }
 warn() { echo "warn:  $*"; }
+PY=""
+for c in python3 python py; do
+  if "$c" -c "import sys; sys.exit(sys.version_info < (3,))" >/dev/null 2>&1; then PY="$c"; break; fi
+done
 
 # ---------- BOARD.md ----------
 BOARD=".ai-collab/BOARD.md"
@@ -75,23 +79,33 @@ fi
 
 # ---------- events.ndjson ----------
 EVENTS=".ai-collab/events.ndjson"
-if [ -f "$EVENTS" ]; then
-  BAD=$(node -e '
-    const fs = require("fs");
-    const lines = fs.readFileSync(process.argv[1], "utf8").replace(/^\uFEFF/, "").split(/\r?\n/);
-    let bad = 0;
-    lines.forEach((line, i) => {
-      if (!line.trim()) return;
-      try {
-        const o = JSON.parse(line);
-        for (const f of ["ts", "type", "actor", "summary"])
-          if (!(f in o)) { console.log(`ERROR: events.ndjson line ${i + 1}: missing field "${f}"`); bad++; }
-      } catch (e) {
-        console.log(`ERROR: events.ndjson line ${i + 1}: not valid JSON`); bad++;
-      }
-    });
-    process.stdout.write("COUNT:" + bad);
-  ' "$EVENTS")
+if [ -z "$PY" ]; then
+  err "$EVENTS not checked: no Python 3 (python3, python or py) on PATH"
+elif [ -f "$EVENTS" ]; then
+  BAD=$("$PY" -c '
+import json, re, sys
+def refuse(name):
+    raise ValueError(name)
+bad = 0
+with open(sys.argv[1], encoding="utf-8-sig", errors="replace", newline="") as fh:
+    lines = re.split(r"\r?\n", fh.read())
+for n, line in enumerate(lines, 1):
+    if not line.strip():
+        continue
+    try:
+        event = json.loads(line, parse_constant=refuse)
+    except ValueError:
+        event = None
+    if not isinstance(event, dict):
+        print("ERROR: events.ndjson line %d: not a JSON object" % n)
+        bad += 1
+        continue
+    for field in ("ts", "type", "actor", "summary"):
+        if field not in event:
+            print("ERROR: events.ndjson line %d: missing field \"%s\"" % (n, field))
+            bad += 1
+sys.stdout.write("COUNT:%d" % bad)
+' "$EVENTS")
   echo "${BAD%COUNT:*}"
   ERRORS=$((ERRORS + ${BAD##*COUNT:}))
 else
@@ -128,15 +142,11 @@ for f in AGENTS.md CLAUDE.md GEMINI.md; do
 done
 # ---------- worktree locations ----------
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  WT_PY=""
-  for c in python3 python py; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then WT_PY="$c"; break; fi
-  done
-  if [ -z "$WT_PY" ] || [ ! -f scripts/collab/worktree_location.py ]; then
+  if [ -z "$PY" ] || [ ! -f scripts/collab/worktree_location.py ]; then
     warn "worktree location check skipped (no python or scripts/collab/worktree_location.py)"
   else
     WT_RC=0
-    WT_OUT=$("$WT_PY" scripts/collab/worktree_location.py check-all --repo . 2>&1) || WT_RC=$?
+    WT_OUT=$("$PY" scripts/collab/worktree_location.py check-all --repo . 2>&1) || WT_RC=$?
     if [ "$WT_RC" -eq 1 ]; then
       while IFS= read -r wt_line; do
         [ -n "$wt_line" ] && err "worktree location: $wt_line"

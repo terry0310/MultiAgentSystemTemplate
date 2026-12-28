@@ -224,9 +224,12 @@ def unfinished_log(folder):
     return False
 
 
+PROCESS_LIST_SECONDS = 30  # a busy or slow machine needs more than 10
+
+
 def ps_output(fields):
     return subprocess.run(["ps", "-Aww", "-o", fields], capture_output=True,
-                          check=True, timeout=10, encoding="utf-8").stdout.splitlines()
+                          check=True, timeout=PROCESS_LIST_SECONDS, encoding="utf-8").stdout.splitlines()
 
 
 def agent_name(name):
@@ -290,7 +293,7 @@ def process_list():
                "Get-CimInstance Win32_Process | ForEach-Object { "
                "ConvertTo-Json -Compress -InputObject @($_.ProcessId,$_.ParentProcessId,"
                "$_.Name,$_.CommandLine,$_.CreationDate.Ticks) }"]
-    output = subprocess.run(command, capture_output=True, check=True, timeout=10,
+    output = subprocess.run(command, capture_output=True, check=True, timeout=PROCESS_LIST_SECONDS,
                             encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW).stdout
     for line in output.splitlines():
         row = json.loads(line)
@@ -407,7 +410,8 @@ def check_worktree(source, target, task, role, contract, result=None):
     for _, path in starts:
         path = path.strip().strip("`").strip() if isinstance(path, str) else ""
         try:
-            if path and "\ufffd" not in path and resolve(path) != target:
+            # Some Python versions resolve a path with a NUL instead of raising.
+            if path and "\ufffd" not in path and "\0" not in path and resolve(path) != target:
                 continue
         except (OSError, RuntimeError, ValueError):
             pass  # An unresolved path cannot rule out the target.

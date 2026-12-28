@@ -10,9 +10,10 @@ left alone. No option is needed.
 What it does: installs the framework files; adds the protocol after the text of an entry file you already
 have (CLAUDE.md, AGENTS.md, GEMINI.md); adds the framework's hooks to a settings file you already have
 (.claude/settings.json, .codex/hooks.json, .gemini/settings.json) without replacing anything in it; adds
-the ignore entries; runs the checks. Files outside the repository (your own memory folder and your agent
-tools' global instruction files; the root checkout of a linked worktree) are changed only when you answer
-yes to a question of their own.
+the ignore entries; creates the project's memory folder (by default an empty folder under
+~/.ai-collab/projects, part of the main question); runs the checks. Other files outside the repository
+(your own memory folder and your agent tools' global instruction files; the root checkout of a linked
+worktree) are changed only when you answer yes to a question of their own.
 
 Options, for scripts and agents:
   PATH           the repository, when it is not the current folder
@@ -48,6 +49,9 @@ PROTOCOL_MARK = ".ai-collab/STATE.md"  # an entry file that names it already rou
 HOOK_FILES = (".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json")
 CODEX_HOOKS = ".codex/hooks.json"
 AGENT_TOOLS = ("claude", "codex", "gemini", "cursor-agent", "ollama")
+# tool: (VS Code extension that ships it, where the program is inside the extension)
+EXTENSIONS = {"claude": ("anthropic.claude-code", "resources/native-binary/claude"),
+              "codex": ("openai.chatgpt", "bin/*/codex")}
 BACKUP_SUFFIX = ".before-collab-init"
 IGNORE_HEAD = "# Multi-agent collaboration framework (added by scripts/collab/init.py)"
 IGNORE_LINES = (".claude/settings.local.json", ".ai-collab/logs/*", "!.ai-collab/logs/.gitkeep",
@@ -129,6 +133,26 @@ def git_bash():
         cand = Path(exec_path).parents[2] / "bin" / "bash.exe"  # <Git>/mingw64/libexec/git-core -> <Git>
         return str(cand) if cand.exists() else None
     return shutil.which("bash")
+
+
+def extension_tools() -> dict:
+    """{tool: program} for the agent tools inside installed VS Code extensions. They are never on PATH."""
+    root = user_home() / ".vscode" / "extensions"
+    try:
+        # The list names the version in use. Folders of older versions can stay behind.
+        rows = json.loads((root / "extensions.json").read_text(encoding="utf-8-sig"))
+        used = {row["identifier"]["id"].lower(): row["relativeLocation"] for row in rows
+                if isinstance(row, dict) and isinstance(row.get("identifier"), dict)
+                and isinstance(row["identifier"].get("id"), str) and isinstance(row.get("relativeLocation"), str)}
+    except (OSError, ValueError, TypeError):
+        return {}
+    out = {}
+    for tool, (name, program) in EXTENSIONS.items():
+        if name in used:
+            hits = sorted((root / used[name]).glob(program + (".exe" if os.name == "nt" else "")))
+            if hits:
+                out[tool] = hits[0]
+    return out
 
 
 def find_project(path: str, rep: Report):
@@ -322,6 +346,11 @@ def framework_step(rep: Report, project: Path, template: Path) -> str:
         rep.note("framework/improvements/ is the template's own history (the repository was created with \"Use this "
                  "template\"): the improvement scripts stop until it is removed or COLLAB_IMPROVE_DIR is set")
         rep.by_hand("Remove framework/ from the project (it is the template's history, not yours), or set COLLAB_IMPROVE_DIR.")
+    readmes = [name for name in ("README.md", "README.zh-TW.md")
+               if (project / name).is_file() and "](framework/" in read_raw(project / name)]
+    if readmes:
+        rep.by_hand(f"{', '.join(readmes)}: still the template's own text, with links into framework/ that a project does not "
+                    "have. Write your project's README instead.")
     return version
 
 
@@ -453,6 +482,10 @@ def checks_step(rep: Report, project: Path):
                  "so make one before the first entry is written")
     if sys.version_info < (3, 8):
         rep.fail(f"Python {sys.version_info[0]}.{sys.version_info[1]}: the scripts need 3.8 or later")
+    if not all(git_ok(project, "var", name) for name in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT")):
+        rep.note("git has no name and e-mail for commits on this machine")
+        rep.by_hand("Tell git who you are before the first commit: `git config --global user.name \"<name>\"` and "
+                    "`git config --global user.email \"<e-mail>\"`. The protocol commits at every phase change.")
     if not shutil.which("python"):
         rep.note("`python` is not a command on this machine (this script runs under another name): the hook commands call `python`")
         rep.by_hand("The hook commands call `python`. Make that name start Python 3.8 or later (an alias, a link or a "
@@ -464,6 +497,11 @@ def checks_step(rep: Report, project: Path):
     found = [t for t in AGENT_TOOLS if shutil.which(t)]
     rep.ok("agent tools on PATH: " + (", ".join(found) or "none")
            + ("" if len(found) == len(AGENT_TOOLS) else "; not on PATH: " + ", ".join(t for t in AGENT_TOOLS if t not in found)))
+    inside = {t: p for t, p in extension_tools().items() if t not in found}
+    for tool, path in inside.items():
+        rep.note(f"{tool} is inside a VS Code extension: {path.as_posix()}. Record this path in .ai-collab/ASSIGNMENT.md "
+                 "at intake; it changes when the extension is updated")
+    found += inside
     if not found:
         rep.note("no agent tool was found on PATH. One that is installed elsewhere still works: record its path in "
                  ".ai-collab/ASSIGNMENT.md at intake")

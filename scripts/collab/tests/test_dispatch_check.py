@@ -137,6 +137,20 @@ class DispatchCheck(unittest.TestCase):
         self.write_events(start)
         self.refused("active_run", "apply_run_recovery")
 
+    def test_nul_worktree_when_resolve_accepts_it(self):
+        # Python 3.13 on Windows returns a path for a NUL instead of raising.
+        wrapper = self.base / "resolve_nul.py"
+        wrapper.write_text(f"""from pathlib import Path
+import runpy
+resolve = Path.resolve
+def accept(path, *args, **kwargs):
+    return path if chr(0) in str(path) else resolve(path, *args, **kwargs)
+Path.resolve = accept
+runpy.run_path({str(CHECK)!r}, run_name="__main__")
+""", encoding="utf-8")
+        with patch(__name__ + ".CHECK", wrapper):
+            self.test_nul_worktree()
+
     def test_worktree_resolution_errors(self):
         start = dict(self.start, worktree="unresolvable")
         wrapper = self.base / "resolve_error.py"
