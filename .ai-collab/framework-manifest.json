@@ -111,7 +111,7 @@
     },
     ".ai-collab/improve/budgets.json": {
       "owner": "framework",
-      "sha256": "4d0d8775a675922923c8bf3e272b3b01077eb27df0692514e550db46b5127deb"
+      "sha256": "37c4357ed47149c75490cca0b07c6928b0032c6634491a8103806d26be580aaa"
     },
     ".ai-collab/improve/detectors.json": {
       "owner": "framework",

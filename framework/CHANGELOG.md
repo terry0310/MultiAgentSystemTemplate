@@ -11,6 +11,7 @@ Changed
 - Above the hard limit the hook also looks whether the progress was saved: `STATE.md` or `CONTEXT.md` committed since the first hard reminder, and nothing in `.ai-collab/` uncommitted (`tmp/` aside). Until then it reminds after every 10 shell calls too. It cannot judge whether the saved text is complete.
 - Without an active job the reminder asks to write conclusions where they belong.
 - `ORCHESTRATOR_PROMPT.md`: what to do at a reminder, and the manual check only in a session without the hook.
+- `budgets.json` (protected, FD-0016): the two texts that describe the reminder. Its limits are unchanged.
 
 Fixed
 - `context_guard.py --check` run inside Claude Code measured the newest Codex session of the same folder. It now finds the session that runs it by the session ID that Claude Code and Codex give to shell commands, says whether the hook runs in that session, and says that the size cannot be told instead of measuring another session.
