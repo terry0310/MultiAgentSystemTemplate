@@ -3,6 +3,6 @@
   "version": "1.5.1",
   "channel": "stable",
   "previous_stable": "1.5.0 (commit ce2f3ce)",
-  "release_decisions": ["FD-0015", "FD-0016"],
+  "release_decisions": ["FD-0015", "FD-0016", "FD-0017"],
   "release_notes": "framework/CHANGELOG.md"
 }

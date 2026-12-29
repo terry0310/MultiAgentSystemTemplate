@@ -1,10 +1,10 @@
 # Framework changelog
 
-## 1.5.1 (2026-12-29)
+## 1.5.1 (2026-12-30)
 
 The context guard keeps reminding, and it asks to save the progress instead of ending the session. Requested by the HUMAN_OWNER after past sessions were measured: the soft reminder came once per session, also in a session that was compacted ten times after it; the hard reminder counted shell calls only, so one session grew by 90,000 tokens between two reminders; three recent Claude Code sessions were compacted 14 times, all below 383,000 tokens, so the hard limit of 400,000 was never reached.
 
-An independent review by another model found 16 points; the four that matter most in use are fixed here. The HUMAN_OWNER releases it by merging the pull request. One protected path changed: `budgets.json`, texts only (FD-0016). No improvement proposal is promoted.
+An independent review by another model found 16 points; the four that matter most in use are fixed here. The HUMAN_OWNER releases it by merging the pull request (FD-0017). One protected path changed: `budgets.json`, texts only (FD-0016). No improvement proposal is promoted.
 
 Changed
 - `context-limits.json`: Claude Code 200,000 (soft) and 300,000 (hard) tokens, before 250,000 and 400,000. The limits of Codex and Gemini CLI stay.
