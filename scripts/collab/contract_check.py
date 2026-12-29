@@ -36,7 +36,6 @@ Exit code: 0 when the check ran, 2 when the contract or its Allowed Files could 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import collections
 import json
@@ -439,11 +438,11 @@ def report_evidence(text):
 def check_memory(root, path, args):
     import memory
 
-    text = C.read_text(path)
+    text, digest = memory.read_hashed(path)
     triggers = memory.task_values(text, "Memory Triggers")
     identity = {k: os.environ.get("COLLAB_" + k.upper()) for k in ("round", "run")}
     identity.update(job=memory.current_job(root), task=args.task, role=args.memory,
-                    contract=hashlib.sha256(path.read_bytes()).hexdigest().upper())
+                    contract=digest)
     entries = []
     states = memory.sources(root, entries)
     memory.add_legacy(root, entries, states)

@@ -656,8 +656,15 @@ def task_values(text: str, section: str):
     return list(dict.fromkeys(values))
 
 
+def read_hashed(path: Path):
+    """(text, SHA-256) of one read, so that the hash belongs to exactly this text."""
+    raw = path.read_bytes()
+    text = raw.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+    return text, hashlib.sha256(raw).hexdigest().upper()
+
+
 def task_query(root: Path, ref: str):
-    """Return the work description and paths for scoring, plus the full contract for explicit metadata."""
+    """(work description for scoring, its paths, the full contract, the file, the hash of exactly that text)."""
     p = Path(ref)
     if not p.is_file():
         folder = C.collab_dir(root) / "tasks"
@@ -666,7 +673,7 @@ def task_query(root: Path, ref: str):
         if not hits:
             raise SystemExit(f"memory: no task file for {ref!r} under .ai-collab/tasks/")
         p = hits[0]
-    text = C.read_text(p)
+    text, digest = read_hashed(p)
     title = text.split("\n", 1)[0]
     kept, paths = [title], allowed_entries(text) if allowed_entries else []
     for part in re.split(r"(?m)^## ", text)[1:]:
@@ -681,7 +688,7 @@ def task_query(root: Path, ref: str):
                         cand = cand.strip()
                         if cand and " " not in cand and not cand.startswith("[") and ("/" in cand or "." in cand):
                             paths.append(cand)
-    return "\n".join(kept), paths, text, p
+    return "\n".join(kept), paths, text, p, digest
 
 
 class Corpus:
@@ -779,8 +786,7 @@ def selected_entries(entries):
 
 def rule_scope(path, pattern):
     # A ranking prefix alone cannot establish a requirement.
-    path = path.replace("\\", "/").lower().removeprefix("./")
-    pattern = pattern.replace("\\", "/").lower().removeprefix("./")
+    path, pattern = (re.sub(r"^\./", "", p.replace("\\", "/").lower()) for p in (path, pattern))
     if entry_regex is None:
         return True if path == pattern else None  # review uncertain scope manually
     if not re.search(r"[*?]", path):
@@ -842,7 +848,7 @@ def cmd_recall(args, root: Path, entries) -> int:
     qtags = {t.lower() for t in (args.tags or [])}
     triggers = set(args.trigger)
     if args.task:
-        t, p, contract, task_file = task_query(root, args.task)
+        t, p, contract, task_file, digest = task_query(root, args.task)
         triggers.update(task_values(contract, "Memory Triggers"))
         qtags.update(tag.lower() for tag in task_values(contract, "Memory Tags"))
         qtext += "\n" + t
@@ -934,8 +940,7 @@ def cmd_recall(args, root: Path, entries) -> int:
         # The dispatch check looks for this lookup by job, task and contract text.
         record["task"] = safe_id(task_file.stem)
         record["job"] = current_job(root)
-        record["contract"] = (safe_id(os.environ.get("COLLAB_CONTRACT"))
-                              or hashlib.sha256(task_file.read_bytes()).hexdigest().upper())
+        record["contract"] = digest  # never COLLAB_CONTRACT, which can be left over from another text
     if args.role and not os.environ.get("COLLAB_ROLE"):
         record["role"] = safe_id(args.role)
     if args.phase:
@@ -1031,6 +1036,12 @@ def check_entry(e: dict):
     if secrets_in(blob):
         problems.append("looks like it contains a secret (key, token or password); store where the secret lives, never its value")
     return problems
+
+
+def import_target(folder: Path, eid: str) -> Path:
+    """The file an import would write. An archived entry of that ID counts: it was retired on purpose."""
+    old = folder / ARCHIVE / f"{eid}.md"
+    return old if old.exists() else folder / f"{eid}.md"
 
 
 def target_dir(root: Path, layer: str) -> Path:
@@ -1753,7 +1764,7 @@ def cmd_import_claude(args, root: Path, entries) -> int:
             continue
         if item.get("confirm"):
             rows["confirm"].append((item["id"], item["confirm"]))
-        path = target_dir(root, layer) / f"{item['id']}.md"
+        path = import_target(target_dir(root, layer), item["id"])
         if path.exists():
             cur = read_entry(path, layer)
             if cur and ref in cur["source"]:
@@ -1845,7 +1856,7 @@ def cmd_import_legacy(args, root: Path, entries) -> int:
             rows["excluded"].append((lid, item.get("reason", "")))
             table.append((lid, "not kept", item.get("reason", "")))
             continue
-        target = target_dir(root, "project") / f"{item['id']}.md"
+        target = import_target(target_dir(root, "project"), item["id"])
         if target.exists():
             cur = read_entry(target, "project")
             if cur and ref in cur["source"]:
@@ -2113,7 +2124,9 @@ def main(argv=None) -> int:
         hits = [e for e in entries if (args.all or active(e))
                 and all(w in " ".join([e["id"], e["title"], e["summary"], " ".join(e["tags"]), e["body"]]).lower() for w in words)]
         for e in hits:
-            print(f"### {e['id']} {e['title']}\n{e['body']}\n")
+            old = "" if not e.get("archived") else f" (ARCHIVED: {e['status']}" + (
+                f"; use {e['superseded_by']} instead)" if e["superseded_by"] else ")")
+            print(f"### {e['id']} {e['title']}{old}\n{e['body']}\n")
         print(f"[{len(hits)} of {len(entries)} entries matched]")
         return 0
     if args.cmd == "candidates":

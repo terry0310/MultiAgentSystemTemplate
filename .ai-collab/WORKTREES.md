@@ -214,6 +214,8 @@ npm test
   was tested.
 - The result counts as this round's verification of those tasks. After the real
   merge, Option B still applies.
+- The coordinator runs this check itself. The dispatch check refuses a checkout
+  without a branch, so it cannot be handed to a delegated verifier.
 - The checkout has no branch and is never merged. Remove it after the check.
 
 Verification results go to:
@@ -619,7 +621,9 @@ Simulated jobs, state resets and recovery tests run in an isolated checkout: a
 clone, or a new repository with made-up data. Never run them in the main
 worktree or in a worktree of a real job. Their state, tasks and events never
 reach the real job's files, and their branches are never merged. When the test
-writes to the shared memory, also set `COLLAB_HOME` to a temporary folder.
+writes to the shared memory, also set `COLLAB_HOME` to a temporary folder and
+remove `COLLAB_PROJECT_MEMORY`, `COLLAB_USER_MEMORY` and `COLLAB_MEMORY_LOG`
+from its environment: each of them names a place that `COLLAB_HOME` does not move.
 
 ## External Resource Isolation
 
@@ -777,8 +781,9 @@ Before merging:
 
 The merge check stops on job state (`STATE.md`, `CONTEXT.md`, `BOARD.md` and so
 on), files of other tasks and events of other jobs that a task branch carries,
-and on work left uncommitted in the task worktree. A file the contract names
-under Allowed Files is accepted. It is for task branches only: a job branch
+and on work left in the task worktree. A file is accepted when the contract
+names its full path under Allowed Files; a pattern such as `**/STATE.md` does
+not name it. It is for task branches only: a job branch
 carries its state files on purpose. Exit code 0 passed, 1 stop, 2 could not
 check. Do not merge on 1 or 2.
 

@@ -525,6 +525,20 @@ def check_dispatch(source, target, task, role, ids, preflight=False):
 
     if any(memory.find(entries, eid) and not memory.find(others, eid) for eid in assigned_ids):
         return finish(1, "target_gap")
+    # The worker reads its list in its own checkout: each entry must apply there and say the same.
+    gap = different = False
+    for eid in assigned_ids if target != source else ():
+        a, b = memory.find(entries, eid), memory.find(others, eid)
+        if not a or not memory.active(a):
+            continue  # refused below, by the check of the list itself
+        inactive = not memory.active(b)
+        if inactive or memory.item(eid, a)["version"] != memory.item(eid, b)["version"]:
+            gap, different = gap or inactive, True
+            if eid not in {r["id"] for r in result["entries"]}:
+                result["entries"].append(dict(compare_entries(entries, others, eid),
+                                              comparison="target_not_active" if inactive else "different"))
+    if different:
+        return finish(1, "target_gap" if gap else "discrepancy")
     differences = {r["comparison"] for r in result["entries"]} - {"same"}
     if differences == {"target_missing"}:
         if preflight:

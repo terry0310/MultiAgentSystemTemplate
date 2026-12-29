@@ -2,17 +2,18 @@
 
 ## 1.5.0 (2026-12-29)
 
-Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013), and fixes from a trial of 1.4.0 (FD-0014). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
+Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013), fixes from a trial of 1.4.0 (FD-0014) and fixes from an independent review (FD-0015). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
 
 Added
-- The dispatch check also checks the contract's memory list, for an executor, a reviewer and a verifier. It refuses when nobody looked up the memory for this version of the contract, when a required entry is not listed, when a listed entry does not exist, is replaced or is archived, when a source cannot be read, and when required entries conflict. The answer names the reason and the next command, never an entry ID. Before 1.5.0 this check existed only as a separate command, so a dispatch without it went through.
+- The dispatch check also checks the contract's memory list, for an executor, a reviewer and a verifier. It refuses when nobody looked up the memory for this version of the contract, when a required entry is not listed, when a listed entry does not exist, is replaced or is archived, when a source cannot be read, and when required entries conflict. The reasons are codes and come with the next command; `contract_check.py` names the entries behind them. Before 1.5.0 this check existed only as a separate command, so a dispatch without it went through.
+- The dispatch check compares every entry listed for the worker with the copy in the worker's checkout. It refuses when that copy is missing, archived, replaced or different.
 - `recall --task` records the job and the exact contract text it was run for. `contract_check.py --memory ROLE --enforce` gives the same reasons as codes. Table: `.ai-collab/memory/README.md`.
-- An `archive/` folder next to the memory entries. Entries moved there are left out of every lookup. `show ID` and `--all` still find them, marked `ARCHIVED`, and replacement links through them stay valid. Moving files there is optional and done by hand.
-- `scripts/collab/merge_check.py`, read-only. `before` stops when a task branch carries job state, files of another task or events of another job, or when its worktree holds uncommitted work. `after` stops when the tested checkout is not clean or lacks one of the tasks, and prints the tested commit for the report.
+- An `archive/` folder next to the memory entries. Entries moved there are left out of every lookup. `show ID` and `--all` still find them, marked `ARCHIVED`, and replacement links through them stay valid. An import does not bring one back. Moving files there is optional and done by hand.
+- `scripts/collab/merge_check.py`, read-only. `before` stops when a task branch carries job state, files of another task, events of another job or a changed event history, or when its worktree holds uncommitted work. `after` stops when the tested checkout is not clean or lacks one of the tasks, and prints the tested commit for the report.
 - `Corrected form after a refusal` in the task contract, default `no`. With `yes` a worker may correct the form of a refused command and send it once more, and must report it. It never covers another way to a refused action.
 - The verification report names the tested commit and the tasks it covers.
 - The set-up script finds claude and codex inside VS Code extensions and prints their full paths. It says when git has no name and e-mail for commits, and when `README.md` is still the template's own.
-- `WORKTREES.md` "Verifier Responsibilities", Option C: test tasks that only work together in a throwaway checkout before any of them is merged.
+- `WORKTREES.md` "Verifier Responsibilities", Option C: the coordinator tests tasks that only work together in a throwaway checkout before any of them is merged.
 
 Changed
 - After parallel tasks, the full tests run in the worktree of the branch they were merged into. The prompts, `WORKTREES.md` and F-012 said this in different ways.
@@ -20,7 +21,7 @@ Changed
 - Simulated jobs, state resets and recovery tests run in an isolated checkout.
 - The coordinator looks up the entries for a refused command (`recall --trigger command-denied`) before the next step.
 - When verification fails because of the task's work, the round's review may be skipped. The first round that passes is reviewed over everything since the task's base commit.
-- A reviewer without a read-only sandbox writes its own review file and nothing else. `RUNBOOK.md` said it writes nothing, `REVIEWER_PROMPT.md` said it writes the file.
+- A reviewer without a read-only sandbox writes its own review file and its `review.ready` event, and nothing else. `RUNBOOK.md` said it writes nothing, `REVIEWER_PROMPT.md` said it writes the file.
 - `RUNBOOK.md`: how to find Codex on Windows, `--effort` where the installed Codex has it, and that the Codex sandbox on Windows also blocks 127.0.0.1.
 - The dispatch check waits up to 30 seconds for the process list (before: 10).
 
@@ -28,15 +29,18 @@ Fixed (found in a trial of 1.4.0 on a machine without Node.js)
 - `collab-lint.sh` needed `node`, which the requirements never named. Without it the lint stopped at the event log and the set-up script reported a failure. It now uses Python.
 - The dispatch check let a recorded run pass when its worktree path held a NUL character and the Python version resolves such a path instead of raising (seen with 3.13.17 on Windows).
 - `JOB.md` lacked the section "UI delegation" of its template. `WORKFLOW_ROUTING.md` named a field that the task template does not have. The help of `init.py` did not say that it creates the project's memory folder.
+- The dispatch check and the memory list check called a function that Python 3.8 does not have, although the README promises 3.8.
 
 Known limits
 - Every change to a contract, its `Status` included, needs a new `recall --task` before the next dispatch.
 - One lookup serves every retry, round and role as long as the contract text stays the same. An entry added after the lookup is noticed only when it is required.
 - The check shows that a lookup ran and that the list is complete. It cannot show that the coordinator judged the hints well.
-- `merge_check.py` does not recognize a squash or rebase merge.
+- `merge_check.py` does not recognize a squash or rebase merge. For a deleted branch it relies on the commit hash it is given.
+- A required entry whose file is damaged drops out of the check without a refusal. `memory.py lint` reports a missing field, but not a file whose header does not end.
+- The set-up script does not start the agent tools it finds. Run each once with `--version`.
 - A project on an older version does not read `archive/`. Before moving entries of the user layer, upgrade every project that uses it.
 
-Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `RUNBOOK.md` and `WORKTREES.md` belong to the project and are not touched: compare both with the template's copies, in `WORKTREES.md` "Verifier Responsibilities", "Isolated Runs" and "Merge Policy", in `RUNBOOK.md` "Availability Checks", "Agent Permission Profiles", "Codex CLI Binding" and "Model And Effort Binding". A project that repaired `collab-lint.sh` or `dispatch_check.py` itself keeps its copy: take the template's version of both by hand. For every task that is not dispatched yet run `python scripts/collab/memory.py recall --task TASK-###` once, also when the memory is empty, and correct its `Relevant Memory` list. Rollback: `git revert` of the upgrade commit. Before a rollback, move files out of `archive/` again, or the older version does not find them.
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `RUNBOOK.md` and `WORKTREES.md` belong to the project and are not touched: compare both with the template's copies, in `WORKTREES.md` "Verifier Responsibilities", "Verifier Checklist", "Reporting Back To Main Worktree", "Isolated Runs" and "Merge Policy", in `RUNBOOK.md` "Availability Checks", "Memory evidence for a dispatch", "Agent Permission Profiles", "Codex CLI Binding", "Model And Effort Binding" and "Role-specific memory check". `JOB.md` is not touched either: add the section "UI delegation" of `templates/JOB_TEMPLATE.md` if it is missing. A project that changed `collab-lint.sh`, `dispatch_check.py`, `contract_check.py` or `memory.py` itself keeps its copy, listed under "leave for review": take the template's version by hand. The last three belong together; with an older one of them the dispatch check ends with an error and no dispatch passes. For every task that is not dispatched yet run `python scripts/collab/memory.py recall --task TASK-###` once, also when the memory is empty, and correct its `Relevant Memory` list. Rollback: `git revert` of the upgrade commit. Before a rollback, move files out of `archive/` again, or the older version does not find them.
 
 ## 1.4.0 (2026-12-24)
 

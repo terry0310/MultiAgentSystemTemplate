@@ -330,14 +330,14 @@ class ShellIntegrationTests(unittest.TestCase):
     def test_lint_reads_the_event_log_without_node(self):
         stub = self.td / "stub"
         stub.mkdir()
-        (stub / "node").write_text("#!/bin/sh\nexit 127\n", encoding="utf-8", newline="\n")
+        (stub / "node").write_bytes(b"#!/bin/sh\nexit 127\n")
         (stub / "node").chmod(0o755)
         self.env["PATH"] = str(stub) + os.pathsep + self.env["PATH"]
         events = self.main / ".ai-collab" / "events.ndjson"
         good = events.read_text(encoding="utf-8")
         # A line separator inside a text is not the end of a line of the log.
         extra = '{"ts":"t","type":"note","actor":"A","summary":"one\u2028two"}\r\n\r\n'
-        events.write_text("\ufeff" + good + extra, encoding="utf-8", newline="")
+        events.write_bytes(("\ufeff" + good + extra).encode("utf-8"))
         rc, out = self.bash(self.main, "scripts/collab-lint.sh")
         self.assertEqual(rc, 0, out)
         self.assertIn("collab-lint: clean.", out)

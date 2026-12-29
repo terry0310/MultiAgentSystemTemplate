@@ -197,7 +197,7 @@ Moving a file there keeps old references readable and the folder short.
 - A contract must not list an archived ID (`listed_not_active`). Replacement
   links that lead through the archive stay valid for `lint` and for the
   dispatch check.
-- Archived entries are not changed, and `add` refuses their IDs. To use one
+- Archived entries are not changed, `add` refuses their IDs and an import skips them. To use one
   again, move the file back or write a new entry.
 - `lint` reports an archived file whose status is still active, and an ID that
   exists twice in one layer.
@@ -291,8 +291,10 @@ in use. A lost folder looks the same as one never set up. This alone allows
 dispatch, but a missing entry listed under Shared or for the recipient stops it.
 
 `target_gap` with a nonzero exit also covers such a listed entry that the control
-checkout holds and the target lacks. Bring the entry file into the task branch
-and repeat the check.
+checkout holds and the target lacks, archived or replaced (`target_not_active`).
+`discrepancy` also covers a listed entry whose text differs there. The worker
+reads the target's copy: bring the current entry file into the task branch and
+repeat the check.
 
 On `next: create_project_memory`, ask the owner whether this project had entries
 on this machine. Never create the folder without an answer. If it had entries,

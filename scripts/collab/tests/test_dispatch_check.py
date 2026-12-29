@@ -1123,6 +1123,34 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         self.query()
         self.check("--preflight")
 
+    def test_preflight_compares_the_listed_entries(self):
+        fields = dict(roles="EXECUTOR", triggers="upgrade")
+        contract = self.src.parent / "tasks/TASK-001.md"
+        contract.write_text("## Memory Triggers\n\n- upgrade: AC1\n\n## Relevant Memory\n\n- Executor: disk-check\n")
+        entry(self.src, "disk-check", **fields)
+        archive = self.dst / "archive"
+        archive.mkdir(parents=True)
+
+        def commit():
+            git(self.target, "add", "-A")
+            git(self.target, "commit", "-qm", "entries")
+        self.query()
+        entry(archive, "disk-check", status="obsolete", **fields)
+        commit()
+        data = self.check("--preflight", code=1)
+        self.assertEqual(data["result"], "target_gap")
+        self.assertIn("disk-check", [e["id"] for e in data["entries"]])
+        (archive / "disk-check.md").unlink()
+        for change, result in ((dict(status="obsolete"), "target_gap"), (dict(status="superseded", superseded_by="x"), "target_gap"),
+                               (dict(body="older text"), "discrepancy")):
+            with self.subTest(change=change):
+                entry(self.dst, "disk-check", **{**fields, **change})
+                commit()
+                self.assertEqual(self.check("--preflight", code=1)["result"], result)
+        entry(self.dst, "disk-check", **fields)
+        commit()
+        self.check("--preflight")
+
     def test_preflight_allows_only_coordinator_gap_for_local_review(self):
         entry(self.src)
         self.query()

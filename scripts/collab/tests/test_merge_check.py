@@ -15,6 +15,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import init  # noqa: E402
 import merge_check as M  # noqa: E402
 
 JOB = "JOB-2030-01-01-001"
@@ -117,7 +118,9 @@ class BeforeTests(Base):
         wt = self.task()
         self.write(wt, ".ai-collab/DECISIONS.md", "changed\n")
         self.commit(wt)
-        for more, want in (("- `.ai-collab/`\n", 1), ("- `**/*.md`\n", 1), ("- `.ai-collab/DECISIONS.md`\n", 0)):
+        for more, want in (("- `.ai-collab/`\n", 1), ("- `**/*.md`\n", 1), ("- `**/DECISIONS.md`\n", 1), ("- `*/DECISIONS.md`\n", 1),
+                           ("- `.ai-*/DECISIONS.md`\n", 1), ("- `DECISIONS.md`\n", 1),
+                           ("- `.ai-collab/DECISIONS.md`\n", 0), ("- `./.ai-collab/DECISIONS.md`\n", 0)):
             with self.subTest(more=more):
                 self.contract("TASK-001", more)
                 rc, out = self.before()
@@ -150,6 +153,113 @@ class BeforeTests(Base):
         rc, out = self.before()
         self.assertEqual(rc, 1, out)
         self.assertIn("removed or changed", out)
+
+    def test_reordered_events_stop(self):
+        first, second = event(job=JOB), event(job=JOB, type="task.completed")
+        self.write(self.main, ".ai-collab/events.ndjson", first + second)
+        self.commit(self.main)
+        wt = self.task()
+        new = event(job=JOB, task="TASK-001")
+        for text, want in ((second + first, 1), (second + first + new, 1), (first + second + new, 0),
+                           (first + new + second, 0)):  # a union merge can put new lines between old ones
+            with self.subTest(text=text):
+                self.write(wt, ".ai-collab/events.ndjson", text)
+                self.commit(wt)
+                rc, out = self.before()
+                self.assertEqual(rc, want, out)
+                self.assertEqual("another order" in out, bool(want), out)
+
+    def test_new_events_follow_the_rules_of_the_lint(self):
+        wt = self.task()
+        bash = init.git_bash()
+        base = event(job=JOB)
+        for name, line, want in (("line separator in a text", event(job=JOB).replace('"x"', '"x\u2028y"'), 0),
+                                 ("CRLF", event(job=JOB)[:-1] + "\r\n", 0),
+                                 ("NaN", event(job=JOB)[:-2] + ', "n": NaN}\n', 1), ("empty object", "{}\n", 1),
+                                 ("no summary", '{"ts": "t", "type": "note", "actor": "A"}\n', 1), ("list", "[]\n", 1)):
+            with self.subTest(name):
+                self.write(wt, ".ai-collab/events.ndjson", base + line)
+                git(wt, "commit", "-q", "--allow-empty", "-am", name)
+                rc, out = self.before()
+                self.assertEqual(rc, want, out)
+                if bash:
+                    lint = subprocess.run([bash, str(Path(__file__).resolve().parents[2] / "collab-lint.sh"), str(wt)],
+                                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+                    self.assertEqual("ERROR: events.ndjson" in lint.stdout, bool(want), lint.stdout)
+
+    def test_event_log_that_cannot_be_read(self):
+        wt = self.task()
+        self.write(wt, ".ai-collab/events.ndjson", event(job=JOB, task="TASK-001"), "a")
+        self.commit(wt)
+        real = M.git
+
+        def broken(root, *args, **kw):
+            if args[0] == "show":
+                return real(root, "show", "HEAD:no-such-file", **kw)
+            return real(root, *args, **kw)
+        with mock.patch.object(M, "git", broken):
+            rc, out = self.before()
+        self.assertEqual(rc, 2, out)
+
+    def test_first_event_log_of_a_project(self):
+        git(self.main, "rm", "-q", ".ai-collab/events.ndjson")
+        git(self.main, "commit", "-q", "-m", "no log")
+        wt = self.task()
+        self.write(wt, ".ai-collab/events.ndjson", event(job=JOB, task="TASK-001"))
+        self.commit(wt)
+        rc, out = self.before()
+        self.assertEqual(rc, 0, out)
+
+    def test_tag_with_the_name_of_the_branch(self):
+        self.task()
+        git(self.main, "tag", "agent/TASK-001", "main")
+        rc, out = self.before()  # `git merge agent/TASK-001` would take the tag
+        self.assertEqual(rc, 2, out)
+        self.assertIn("tag", out)
+        git(self.main, "tag", "-d", "agent/TASK-001")
+        git(self.main, "tag", "main", "agent/TASK-001")
+        rc, out = self.before()  # the target is the branch, not the tag
+        self.assertEqual(rc, 0, out)
+
+    def test_detached_task_worktree(self):
+        wt = self.task()
+        git(wt, "checkout", "-q", "--detach")
+        rc, out = self.before()  # nothing is left behind
+        self.assertEqual(rc, 0, out)
+        self.write(wt, "src/TASK-001.txt", "later fix\n")
+        rc, out = self.before()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("uncommitted", out)
+        self.commit(wt)
+        rc, out = self.before()  # committed, but on no branch
+        self.assertEqual(rc, 1, out)
+        self.assertIn("agent/TASK-001", out)
+
+    def test_detached_worktree_named_in_the_contract(self):
+        wt = self.td / "other-name"
+        git(self.main, "worktree", "add", "-q", "-b", "agent/TASK-001", str(wt))
+        self.write(wt, "src/TASK-001.txt", "work\n")
+        self.commit(wt)
+        self.contract("TASK-001", "\n## Worktree\n\n`../proj.worktrees/other-name`\n")
+        git(wt, "checkout", "-q", "--detach")
+        self.write(wt, "src/TASK-001.txt", "later fix\n")
+        rc, out = self.before()
+        self.assertEqual(rc, 1, out)
+
+    def test_task_worktree_that_was_moved(self):
+        wt = self.task()
+        wt.rename(self.td / "moved")
+        rc, out = self.before()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("git worktree", out)
+
+    def test_the_index_is_not_rewritten(self):
+        wt = self.task()
+        index = Path(git(wt, "rev-parse", "--absolute-git-dir")) / "index"
+        os.utime(wt / "src/TASK-001.txt", (10 ** 9, 10 ** 9))
+        before = index.read_bytes()
+        self.assertEqual(self.before()[0], 0)
+        self.assertEqual(index.read_bytes(), before)
 
     def test_uncommitted_work_in_the_task_worktree_stops(self):
         wt = self.task()
@@ -238,6 +348,25 @@ class AfterTests(Base):
         self.assertEqual(self.after("TASK-001")[0], 2)
         rc, out = self.after(f"TASK-001={tip}")
         self.assertEqual(rc, 0, out)
+
+    def test_commit_is_only_for_a_deleted_branch(self):
+        wt = self.task()
+        start, tip = git(self.main, "rev-parse", "HEAD"), git(wt, "rev-parse", "HEAD")
+        for given in ("HEAD", start, start[:10]):
+            with self.subTest(given=given):
+                rc, out = self.after(f"TASK-001={given}")
+                self.assertNotEqual(rc, 0, out)
+        self.merge("TASK-001")
+        self.assertEqual(self.after(f"TASK-001={tip}")[0], 0)
+        self.write(wt, "src/TASK-001.txt", "later fix\n")
+        rc, out = self.after(f"TASK-001={tip}")  # the branch is still there, so its worktree counts
+        self.assertEqual(rc, 1, out)
+        self.assertIn("uncommitted", out)
+        git(self.main, "worktree", "remove", "--force", str(wt))
+        git(self.main, "branch", "-d", "agent/TASK-001")
+        for given in ("HEAD", "main"):
+            self.assertEqual(self.after(f"TASK-001={given}")[0], 2)
+        self.assertEqual(self.after(f"TASK-001={tip[:12]}")[0], 0)
 
     def test_directory_that_is_no_checkout(self):
         self.task()
