@@ -9,17 +9,18 @@ Changed
 - A reminder comes at once above a limit, without waiting for a `collab` commit, and again after every further 50,000 tokens above the soft limit and 20,000 above the hard limit, for as long as the work goes on. A compaction starts both limits again.
 - A reminder asks the orchestrator to save its progress, to go on, and to tell the person in its next report how large the context is and that a new session is possible. Before, it asked to end the session.
 - Above the hard limit the hook also looks whether the progress was saved: `STATE.md` or `CONTEXT.md` committed since the first hard reminder, and nothing in `.ai-collab/` uncommitted (`tmp/` aside). Until then it reminds after every 10 shell calls too. It cannot judge whether the saved text is complete.
-- Without an active job the reminder asks to write conclusions where they belong.
+- Without an active job, or when phase and overall status are both `DONE`, the reminder asks to write conclusions where they belong.
 - `ORCHESTRATOR_PROMPT.md`: what to do at a reminder, and the manual check only in a session without the hook.
 - `budgets.json` (protected, FD-0016): the two texts that describe the reminder. Its limits are unchanged.
 
 Fixed
-- `context_guard.py --check` run inside Claude Code measured the newest Codex session of the same folder. It now finds the session that runs it by the session ID that Claude Code and Codex give to shell commands, says whether the hook runs in that session, and says that the size cannot be told instead of measuring another session.
+- `context_guard.py --check` run inside Claude Code measured the newest Codex session of the same folder. It now finds the session that runs it by the session ID that Claude Code and Codex give to shell commands, and says that the size cannot be told instead of measuring another session. That is also its answer when one agent tool was started from another, because the commands then carry the IDs of both. It says whether the hook runs in the session, judged from a run within the last five minutes.
 - A dispatched agent (a subagent, a run with a worker's `COLLAB_ROLE`, `codex exec`) no longer gets a reminder: it asked for `STATE.md`, which only the orchestrator writes.
 - The guard found no size when the last 400 KB of the transcript held none (a long tool output). It reads further back. It no longer takes the size before a compaction for the current one, and a damaged log file no longer silences it.
 
 Known limits
 - The hook runs after shell commands, so a reminder can come later than the exact size.
+- Hooks that run at the same moment share one log file and can overwrite each other's entry. A reminder can then come once more or a little later.
 - `claude -p` without `COLLAB_ROLE` is not recognized as a dispatched agent, and an orchestrator run with `codex exec` gets no reminder.
 - Gemini CLI has not been tried. It names no session to its commands, so `--check` takes the newest session of the folder there and says so.
 

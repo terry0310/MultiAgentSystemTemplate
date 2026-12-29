@@ -50,6 +50,7 @@ TAIL_BYTES = (400_000, 4_000_000, 40_000_000)  # read further back only when the
 LIMITS_FILE = "context-limits.json"  # .ai-collab/context-limits.json: the project's own limits, free to change
 WINDOW_SHARE = {"soft": 0.60, "hard": 0.85}  # only a ceiling for limits the model's window makes unreachable
 STEP = {"soft": 50_000, "hard": 20_000}  # a session that goes on is reminded again after this much more context
+HOOK_FRESH = 300  # seconds: a hook that ran longer ago may have been switched off since
 UNSAVED_CALLS = 10  # above the hard limit and not saved: also again after this many shell calls
 
 
@@ -159,13 +160,20 @@ def session_budgets(root: Path) -> dict:
 
 
 def current_job(root: Path) -> str:
-    """The `Current Job` of STATE.md; "" when there is no active job or no such file."""
+    """The `Current Job` of STATE.md; "" when there is no active job, when phase and overall status are both
+    DONE (the job is closed), or when there is no such file."""
     try:
-        m = re.search(r"^## Current Job[ \t]*\r?\n\s*(\S[^\r\n]*)", C.read_text(C.collab_dir(root) / "STATE.md"), re.M)
+        text = C.read_text(C.collab_dir(root) / "STATE.md")
     except OSError:
         return ""
-    job = m.group(1).strip().strip("`") if m else ""
-    return "" if job.startswith(("NO ACTIVE JOB", "#")) else job
+
+    def value(heading):
+        m = re.search(rf"^## {heading}[ \t]*\r?\n\s*(\S[^\r\n]*)", text, re.M)
+        return m.group(1).strip().strip("`") if m else ""
+
+    job = value("Current Job")
+    closed = value("Current Phase") == value("Overall Status") == "DONE"
+    return "" if closed or job.startswith(("NO ACTIVE JOB", "#")) else job
 
 
 def progress_saved(root: Path, since: float) -> bool:
@@ -252,20 +260,16 @@ def project_root(start: Path) -> Path:
 def own_transcript():
     """(session id, transcript or None) of the session that runs this command; (None, None) when the tool names none.
 
-    Claude Code and Codex give every shell command the ID of its session. When one tool was started from the
-    other both IDs are present; the session that runs the command is the one whose transcript was written last."""
-    found = []
+    Claude Code and Codex give every shell command the ID of its session. `check` asks only when one tool is named."""
     claude, codex = os.environ.get("CLAUDE_CODE_SESSION_ID"), os.environ.get("CODEX_THREAD_ID")
-    ids = [i for i in (claude, codex) if i and re.fullmatch(r"[\w-]+", i)]
-    if claude in ids:
-        base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
-        found += [(p.stat().st_mtime, claude, p) for p in base.glob(f"*/{claude}.jsonl")]
-    if codex in ids:
-        base = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
-        found += [(p.stat().st_mtime, codex, p) for p in base.rglob(f"rollout-*{codex}.jsonl")]
-    if found:
-        return max(found, key=lambda f: f[0])[1:]
-    return (ids[0] if ids else None), None
+    session = claude or codex
+    if not session or not re.fullmatch(r"[\w-]+", session):
+        return None, None
+    if claude:
+        found = (Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects").glob(f"*/{session}.jsonl")
+    else:
+        found = (Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions").rglob(f"rollout-*{session}.jsonl")
+    return session, max(found, key=lambda p: p.stat().st_mtime, default=None)
 
 
 def hook_seen(root: Path, session: str):
@@ -307,9 +311,11 @@ def gemini_transcript(root: Path):
 def check(root: Path, transcript=None) -> str:
     """How large this session's context is, what to do, and whether the hook does this by itself."""
     session, path, note = None, None, ""
+    # A tool that was started from another one inherits its ID, and neither ID says which of the two runs the command.
+    nested = sum(bool(os.environ.get(k)) for k in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GEMINI_CLI")) > 1
     if transcript:
         path = Path(transcript)
-    else:
+    elif not nested:
         session, path = own_transcript()
         if not session and os.environ.get("GEMINI_CLI"):
             path = gemini_transcript(root)
@@ -319,13 +325,18 @@ def check(root: Path, transcript=None) -> str:
         if seen is None:
             note = (" The hook has not run in this session: run this command after every `collab` commit. If this is the "
                     "session's first shell command, run it once more to be sure.")
+        elif time.time() - seen <= HOOK_FRESH:
+            note = f" The hook runs in this session (last at {time.strftime('%H:%M:%S', time.localtime(seen))}): no manual check is needed."
         else:
-            at = time.strftime(" (last at %H:%M:%S)", time.localtime(seen)) if seen else ""
-            note = f" The hook runs in this session{at}: no manual check is needed."
+            at = time.strftime("at %Y-%m-%d %H:%M:%S", time.localtime(seen)) if seen else "at an unknown time"
+            note = (f" The hook last ran {at} in this session. Run this command once more: if it then still does not say that the "
+                    "hook runs, run it after every `collab` commit.")
     unknown = "[collab context guard] The size of this session's context cannot be told: "
     after = " Save the progress at every phase transition." + note
     if not path:
-        why = "its transcript was not found." if session else "the tool does not name its session. Name the transcript with --transcript PATH."
+        why = ("its transcript was not found." if session else
+               ("one agent tool was started from another here, and both name a session." if nested else
+                "the tool does not name its session.") + " Name the transcript with --transcript PATH.")
         return unknown + why + after
     ctx, tool, window = read_context(path)
     if ctx is None:

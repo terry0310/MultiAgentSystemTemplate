@@ -375,7 +375,7 @@
     },
     "scripts/collab/context_guard.py": {
       "owner": "framework",
-      "sha256": "0624f6970284e2ef90e549d330c9efa3b70e3e3fa4dc2f52aa4775a8d064b3f3"
+      "sha256": "8b37b9ff35378da88f7e69979547d322f4e49e8991b2a91c39484cf7070ec576"
     },
     "scripts/collab/contract_check.py": {
       "owner": "framework",
@@ -439,7 +439,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "5b82143f91368f3427b452fad875e3036d012c0eb959b63f63aad1a4526ba452"
+      "sha256": "da2bb8c1855a8f2b105508aafeaa90a4a00da4853180c3cdb93f1e2477e99e38"
     },
     "scripts/collab/tests/test_contract_check.py": {
       "owner": "framework",

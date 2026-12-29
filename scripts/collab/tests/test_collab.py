@@ -12,6 +12,7 @@ import sys
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -853,6 +854,9 @@ class ContextGuardTests(unittest.TestCase):
             state.write_text("# STATE\n\n## Current Job\n\nNO ACTIVE JOB\n", encoding="utf-8")
             self.assertFalse(context_guard.progress_saved(root, made))
             self.assertEqual(context_guard.current_job(root), "")
+            for phase, status, job in (("DONE", "DONE", ""), ("`DONE`", "`DONE`", ""), ("DONE", "RUNNING", "JOB-1"), ("CLOSE_CHECK", "DONE", "JOB-1")):
+                state.write_text(f"## Current Job\n\nJOB-1\n\n## Current Phase\n\n{phase}\n\n## Overall Status\n\n{status}\n", encoding="utf-8")
+                self.assertEqual(context_guard.current_job(root), job, (phase, status))  # both DONE: the job is closed
             state.unlink()
             self.assertEqual(context_guard.current_job(root), "")
 
@@ -985,11 +989,23 @@ class ContextGuardTests(unittest.TestCase):
             self.assertIn("about 180,000 tokens (soft limit 150,000 for codex)", out)
             self.assertIn("The hook has not run in this session: run this command after every `collab` commit", out)
             self.assertIn("about 183,012 tokens (soft limit 150,000 for claude)", check(CLAUDE_CODE_SESSION_ID="ccc-3"))
-            both = check(CLAUDE_CODE_SESSION_ID="ccc-3", CODEX_THREAD_ID="aaa-1")   # one tool started from the other
-            self.assertIn("183,012", both)                                          # the transcript written last
-            C.write_json(root / ".ai-collab" / "logs" / "context-guard.json", {"ccc-3": {"calls": 4, "seen": 1700000000}})
+            log = root / ".ai-collab" / "logs" / "context-guard.json"
+            C.write_json(log, {"ccc-3": {"calls": 4, "seen": int(time.time())}, "aaa-1": {"calls": 4, "seen": int(time.time())}})
             self.assertIn("The hook runs in this session (last at ", check(CLAUDE_CODE_SESSION_ID="ccc-3"))
-            for out in (check(), check(CLAUDE_CODE_SESSION_ID="unknown"), check(CODEX_THREAD_ID="../*")):
+            for seen, at in ((1700000000, "2023-11-"), (None, "at an unknown time")):  # an old run does not show that it runs now
+                C.write_json(log, {"ccc-3": {"calls": 4, "seen": seen}})
+                out = check(CLAUDE_CODE_SESSION_ID="ccc-3")
+                self.assertIn(at, out)
+                self.assertIn("Run this command once more", out)
+                self.assertNotIn("no manual check is needed", out)
+            nested = [check(**env) for env in (dict(CLAUDE_CODE_SESSION_ID="ccc-3", CODEX_THREAD_ID="aaa-1"),
+                                               dict(CLAUDE_CODE_SESSION_ID="ccc-3", CODEX_THREAD_ID="not-written-yet"),
+                                               dict(CODEX_THREAD_ID="aaa-1", GEMINI_CLI="1"))]
+            for out in nested:   # one tool started from the other: neither ID says which one runs the command
+                self.assertIn("one agent tool was started from another", out)
+                self.assertIn("--transcript PATH", out)
+                self.assertNotIn("183,012", out)
+            for out in (*nested, check(), check(CLAUDE_CODE_SESSION_ID="unknown"), check(CODEX_THREAD_ID="../*")):
                 self.assertIn("cannot be told", out)
                 self.assertNotIn("carry on", out)
                 self.assertNotIn("000 tokens", out)
@@ -1035,6 +1051,7 @@ class ContextGuardTests(unittest.TestCase):
                                    capture_output=True, env=self.clean_env())
                 self.assertIn("for codex", p.stdout)
 
+    @unittest.skipUnless((FRAMEWORK / "framework" / "improvements" / "DECISIONS.md").is_file(), "the limits belong to the project")
     def test_the_shipped_limits_for_claude_code(self):
         budgets = context_guard.session_budgets(FRAMEWORK)
         self.assertEqual(context_guard.limits(budgets, "claude"), (200000, 300000))
