@@ -6,7 +6,7 @@ Follow-up to 1.4.0 from the use of the shared memory in a pilot project, request
 
 Added
 - The dispatch check also checks the contract's memory list, for an executor, a reviewer and a verifier. It refuses when nobody looked up the memory for this version of the contract, when a required entry is not listed, when a listed entry does not exist, is replaced or is archived, when a source cannot be read, and when required entries conflict. The reasons are codes and come with the next command; `contract_check.py` names the entries behind them. Before 1.5.0 this check existed only as a separate command, so a dispatch without it went through.
-- The dispatch check compares every entry listed for the worker with the copy in the worker's checkout. It refuses when that copy is missing, archived, replaced or different.
+- The dispatch check compares every entry listed for the worker with the copy in the worker's checkout. It refuses when that copy is missing, archived or replaced, and when a required rule says something else there. Other differences are only reported.
 - `recall --task` records the job and the exact contract text it was run for. `contract_check.py --memory ROLE --enforce` gives the same reasons as codes. Table: `.ai-collab/memory/README.md`.
 - An `archive/` folder next to the memory entries. Entries moved there are left out of every lookup. `show ID` and `--all` still find them, marked `ARCHIVED`, and replacement links through them stay valid. An import does not bring one back. Moving files there is optional and done by hand.
 - `scripts/collab/merge_check.py`, read-only. `before` stops when a task branch carries job state, files of another task, events of another job or a changed event history, or when its worktree holds uncommitted work. `after` stops when the tested checkout is not clean or lacks one of the tasks, and prints the tested commit for the report.
@@ -23,6 +23,7 @@ Changed
 - When verification fails because of the task's work, the round's review may be skipped. The first round that passes is reviewed over everything since the task's base commit.
 - A reviewer without a read-only sandbox writes its own review file and its `review.ready` event, and nothing else. `RUNBOOK.md` said it writes nothing, `REVIEWER_PROMPT.md` said it writes the file.
 - `RUNBOOK.md`: how to find Codex on Windows, `--effort` where the installed Codex has it, and that the Codex sandbox on Windows also blocks 127.0.0.1.
+- `recall --task` records the hash of the contract it read and ignores `COLLAB_CONTRACT`. `RUNBOOK.md` of 1.4.0 told the coordinator to set that variable for the lookup; a value left over from another text could then stand for a lookup that never took place. `show` and `dispatch` still use the variable.
 - The dispatch check waits up to 30 seconds for the process list (before: 10).
 
 Fixed (found in a trial of 1.4.0 on a machine without Node.js)

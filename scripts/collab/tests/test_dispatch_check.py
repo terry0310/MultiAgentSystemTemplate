@@ -1151,6 +1151,37 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         commit()
         self.check("--preflight")
 
+    def test_preflight_only_reports_harmless_differences_of_listed_entries(self):
+        contract = self.src.parent / "tasks/TASK-001.md"
+        contract.write_text("## Memory Triggers\n\n- upgrade: AC1\n\n## Relevant Memory\n\n- Executor: disk-check, tip\n")
+        rule = dict(roles="EXECUTOR", triggers="upgrade")
+        tip = dict(roles="EXECUTOR", triggers="other", enforcement="hint", status="unverified")
+        self.dst.mkdir(parents=True, exist_ok=True)
+        for folder in (self.src, self.dst):
+            entry(folder, "disk-check", **rule)
+            entry(folder, "tip", **tip)
+        git(self.target, "add", "-A")
+        git(self.target, "commit", "-qm", "entries")
+        self.query()
+        self.assertNotIn("listed_differences", self.check("--preflight"))
+        for change, stops, listed in (((("disk-check", dict(rule, verified="2030-01-01", evidence="run 7")),), False, ["disk-check"]),
+                                      ((("tip", dict(tip, body="new text")),), False, ["tip"]),
+                                      ((("disk-check", dict(rule, summary="Other rule")),), True, []),
+                                      ((("disk-check", dict(rule, body="new text")), ("tip", dict(tip, body="new text"))), True, ["tip"])):
+            with self.subTest(change=change):
+                for eid, fields in change:
+                    entry(self.src, eid, **fields)
+                data = self.check("--preflight", code=int(stops))
+                self.assertEqual(data.get("listed_differences", []), listed)
+                if stops:
+                    self.assertEqual(data["result"], "discrepancy")
+                    self.assertEqual([e["comparison"] for e in data["entries"] if e["id"] == "disk-check"], ["different"])
+                entry(self.src, "disk-check", **rule)
+                entry(self.src, "tip", **tip)
+        entry(self.dst, "disk-check", **dict(rule, enforcement="hint"))  # there it is no rule any more
+        git(self.target, "commit", "-qam", "weaker")
+        self.assertEqual(self.check("--preflight", code=1)["result"], "discrepancy")
+
     def test_preflight_allows_only_coordinator_gap_for_local_review(self):
         entry(self.src)
         self.query()

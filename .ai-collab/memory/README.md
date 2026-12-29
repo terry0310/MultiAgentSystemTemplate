@@ -292,9 +292,10 @@ dispatch, but a missing entry listed under Shared or for the recipient stops it.
 
 `target_gap` with a nonzero exit also covers such a listed entry that the control
 checkout holds and the target lacks, archived or replaced (`target_not_active`).
-`discrepancy` also covers a listed entry whose text differs there. The worker
-reads the target's copy: bring the current entry file into the task branch and
-repeat the check.
+`discrepancy` also covers a listed required rule whose content differs there. The
+worker reads the target's copy: bring the current entry file into the task branch
+and repeat the check. Another date or evidence, or another text of a hint, does
+not stop the dispatch: `listed_differences` names those entries.
 
 On `next: create_project_memory`, ask the owner whether this project had entries
 on this machine. Never create the folder without an answer. If it had entries,
