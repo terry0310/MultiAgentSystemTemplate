@@ -14,8 +14,8 @@
   "orchestrator_session": {
     "context_soft_limit_tokens": 150000,
     "context_hard_limit_tokens": 300000,
-    "remind_on": "collab commit (phase boundary) once the soft limit is passed; every tool call once the hard limit is passed",
-    "action": "finish the bookkeeping batch, commit, then end the session or compact; the next session recovers from STATE.md + CONTEXT.md"
+    "remind_on": "once a limit is passed, and again after every further 50,000 (soft) or 20,000 (hard) tokens",
+    "action": "save STATE.md and CONTEXT.md, commit, go on, and tell the person that a new session is possible; the next session recovers from these files"
   },
   "executor_run": {
     "note": "Advisory until measured per project. Used by detectors, never to cut a required check.",

@@ -316,7 +316,8 @@ def hooks_step(rep: Report, project: Path, template: Path, root_hooks: bool) -> 
         rep.note(f"this is a linked worktree: Codex reads hooks from the root checkout ({there.as_posix()}), not from here")
         rep.by_hand("Codex in this worktree gets no reminder from the context guard until the root checkout has the hook: "
                     "run this script again and answer yes to that question (or pass `--root-hooks`), or have the "
-                    "orchestrator run `python scripts/collab/context_guard.py --check` after every `collab` commit.")
+                    "orchestrator run `python scripts/collab/context_guard.py --check` after every `collab` commit. "
+                    "The command says whether the hook runs in the session.")
 
 
 # ---------- framework files ----------

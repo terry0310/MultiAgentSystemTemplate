@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.5.1",
   "files": {
     ".ai-collab/AGENT_REGISTRY.md": {
       "owner": "framework",
@@ -43,7 +43,7 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "7455f60ee299215bac2538232334aad9169c351ab5df857e5bf36328d562dd1b"
+      "sha256": "22b09c72704d85e98a4ba017264905fc926021bb4bfda78d94d6f016d75488b1"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
@@ -87,7 +87,7 @@
     },
     ".ai-collab/context-limits.json": {
       "owner": "seed",
-      "sha256": "70c2d913e022526ca6e59c4e2880b67d1497c58f5b53ca87452545adaca47a71"
+      "sha256": "02a763fbfaf5a9c500b20f65a380dc8533d8ee4c872baf77328ccabc875d7ed5"
     },
     ".ai-collab/events.ndjson": {
       "owner": "seed",
@@ -111,7 +111,7 @@
     },
     ".ai-collab/improve/budgets.json": {
       "owner": "framework",
-      "sha256": "4d0d8775a675922923c8bf3e272b3b01077eb27df0692514e550db46b5127deb"
+      "sha256": "37c4357ed47149c75490cca0b07c6928b0032c6634491a8103806d26be580aaa"
     },
     ".ai-collab/improve/detectors.json": {
       "owner": "framework",
@@ -375,7 +375,7 @@
     },
     "scripts/collab/context_guard.py": {
       "owner": "framework",
-      "sha256": "95cffa65c1cb8b60afdea479f30bc9104fab648bfd10652f5a7ed2ff82a00355"
+      "sha256": "8b37b9ff35378da88f7e69979547d322f4e49e8991b2a91c39484cf7070ec576"
     },
     "scripts/collab/contract_check.py": {
       "owner": "framework",
@@ -411,7 +411,7 @@
     },
     "scripts/collab/init.py": {
       "owner": "framework",
-      "sha256": "30eeeb0b76fb427b09e77b5297a5e57bff94db2c5c957e23b528500a67b75930"
+      "sha256": "42902dfba6bc8403208bcc0b83ab44b9bc0fec38fc62adeae83fe342b5a07ff7"
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
@@ -439,7 +439,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "b4b95893203628402b72ec86202cf10bd8b0f1dfaada35530fc72ee0353e577b"
+      "sha256": "da2bb8c1855a8f2b105508aafeaa90a4a00da4853180c3cdb93f1e2477e99e38"
     },
     "scripts/collab/tests/test_contract_check.py": {
       "owner": "framework",

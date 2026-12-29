@@ -12,6 +12,7 @@ import sys
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -781,23 +782,83 @@ class DetectTests(unittest.TestCase):
 
 
 class ContextGuardTests(unittest.TestCase):
-    def test_soft_once_at_boundary_hard_every_ten(self):
-        st = {}
-        commit = {"session_id": "s", "tool_input": {"command": "git commit -m 'collab: enter REVIEW'"}}
-        other = {"session_id": "s", "tool_input": {"command": "ls"}}
-        msg, st = context_guard.decide(other, 200000, 150000, 300000, st)
-        self.assertIsNone(msg)
-        msg, st = context_guard.decide(commit, 200000, 150000, 300000, st)
-        self.assertIn("Phase boundary", msg)
-        msg, st = context_guard.decide(commit, 200000, 150000, 300000, st)
-        self.assertIsNone(msg)  # soft reminder only once
-        msg, st = context_guard.decide(other, 400000, 150000, 300000, st)
-        self.assertIn("hard limit", msg)
-        for _ in range(9):  # reminders at most every 10 tool calls
-            msg, st = context_guard.decide(other, 400000, 150000, 300000, st)
-            self.assertIsNone(msg)
-        msg, st = context_guard.decide(other, 400000, 150000, 300000, st)
-        self.assertIn("hard limit", msg)
+    @staticmethod
+    def play(sizes, state=None, **kw):
+        """Feed one session's sizes to `decide`, one shell call each; return the calls (from 0) that brought a reminder."""
+        state, hits = {} if state is None else state, []
+        for n, ctx in enumerate(sizes):
+            msg, new = context_guard.decide("s", ctx, 200000, 300000, state, **kw)
+            state.clear()
+            state.update(new)
+            if msg:
+                hits.append((n, "hard" if "hard limit" in msg else "soft"))
+        return hits
+
+    def test_both_limits_keep_reminding_while_the_session_grows(self):
+        sizes = list(range(190000, 381000, 1000))  # no commit, no compaction, the work simply goes on
+        at = [(sizes[n], level) for n, level in self.play(sizes)]
+        self.assertEqual(at, [(201000, "soft"), (251000, "soft"), (301000, "hard"), (321000, "hard"), (341000, "hard"),
+                              (361000, "hard")])
+        self.assertEqual(self.play([210000] * 40), [(0, "soft")])  # nothing new to say while the size stays the same
+
+    def test_growth_by_other_tools_is_noticed_at_the_next_shell_call(self):
+        # A recorded session went from 307 K to 397 K with few shell calls and was not reminded in between.
+        self.assertEqual(self.play([307000, 397000, 398000]), [(0, "hard"), (1, "hard")])
+
+    def test_every_compaction_starts_both_limits_again(self):
+        one = [150000, 210000, 260000, 310000, 335000]
+        want = [(1, "soft"), (2, "soft"), (3, "hard"), (4, "hard")]
+        self.assertEqual(self.play(one * 10), [(n + 5 * k, level) for k in range(10) for n, level in want])
+        self.assertEqual(self.play([260000, None, 205000]), [(0, "soft"), (2, "soft")])  # grew again before the next shell call
+
+    def test_unsaved_progress_above_the_hard_limit_is_asked_for_every_ten_calls(self):
+        same = [310000] * 31
+        asked = []
+        job = {"job": "JOB-1", "now": 1000.0}
+        self.assertEqual(self.play(same, saved=lambda since: asked.append(since) or False, **job),
+                         [(0, "hard"), (10, "hard"), (20, "hard"), (30, "hard")])
+        self.assertEqual(set(asked), {1000})  # since the FIRST hard reminder, so one save is enough
+        self.assertEqual(self.play(same, saved=lambda since: True, **job), [(0, "hard")])
+        self.assertEqual(self.play([310000, 331000, 352000], saved=lambda since: True, **job),
+                         [(0, "hard"), (1, "hard"), (2, "hard")])  # saved, and still reminded as it grows
+        self.assertEqual(self.play(same, saved=lambda since: False), [(0, "hard")])  # no job: nothing to check
+        self.assertEqual(self.play([210000] * 31, saved=lambda since: False, **job), [(0, "soft")])
+
+    def test_a_reminder_asks_to_save_and_go_on_and_never_to_stop(self):
+        for level in ("soft", "hard"):
+            for job in ("JOB-1", ""):
+                text = context_guard.advice(310000, level, 300000, "claude", job)
+                self.assertIn("310,000 tokens", text)
+                self.assertIn("go on with the work", text)
+                self.assertIn("tell the person", text)
+                self.assertEqual("STATE.md" in text, bool(job))
+                for stop in ("end the session", "end this session", "ending", "then stop"):
+                    self.assertNotIn(stop, text)
+
+    def test_what_counts_as_saved_progress(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = make_repo(Path(td))
+            state = root / ".ai-collab" / "STATE.md"
+            state.write_text("# STATE\n\nWithout a job it says `NO ACTIVE JOB`.\n\n## Current Job\n\nJOB-1\n", encoding="utf-8")
+            self.assertEqual(context_guard.current_job(root), "JOB-1")
+            self.assertFalse(context_guard.progress_saved(root, 0))  # nothing committed yet
+            git(root, "add", "-A")
+            git(root, "commit", "-qm", "collab: save")
+            made = int(git(root, "log", "-1", "--format=%ct").stdout)
+            self.assertTrue(context_guard.progress_saved(root, made))
+            self.assertFalse(context_guard.progress_saved(root, made + 3600))  # committed long before the reminder
+            (root / ".ai-collab" / "tmp").mkdir()
+            (root / ".ai-collab" / "tmp" / "scratch.py").write_text("x", encoding="utf-8")
+            (root / "app.py").write_text("x", encoding="utf-8")
+            self.assertTrue(context_guard.progress_saved(root, made))  # neither is the coordinator's record
+            state.write_text("# STATE\n\n## Current Job\n\nNO ACTIVE JOB\n", encoding="utf-8")
+            self.assertFalse(context_guard.progress_saved(root, made))
+            self.assertEqual(context_guard.current_job(root), "")
+            for phase, status, job in (("DONE", "DONE", ""), ("`DONE`", "`DONE`", ""), ("DONE", "RUNNING", "JOB-1"), ("CLOSE_CHECK", "DONE", "JOB-1")):
+                state.write_text(f"## Current Job\n\nJOB-1\n\n## Current Phase\n\n{phase}\n\n## Overall Status\n\n{status}\n", encoding="utf-8")
+                self.assertEqual(context_guard.current_job(root), job, (phase, status))  # both DONE: the job is closed
+            state.unlink()
+            self.assertEqual(context_guard.current_job(root), "")
 
     def test_hook_never_fails(self):
         p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input="not json", text=True, capture_output=True)
@@ -819,6 +880,18 @@ class ContextGuardTests(unittest.TestCase):
             self.assertEqual(context_guard.read_context(codex), (239432, "codex", 258400))
             self.assertEqual(context_guard.read_context(claude), (183012, "claude", None))
             self.assertEqual(context_guard.read_context(Path(td) / "missing.jsonl"), (None, None, None))
+            with open(claude, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"type": "assistant", "isSidechain": True, "message": {"usage": {"input_tokens": 7}}}) + "\n")
+                fh.write(json.dumps({"type": "user", "message": {"content": "x" * 900000}}) + "\n")
+            self.assertEqual(context_guard.read_context(claude), (183012, "claude", None))  # behind a long output, not the subagent's
+            for path, line in ((claude, {"type": "system", "subtype": "compact_boundary", "compactMetadata": {"preTokens": 183012}}),
+                               (codex, {"type": "compacted", "payload": {"message": ""}})):
+                with open(path, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(line) + "\n")
+                self.assertEqual(context_guard.read_context(path), (None, None, None))  # the size before a compaction is history
+                with open(path, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(self.CLAUDE_LINE if path == claude else self.CODEX_LINE) + "\n")
+                self.assertIsNotNone(context_guard.read_context(path)[0])
 
     def test_each_tool_has_its_own_limits_and_an_unreachable_limit_is_lowered(self):
         shared = {"orchestrator_session": {"context_soft_limit_tokens": 150000, "context_hard_limit_tokens": 300000}}
@@ -831,6 +904,39 @@ class ContextGuardTests(unittest.TestCase):
         self.assertEqual(context_guard.limits(own, "claude"), (400000, 600000))   # changing one tool leaves the other
         self.assertEqual(context_guard.limits(own, "gemini"), (150000, 300000))   # a tool without its own pair
 
+    @staticmethod
+    def clean_env(**extra):
+        """The caller's environment without what names the caller's own session."""
+        drop = ("CLAUDE_PROJECT_DIR", "COLLAB_CONTEXT_GUARD", "COLLAB_ROLE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "GEMINI_CLI",
+                "CLAUDE_CONFIG_DIR", "CODEX_HOME")
+        return dict({k: v for k, v in os.environ.items() if k not in drop}, **extra)
+
+    def test_a_dispatched_agent_gets_no_reminder(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".ai-collab").mkdir()
+            log = root / ".ai-collab" / "logs" / "context-guard.json"
+
+            def run(source=None, extra=None, **env):
+                rollout = root / "rollout.jsonl"
+                meta = [json.dumps({"type": "session_meta", "payload": {"source": source}})] if source else []
+                rollout.write_text("\n".join(meta + [json.dumps(self.CODEX_LINE)]) + "\n", encoding="utf-8")
+                hook = dict({"session_id": "s", "transcript_path": str(rollout), "cwd": str(root), "tool_input": {"command": "ls"}}, **(extra or {}))
+                p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input=json.dumps(hook), text=True,
+                                   capture_output=True, env=self.clean_env(**env))
+                self.assertEqual(p.returncode, 0)
+                return p.stdout
+
+            self.assertEqual(run(extra={"agent_id": "a1"}), "")             # a subagent: the transcript is the coordinator's
+            self.assertEqual(run(COLLAB_ROLE="EXECUTOR"), "")               # a run started as RUNBOOK.md describes
+            self.assertEqual(run(source="exec"), "")
+            self.assertEqual(run(source={"subagent": {"other": "x"}}), "")
+            self.assertFalse(log.exists())                                   # and it leaves nothing in the coordinator's log
+            self.assertIn("hard limit", run(source="vscode", COLLAB_ROLE="ORCHESTRATOR"))
+            log.write_text("{ not json", encoding="utf-8")                  # a damaged log does not silence the hook
+            self.assertIn("hard limit", run(source="vscode"))
+            self.assertEqual(json.loads(log.read_text(encoding="utf-8"))["s"]["calls"], 1)
+
     def test_codex_hook_end_to_end(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -841,7 +947,7 @@ class ContextGuardTests(unittest.TestCase):
             hook = {"session_id": "s", "turn_id": "t", "transcript_path": str(rollout), "cwd": str(root / "sub"),
                     "hook_event_name": "PostToolUse", "tool_name": "Bash",
                     "tool_input": {"command": "git commit -m 'collab: enter REVIEW'"}}
-            env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "COLLAB_CONTEXT_GUARD")}
+            env = self.clean_env()
             p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input=json.dumps(hook), text=True,
                                capture_output=True, env=env)
             self.assertEqual(p.returncode, 0)
@@ -850,29 +956,60 @@ class ContextGuardTests(unittest.TestCase):
             self.assertIn("hard limit 219,640 for codex", out["additionalContext"])
             self.assertTrue((root / ".ai-collab" / "logs" / "context-guard.json").exists())  # found from a subfolder
 
-    def test_check_finds_the_sessions_own_transcript_without_a_hook(self):
+    def test_check_measures_the_session_that_runs_it_and_no_other(self):
         with tempfile.TemporaryDirectory() as td:
-            root, home = Path(td) / "proj", Path(td) / "codex-home"
+            root, home, claude = Path(td) / "proj", Path(td) / "codex-home", Path(td) / "claude-home"
             (root / ".ai-collab").mkdir(parents=True)
             day = home / "sessions" / "2026" / "01" / "01"
             day.mkdir(parents=True)
+            (claude / "projects" / "p").mkdir(parents=True)
 
-            def session(name, source, cwd, tokens):
+            def session(name, tokens, when):
                 line = json.loads(json.dumps(self.CODEX_LINE))
                 line["payload"]["info"]["last_token_usage"]["input_tokens"] = tokens
-                (day / name).write_text(json.dumps({"type": "session_meta", "payload": {"cwd": str(cwd), "source": source}}) + "\n"
-                                        + json.dumps(line) + "\n", encoding="utf-8")
+                path = day / f"rollout-2026-01-01T0{when}-00-00-{name}.jsonl"
+                path.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": str(root), "source": "vscode"}}) + "\n"
+                                + json.dumps(line) + "\n", encoding="utf-8")
+                os.utime(path, (1000 * when, 1000 * when))
 
-            session("rollout-2026-01-01T01-00-00-a.jsonl", "vscode", root, 90000)
-            session("rollout-2026-01-01T02-00-00-b.jsonl", "vscode", root, 180000)                  # the newest by a person
-            session("rollout-2026-01-01T03-00-00-c.jsonl", {"subagent": {"other": "guardian"}}, root, 5000)
-            session("rollout-2026-01-01T04-00-00-d.jsonl", "exec", root, 6000)                      # a dispatched agent
-            session("rollout-2026-01-01T05-00-00-e.jsonl", "vscode", Path(td) / "other", 7000)      # another project
-            env = dict({k: v for k, v in os.environ.items() if k != "COLLAB_CONTEXT_GUARD"}, CODEX_HOME=str(home))
-            p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py"), "--check"], cwd=str(root), text=True,
-                               capture_output=True, env=env, encoding="utf-8")
-            self.assertEqual(p.returncode, 0)
-            self.assertIn("About 180,000 tokens of context (soft limit 150,000 for codex)", p.stdout)
+            session("aaa-1", 180000, 1)
+            session("bbb-2", 90000, 2)   # newer, same folder, somebody else's
+            mine = claude / "projects" / "p" / "ccc-3.jsonl"
+            mine.write_text(json.dumps(self.CLAUDE_LINE) + "\n", encoding="utf-8")
+            os.utime(mine, (3000, 3000))
+
+            def check(*args, **env):
+                p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py"), "--check", *args], cwd=str(root), text=True,
+                                   capture_output=True, encoding="utf-8",
+                                   env=self.clean_env(CODEX_HOME=str(home), CLAUDE_CONFIG_DIR=str(claude), **env))
+                self.assertEqual(p.returncode, 0)
+                return p.stdout
+
+            out = check(CODEX_THREAD_ID="aaa-1")
+            self.assertIn("about 180,000 tokens (soft limit 150,000 for codex)", out)
+            self.assertIn("The hook has not run in this session: run this command after every `collab` commit", out)
+            self.assertIn("about 183,012 tokens (soft limit 150,000 for claude)", check(CLAUDE_CODE_SESSION_ID="ccc-3"))
+            log = root / ".ai-collab" / "logs" / "context-guard.json"
+            C.write_json(log, {"ccc-3": {"calls": 4, "seen": int(time.time())}, "aaa-1": {"calls": 4, "seen": int(time.time())}})
+            self.assertIn("The hook runs in this session (last at ", check(CLAUDE_CODE_SESSION_ID="ccc-3"))
+            for seen, at in ((1700000000, "2023-11-"), (None, "at an unknown time")):  # an old run does not show that it runs now
+                C.write_json(log, {"ccc-3": {"calls": 4, "seen": seen}})
+                out = check(CLAUDE_CODE_SESSION_ID="ccc-3")
+                self.assertIn(at, out)
+                self.assertIn("Run this command once more", out)
+                self.assertNotIn("no manual check is needed", out)
+            nested = [check(**env) for env in (dict(CLAUDE_CODE_SESSION_ID="ccc-3", CODEX_THREAD_ID="aaa-1"),
+                                               dict(CLAUDE_CODE_SESSION_ID="ccc-3", CODEX_THREAD_ID="not-written-yet"),
+                                               dict(CODEX_THREAD_ID="aaa-1", GEMINI_CLI="1"))]
+            for out in nested:   # one tool started from the other: neither ID says which one runs the command
+                self.assertIn("one agent tool was started from another", out)
+                self.assertIn("--transcript PATH", out)
+                self.assertNotIn("183,012", out)
+            for out in (*nested, check(), check(CLAUDE_CODE_SESSION_ID="unknown"), check(CODEX_THREAD_ID="../*")):
+                self.assertIn("cannot be told", out)
+                self.assertNotIn("carry on", out)
+                self.assertNotIn("000 tokens", out)
+            self.assertIn("90,000 tokens", check("--transcript", str(day / "rollout-2026-01-01T02-00-00-bbb-2.jsonl")))
 
     def test_gemini_cli_session_and_event_name(self):
         # Shapes taken from the Gemini CLI documentation; not checked against a file written by the tool.
@@ -889,7 +1026,7 @@ class ContextGuardTests(unittest.TestCase):
             self.assertEqual(context_guard.read_context(whole), (170000, "gemini", None))   # no total: cached is added when larger
             hook = {"session_id": "g", "transcript_path": str(lines), "cwd": str(root), "hook_event_name": "AfterTool",
                     "tool_name": "run_shell_command", "tool_input": {"command": "git commit -m 'collab: enter REVIEW'"}}
-            env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "COLLAB_CONTEXT_GUARD")}
+            env = self.clean_env()
             p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input=json.dumps(hook), text=True, capture_output=True, env=env)
             out = json.loads(p.stdout)["hookSpecificOutput"]
             self.assertEqual(out["hookEventName"], "AfterTool")   # named back as the tool named it
@@ -902,11 +1039,23 @@ class ContextGuardTests(unittest.TestCase):
                 p = subprocess.run(cmd, shell=True, input="{}", text=True, capture_output=True, cwd=td)
                 self.assertEqual((p.returncode, p.stdout), (0, ""), name)
 
-    def test_a_commit_wrapped_in_another_tools_input_is_still_a_boundary(self):
-        wrapped = {"session_id": "w", "tool_input": {"code": "await run(`git commit -m \"collab: dispatch\"`)"}}
-        msg, _ = context_guard.decide(wrapped, 200000, 150000, 300000, {}, "codex")
-        self.assertIn("Phase boundary", msg)
-        self.assertIn("for codex", msg)
+    def test_a_reminder_needs_no_commit_whatever_the_tool_wraps_its_command_in(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".ai-collab").mkdir()
+            rollout = root / "rollout.jsonl"
+            rollout.write_text(json.dumps(self.CODEX_LINE) + "\n", encoding="utf-8")
+            for n, tool_input in enumerate(({"command": "ls"}, {"command": ["git", "status"]}, {"code": "await run(`ls`)"}, None)):
+                hook = {"session_id": f"w{n}", "transcript_path": str(rollout), "cwd": str(root), "tool_input": tool_input}
+                p = subprocess.run([sys.executable, str(COLLAB / "context_guard.py")], input=json.dumps(hook), text=True,
+                                   capture_output=True, env=self.clean_env())
+                self.assertIn("for codex", p.stdout)
+
+    @unittest.skipUnless((FRAMEWORK / "framework" / "improvements" / "DECISIONS.md").is_file(), "the limits belong to the project")
+    def test_the_shipped_limits_for_claude_code(self):
+        budgets = context_guard.session_budgets(FRAMEWORK)
+        self.assertEqual(context_guard.limits(budgets, "claude"), (200000, 300000))
+        self.assertEqual(context_guard.limits(budgets, "codex", 258400), (150000, 219640))
 
     def test_the_projects_own_limits_file_comes_before_budgets(self):
         pair = lambda soft, hard: {"context_soft_limit_tokens": soft, "context_hard_limit_tokens": hard}  # noqa: E731

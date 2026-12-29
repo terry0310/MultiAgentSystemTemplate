@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-![framework](https://img.shields.io/badge/framework-1.5.0-blue)
+![framework](https://img.shields.io/badge/framework-1.5.1-blue)
 ![python](https://img.shields.io/badge/python-3.8%2B%20stdlib-informational)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Gemini%20CLI%20%7C%20Ollama-lightgrey)
 
@@ -24,7 +24,7 @@ run commands in a directory, it can participate.
 | **Role protocol** | Orchestrator, executor, reviewer, verifier and scribe with separated powers; every task is a written contract run in its own git worktree. |
 | **Crash-safe state** | `STATE.md`, `CONTEXT.md` and `events.ndjson` committed at every phase transition; any session can resume with at most one step lost. |
 | **Task lanes** | QUICK, Standard, UI and HIGH_RISK lanes with pre-dispatch checks ([`WORKFLOW_ROUTING.md`](.ai-collab/WORKFLOW_ROUTING.md)), plus a scope pre-check of every contract (`contract_check.py`). |
-| **Context guard** | A hook for Claude Code, Codex and Gemini CLI that tells a long orchestrator session when to hand off, with limits each project can set ([`context-limits.json`](.ai-collab/context-limits.json)). |
+| **Context guard** | A hook for Claude Code, Codex and Gemini CLI that reminds a long orchestrator session to save its progress and to tell you that a new session is possible, with limits each project can set ([`context-limits.json`](.ai-collab/context-limits.json)). |
 | **Self-improvement loop** | Metrics, detectors, proposals, frozen-spec experiments, an acceptance gate and human-approved releases ([`improve/`](.ai-collab/improve/README.md)). |
 | **UI workflow** | Opt-in delegation for design and interaction work: a `UD-####` decision ledger, per-defect repair counts, checkpoints, and an optional VMware guest runner. |
 | **Shared skills & memory** | Tool-neutral skills in [`.ai-collab/skills/`](.ai-collab/skills/README.md) and one memory for every agent tool: the person's preferences, project facts and lessons, one Markdown file per entry, found with `memory.py recall` ([`memory/`](.ai-collab/memory/README.md)). |
@@ -70,8 +70,9 @@ to git at every phase transition. Chat context is treated as disposable:
 
 A session can die at any moment and the next one resumes with at most one
 step lost. The context guard (`scripts/collab/context_guard.py`) reads the
-session's own transcript and reminds the orchestrator to end a session before
-it reaches the edge of the model's window.
+session's own transcript and reminds the orchestrator, again and again while the
+session grows, to save its progress before the model's window is full. Whether
+to start a new session stays your decision.
 
 ## Quick Start
 
@@ -158,7 +159,7 @@ All scripts are in `scripts/collab/` (Python 3.8+, standard library):
 | --- | --- |
 | `init.py` | Set up or upgrade a project from the template. |
 | `fwversion.py` | Framework version, manifest hashes, drift check, upgrade plan. |
-| `context_guard.py` | Context-size hook for Claude Code, Codex and Gemini CLI; `--check` without a hook. |
+| `context_guard.py` | Context-size hook for Claude Code, Codex and Gemini CLI; `--check` shows the size of the current session and whether the hook runs in it. |
 | `event.py` | Append and check events in `events.ndjson`. |
 | `contract_check.py` | Scope pre-check: files that name a contract's allowed files but are not allowed. |
 | `merge_check.py` | Before a merge: job state, other tasks' files or other jobs' events on a task branch. After it: whether the tested checkout contains every task. |

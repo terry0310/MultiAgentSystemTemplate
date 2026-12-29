@@ -1,5 +1,37 @@
 # Framework changelog
 
+## 1.5.1 (2026-12-30)
+
+The context guard keeps reminding, and it asks to save the progress instead of ending the session. Requested by the HUMAN_OWNER after past sessions were measured: the soft reminder came once per session, also in a session that was compacted ten times after it; the hard reminder counted shell calls only, so one session grew by 90,000 tokens between two reminders; three recent Claude Code sessions were compacted 14 times, all below 383,000 tokens, so the hard limit of 400,000 was never reached.
+
+An independent review by another model found 16 points; the four that matter most in use are fixed here. The HUMAN_OWNER releases it by merging the pull request (FD-0017). One protected path changed: `budgets.json`, texts only (FD-0016). No improvement proposal is promoted.
+
+Changed
+- `context-limits.json`: Claude Code 200,000 (soft) and 300,000 (hard) tokens, before 250,000 and 400,000. The limits of Codex and Gemini CLI stay.
+- A reminder comes at once above a limit, without waiting for a `collab` commit, and again after every further 50,000 tokens above the soft limit and 20,000 above the hard limit, for as long as the work goes on. A compaction starts both limits again.
+- A reminder asks the orchestrator to save its progress, to go on, and to tell the person in its next report how large the context is and that a new session is possible. Before, it asked to end the session.
+- Above the hard limit the hook also looks whether the progress was saved: `STATE.md` or `CONTEXT.md` committed since the first hard reminder, and nothing in `.ai-collab/` uncommitted (`tmp/` aside). Until then it reminds after every 10 shell calls too. It cannot judge whether the saved text is complete.
+- Without an active job, or when phase and overall status are both `DONE`, the reminder asks to write conclusions where they belong.
+- `ORCHESTRATOR_PROMPT.md`: what to do at a reminder, and the manual check only in a session without the hook.
+- `budgets.json` (protected, FD-0016): the two texts that describe the reminder. Its limits are unchanged.
+
+Fixed
+- `context_guard.py --check` run inside Claude Code measured the newest Codex session of the same folder. It now finds the session that runs it by the session ID that Claude Code and Codex give to shell commands, and says that the size cannot be told instead of measuring another session. That is also its answer when one agent tool was started from another, because the commands then carry the IDs of both. It says whether the hook runs in the session, judged from a run within the last five minutes.
+- A dispatched agent (a subagent, a run with a worker's `COLLAB_ROLE`, `codex exec`) no longer gets a reminder: it asked for `STATE.md`, which only the orchestrator writes.
+- The guard found no size when the last 400 KB of the transcript held none (a long tool output). It reads further back. It no longer takes the size before a compaction for the current one, and a log file that is not valid JSON no longer silences it.
+- `FRAMEWORK.json` did not list FD-0015, which belongs to 1.5.0. It is listed now.
+
+Known limits
+- The hook runs after shell commands, so a reminder can come later than the exact size.
+- Hooks that run at the same moment share one log file and can overwrite each other's entry. A reminder can then come once more or a little later.
+- A compaction is noticed by the smaller size at the next shell call. When the context has grown back to nearly its old size by then, the reminders continue from the old size.
+- `claude -p` without `COLLAB_ROLE` is not recognized as a dispatched agent, and an orchestrator run with `codex exec` gets no reminder.
+- Gemini CLI has not been tried. It names no session to its commands, so `--check` takes the newest session of the folder there and says so.
+
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `context-limits.json` belongs to the project and keeps its old limits. Set the new ones by hand if you want them. A project that runs the `collab-checks` workflow needs a HUMAN_OWNER row that names `.ai-collab/improve/budgets.json` in its `.ai-collab/improve/DECISIONS.md`, added in the same change as the upgrade. The hook settings do not change.
+
+Rollback: revert the upgrade commit and remove `.ai-collab/logs/context-guard.json` (not in Git). 1.5.0 cannot read the entry of a session that ran with 1.5.1 and would not remind there.
+
 ## 1.5.0 (2026-12-29)
 
 Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013), fixes from a trial of 1.4.0 (FD-0014) and fixes from an independent review (FD-0015). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.
