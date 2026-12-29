@@ -24,8 +24,9 @@ If a job IS active, skip onboarding entirely and follow Session Recovery in
 
 1. Read `STATE.md` to confirm no active job.
 2. Run the availability check from `AGENT_REGISTRY.md`
-   (`command -v claude codex gemini cursor-agent ollama`) so the briefing can
-   show what is actually usable on this machine.
+   (`command -v claude codex gemini cursor-agent ollama`, then the VS Code
+   extensions for what is missing) so the briefing can show what is actually
+   usable on this machine.
 
 ## The Briefing
 

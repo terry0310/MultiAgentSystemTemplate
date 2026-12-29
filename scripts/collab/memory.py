@@ -33,7 +33,8 @@ Write:
   memory.py update ID [--if-sha SHA] [field options] [--body-file F]
   memory.py verify ID [--evidence ..]            Mark as checked today (status validated).
   memory.py supersede OLD --by NEW [--reason ..]
-  memory.py archive ID --reason ..
+  memory.py archive ID --reason ..       Marks the entry obsolete. A replaced or obsolete file may then be moved to
+      `archive/` next to the entries: lookups leave it out, `show ID` and `--all` still find it.
   memory.py feedback ID helped|irrelevant|wrong [--note ..]
 
 Check:
@@ -60,9 +61,11 @@ superseded. Format and rules: .ai-collab/memory/README.md.
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime as dt
 import difflib
 import fnmatch
+import hashlib
 import json
 import math
 import os
@@ -112,6 +115,7 @@ SECRET_PATTERNS = [
 TASK_SECTIONS = ("objective", "background", "allowed files", "acceptance criteria", "workflow", "relevant skills",
                  "required verification")
 SKIP_FILES = {"README.md", "INDEX.md"}
+ARCHIVE = "archive"  # folder next to the entries: history that `show` and `--all` find and nothing recommends
 LOCATION_FILE = "location.json"  # project-owned, committed; never shipped by the framework
 LOCATIONS = ("outside", "repo")
 PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$")
@@ -342,7 +346,9 @@ def sources(root, collected=None):
             else:
                 entries = dir_entries(folder, layer)
                 next(folder.iterdir(), None)
-                state = "available" if entries else "empty"
+                if (folder / ARCHIVE).is_dir():
+                    next((folder / ARCHIVE).iterdir(), None)
+                state = "available" if any(not e["archived"] for e in entries) else "empty"
                 if collected is not None:
                     collected.extend(entries)
         except PermissionError:
@@ -408,12 +414,13 @@ def dir_entries(folder, layer: str):
     if not folder or not Path(folder).is_dir():
         return []
     out = []
-    for p in sorted(Path(folder).glob("*.md")):
-        if p.name in SKIP_FILES or p.name.startswith("_"):
-            continue
-        e = read_entry(p, layer)
-        if e:
-            out.append(e)
+    for place in (Path(folder), Path(folder) / ARCHIVE):
+        for p in sorted(place.glob("*.md")):
+            if p.name in SKIP_FILES or p.name.startswith("_"):
+                continue
+            e = read_entry(p, layer)
+            if e:
+                out.append(dict(e, archived=place != Path(folder)))
     return out
 
 
@@ -440,7 +447,11 @@ def load(root: Path, file=None):
 
 
 def active(e: dict) -> bool:
-    return e["status"] not in ("obsolete", "superseded")
+    return e["status"] not in ("obsolete", "superseded") and not e.get("archived")
+
+
+def archived_refusal(e: dict) -> str:
+    return f"memory: {e['id']} is archived ({ARCHIVE}/{e['path'].name}) and is not changed; move the file back first, or add a new entry"
 
 
 def find(entries, eid: str):
@@ -550,6 +561,20 @@ def item(eid, entry):
     return {"id": safe_id(eid), "version": (entry.get("sha") or C.sha256_text(entry["body"])[:12]) if entry else ""}
 
 
+def current_job(root: Path) -> str:
+    """The job a lookup or a check belongs to: COLLAB_JOB, else `Current Job` of STATE.md, else empty."""
+    if os.environ.get("COLLAB_JOB"):
+        return safe_id(os.environ["COLLAB_JOB"])
+    try:
+        text = C.read_text(C.collab_dir(root) / "STATE.md")
+    except OSError:
+        return ""
+    m = re.search(r"(?m)^## Current Job[ \t]*\n\s*(.*)$", text)
+    if not m or m[1].startswith("NO ACTIVE JOB"):
+        return ""
+    return safe_id(re.match(r"`?([\w.-]*)", m[1])[1])
+
+
 def log_usage(root: Path, record: dict) -> None:
     """Route evidence to the dispatcher's retained log, even across worktrees."""
     if os.environ.get("COLLAB_MEMORY_NOLOG"):
@@ -557,6 +582,11 @@ def log_usage(root: Path, record: dict) -> None:
     context = {k: safe_id(os.environ.get("COLLAB_" + k.upper()))
                for k in ("job", "task", "round", "run", "role", "agent", "contract", "phase")}
     path = Path(os.environ.get("COLLAB_MEMORY_LOG") or C.collab_dir(root) / "logs" / USAGE_LOG)
+    if record.get("action") == "task" and not os.environ.get("COLLAB_MEMORY_LOG"):
+        try:
+            path.parent.mkdir(exist_ok=True)  # the dispatch check needs this record
+        except OSError:
+            pass  # reported below
     if not context["job"] and not path.parent.is_dir() and not os.environ.get("COLLAB_MEMORY_LOG"):
         return
     row = {**context, "ts": C.iso_now(), "event_id": uuid.uuid4().hex, "action": record["cmd"], **record}
@@ -626,15 +656,24 @@ def task_values(text: str, section: str):
     return list(dict.fromkeys(values))
 
 
+def read_hashed(path: Path):
+    """(text, SHA-256) of one read, so that the hash belongs to exactly this text."""
+    raw = path.read_bytes()
+    text = raw.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+    return text, hashlib.sha256(raw).hexdigest().upper()
+
+
 def task_query(root: Path, ref: str):
-    """Return the work description and paths for scoring, plus the full contract for explicit metadata."""
+    """(work description for scoring, its paths, the full contract, the file, the hash of exactly that text)."""
     p = Path(ref)
     if not p.is_file():
-        hits = sorted((C.collab_dir(root) / "tasks").glob(ref + "*.md"))
+        folder = C.collab_dir(root) / "tasks"
+        exact = folder / f"{ref}.md"  # before TASK-001-notes.md, which sorts first
+        hits = [exact] if exact.is_file() else sorted(folder.glob(ref + "*.md"))
         if not hits:
             raise SystemExit(f"memory: no task file for {ref!r} under .ai-collab/tasks/")
         p = hits[0]
-    text = C.read_text(p)
+    text, digest = read_hashed(p)
     title = text.split("\n", 1)[0]
     kept, paths = [title], allowed_entries(text) if allowed_entries else []
     for part in re.split(r"(?m)^## ", text)[1:]:
@@ -649,7 +688,7 @@ def task_query(root: Path, ref: str):
                         cand = cand.strip()
                         if cand and " " not in cand and not cand.startswith("[") and ("/" in cand or "." in cand):
                             paths.append(cand)
-    return "\n".join(kept), paths, text
+    return "\n".join(kept), paths, text, p, digest
 
 
 class Corpus:
@@ -669,7 +708,7 @@ class Corpus:
             self.docs = []
             for p in sorted((C.collab_dir(self.root) / "tasks").glob("TASK-*.md")):
                 try:
-                    text, paths, _ = task_query(self.root, str(p))
+                    text, paths, *_ = task_query(self.root, str(p))
                 except OSError:
                     continue
                 self.docs.append((text.lower(), paths))
@@ -719,6 +758,7 @@ def score(e: dict, words, qtags, qpaths, qtext: str, role: str, corpus=None):
 
 def line_of(e: dict, why=None) -> str:
     mark = "" if e["status"] == "validated" else f" {e['status'].upper()}"
+    mark += " ARCHIVED" if e.get("archived") else ""
     tail = f"  (why: {', '.join(why[:3])})" if why else ""
     return f"{e['id']} [{e['type']}, {e['layer']}{mark}] {e['summary'] or e['title']}{tail}"
 
@@ -746,8 +786,7 @@ def selected_entries(entries):
 
 def rule_scope(path, pattern):
     # A ranking prefix alone cannot establish a requirement.
-    path = path.replace("\\", "/").lower().removeprefix("./")
-    pattern = pattern.replace("\\", "/").lower().removeprefix("./")
+    path, pattern = (re.sub(r"^\./", "", p.replace("\\", "/").lower()) for p in (path, pattern))
     if entry_regex is None:
         return True if path == pattern else None  # review uncertain scope manually
     if not re.search(r"[*?]", path):
@@ -809,7 +848,7 @@ def cmd_recall(args, root: Path, entries) -> int:
     qtags = {t.lower() for t in (args.tags or [])}
     triggers = set(args.trigger)
     if args.task:
-        t, p, contract = task_query(root, args.task)
+        t, p, contract, task_file, digest = task_query(root, args.task)
         triggers.update(task_values(contract, "Memory Triggers"))
         qtags.update(tag.lower() for tag in task_values(contract, "Memory Tags"))
         qtext += "\n" + t
@@ -898,7 +937,10 @@ def cmd_recall(args, root: Path, entries) -> int:
               "words": len(words), "paths": len(qpaths), "pool": len(pool), "items": items,
               "hits": [x["id"] for x in items], "bytes": size}
     if args.task:
-        record["task"] = safe_id(Path(args.task).stem)
+        # The dispatch check looks for this lookup by job, task and contract text.
+        record["task"] = safe_id(task_file.stem)
+        record["job"] = current_job(root)
+        record["contract"] = digest  # never COLLAB_CONTRACT, which can be left over from another text
     if args.role and not os.environ.get("COLLAB_ROLE"):
         record["role"] = safe_id(args.role)
     if args.phase:
@@ -996,6 +1038,12 @@ def check_entry(e: dict):
     return problems
 
 
+def import_target(folder: Path, eid: str) -> Path:
+    """The file an import would write. An archived entry of that ID counts: it was retired on purpose."""
+    old = folder / ARCHIVE / f"{eid}.md"
+    return old if old.exists() else folder / f"{eid}.md"
+
+
 def target_dir(root: Path, layer: str) -> Path:
     if layer == "user":
         folder = user_dir()
@@ -1060,8 +1108,10 @@ def cmd_add(args, root: Path, entries) -> int:
     if e["status"] == "validated":
         e["verified"] = today()
     problems = write_problems(args, root, e, args.layer, entries)
-    if find([x for x in entries if x["layer"] == args.layer or x["store"] == "file"], args.id):
-        problems.append(f"{args.id} already exists; use `update`, or `supersede` it with a new entry")
+    known = find([x for x in entries if x["layer"] == args.layer or x["store"] == "file"], args.id)
+    if known:
+        problems.append(f"{args.id} is the id of an archived entry; choose another id" if known.get("archived") else
+                        f"{args.id} already exists; use `update`, or `supersede` it with a new entry")
     if problems:
         print("memory add refused:\n- " + "\n- ".join(problems))
         return 1
@@ -1091,6 +1141,9 @@ def mutate(root: Path, entries, eid: str, change, if_sha=None, update=None, laye
         return 1
     if e["store"] != "dir":
         print(f"memory: {eid} lives in {e['path'].name}; edit that file by hand (legacy entry)")
+        return 1
+    if e.get("archived"):
+        print(archived_refusal(e))
         return 1
     with Lock(e["path"]):
         cur = read_entry(e["path"], e["layer"])  # read again inside the lock: never write over a newer version
@@ -1152,6 +1205,10 @@ def cmd_supersede(args, root: Path, entries) -> int:
     if not old or not new or old["store"] != "dir" or new["store"] != "dir" or old["layer"] != new["layer"]:
         print("memory: supersede needs two writable entries in the same layer")
         return 1
+    for e in (old, new):
+        if e.get("archived"):
+            print(archived_refusal(e))
+            return 1
     if old["path"] == new["path"]:
         print("memory: cannot supersede an entry with itself")
         return 1
@@ -1255,11 +1312,17 @@ def cmd_lint(args, root: Path, entries) -> int:
     files = [e for e in entries if e["store"] == "dir"]
     problems = lint_legacy(legacy, args.stale_days)
     ids = {e["id"] for e in entries}
+    for (layer, eid), n in collections.Counter((e["layer"], e["id"]) for e in files).items():
+        if n > 1:
+            problems.append(f"{eid} ({layer}): {n} files have this id ({ARCHIVE}/ included); keep one")
     for e in files:
         tag = f"{e['id']} ({e['layer']})"
         if e["path"].stem != e["id"]:
             problems.append(f"{tag}: id does not match the file name {e['path'].name}")
         problems += [f"{tag}: {p}" for p in check_entry(e)]
+        if e["archived"] and e["status"] not in ("obsolete", "superseded"):
+            problems.append(f"{tag}: is in {ARCHIVE}/ but its status is {e['status']}; move the file back and run `archive` or "
+                            "`supersede` first")
         if e["superseded_by"] and e["superseded_by"] not in ids:
             problems.append(f"{tag}: superseded_by {e['superseded_by']} does not exist")
         for old in e["supersedes"]:
@@ -1701,7 +1764,7 @@ def cmd_import_claude(args, root: Path, entries) -> int:
             continue
         if item.get("confirm"):
             rows["confirm"].append((item["id"], item["confirm"]))
-        path = target_dir(root, layer) / f"{item['id']}.md"
+        path = import_target(target_dir(root, layer), item["id"])
         if path.exists():
             cur = read_entry(path, layer)
             if cur and ref in cur["source"]:
@@ -1793,7 +1856,7 @@ def cmd_import_legacy(args, root: Path, entries) -> int:
             rows["excluded"].append((lid, item.get("reason", "")))
             table.append((lid, "not kept", item.get("reason", "")))
             continue
-        target = target_dir(root, "project") / f"{item['id']}.md"
+        target = import_target(target_dir(root, "project"), item["id"])
         if target.exists():
             cur = read_entry(target, "project")
             if cur and ref in cur["source"]:
@@ -2028,12 +2091,16 @@ def main(argv=None) -> int:
                 size += emit(f"memory: no entry {eid}")
                 rc = 1
                 continue
-            where = f"{e['layer']}, {e['path'].name}" + (f", sha {e['sha']}" if e.get("sha") else "")
+            name = f"{ARCHIVE}/{e['path'].name}" if e.get("archived") else e["path"].name
+            where = f"{e['layer']}, {name}" + (f", sha {e['sha']}" if e.get("sha") else "")
+            state = f"{e['id']} is {e['status']}" + (f"; use {e['superseded_by']} instead" if e["superseded_by"] else "")
+            if e.get("archived"):  # before the text, so that nobody takes history for a rule
+                size += emit(f"ARCHIVED: {state}")
             meta = "; ".join(f"{k}: {', '.join(e[k]) if k in LIST_KEYS else e[k]}" for k in
                              ("type", "status", "tags", "source", "verified", "evidence", "enforced_by", "superseded_by") if e.get(k))
             size += emit(f"### {e['id']} — {e['title']} ({where})\n{meta}\n\n{e['body']}\n")
-            if not active(e):
-                size += emit(f"NOTE: {e['id']} is {e['status']}" + (f"; use {e['superseded_by']} instead" if e["superseded_by"] else "") + "\n")
+            if not active(e) and not e.get("archived"):
+                size += emit(f"NOTE: {state}\n")
         log_usage(root, {"cmd": "show", "ids": [x["id"] for x in items], "items": items, "bytes": size})
         return rc
     if args.cmd in ("index", "list"):
@@ -2057,7 +2124,9 @@ def main(argv=None) -> int:
         hits = [e for e in entries if (args.all or active(e))
                 and all(w in " ".join([e["id"], e["title"], e["summary"], " ".join(e["tags"]), e["body"]]).lower() for w in words)]
         for e in hits:
-            print(f"### {e['id']} {e['title']}\n{e['body']}\n")
+            old = "" if not e.get("archived") else f" (ARCHIVED: {e['status']}" + (
+                f"; use {e['superseded_by']} instead)" if e["superseded_by"] else ")")
+            print(f"### {e['id']} {e['title']}{old}\n{e['body']}\n")
         print(f"[{len(hits)} of {len(entries)} entries matched]")
         return 0
     if args.cmd == "candidates":

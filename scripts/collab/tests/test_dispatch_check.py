@@ -1,4 +1,5 @@
 """Black-box dispatch checks with synthetic memory and disposable Git worktrees."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -135,6 +136,20 @@ class DispatchCheck(unittest.TestCase):
         self.check("--preflight")
         self.write_events(start)
         self.refused("active_run", "apply_run_recovery")
+
+    def test_nul_worktree_when_resolve_accepts_it(self):
+        # Python 3.13 on Windows returns a path for a NUL instead of raising.
+        wrapper = self.base / "resolve_nul.py"
+        wrapper.write_text(f"""from pathlib import Path
+import runpy
+resolve = Path.resolve
+def accept(path, *args, **kwargs):
+    return path if chr(0) in str(path) else resolve(path, *args, **kwargs)
+Path.resolve = accept
+runpy.run_path({str(CHECK)!r}, run_name="__main__")
+""", encoding="utf-8")
+        with patch(__name__ + ".CHECK", wrapper):
+            self.test_nul_worktree()
 
     def test_worktree_resolution_errors(self):
         start = dict(self.start, worktree="unresolvable")
@@ -296,6 +311,9 @@ sys.exit(check.main())
 
     def test_missing_inspection_errors(self):
         self.missing_log()
+        logs = self.src.parent / "logs"
+        self.assertFalse(logs.exists())  # an absent run log folder counts as empty
+        self.assertEqual(self.contract_memory(["missing_query"], "recall_task")["event_log"], "missing_no_run_found")
         self.clear_missing()
         self.state.unlink()
         self.blocked_missing(2)
@@ -307,7 +325,8 @@ sys.exit(check.main())
         self.state.rmdir()
         self.state.write_text("## Active Runs\n")
         self.clear_missing()
-        logs = self.src.parent / "logs"
+        (logs / "memory-usage.ndjson").unlink()
+        logs.rmdir()
         logs.touch()
         self.blocked_missing(2)
         logs.unlink()
@@ -707,7 +726,22 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
         self.assertIn("no_matching_entry", p.stdout)
 
+    def query(self, **fields):
+        """What `memory.py recall --task` records for the current contract, once per contract text."""
+        contract = self.src.parent / "tasks/TASK-001.md"
+        row = dict(cmd="recall", action="task", job="", task="TASK-001",
+                   contract=hashlib.sha256(contract.read_bytes()).hexdigest().upper(), items=[])
+        row.update(fields)
+        log = self.src.parent / "logs/memory-usage.ndjson"
+        log.parent.mkdir(exist_ok=True)
+        line = json.dumps(row) + "\n"
+        if not log.exists() or line not in log.read_text(encoding="utf-8"):
+            with log.open("a", encoding="utf-8") as stream:
+                stream.write(line)
+
     def check(self, *args, code=0, target=None, role="EXECUTOR"):
+        if "--preflight" in args and not code:
+            self.query()
         p = subprocess.run([sys.executable, CHECK, "TASK-001", "--role", role,
                             "--target", target or self.target, "--json", *args],
                            cwd=self.root, env=self.env, capture_output=True, encoding="utf-8")
@@ -892,6 +926,28 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         entry(self.dst, "old")
         self.assertNotEqual(self.check("--id", "old", code=1)["result"], "consistent")
 
+    def test_archived_predecessor_keeps_the_chain(self):
+        for folder in (self.src, self.dst):
+            entry(folder, "old", status="superseded", superseded_by="new")
+            entry(folder, "new", supersedes="old")
+            entry(folder, "retired", status="obsolete")
+        self.assertIn("source_obsolete", [r["comparison"] for r in self.check(code=1)["entries"]])
+        for folder in (self.src, self.dst):
+            (folder / "archive").mkdir()
+            for eid in ("old", "retired"):
+                (folder / f"{eid}.md").replace(folder / "archive" / f"{eid}.md")
+        data = self.check()
+        self.assertEqual((data["result"], [r["id"] for r in data["entries"]]), ("consistent", ["new"]))
+        row = next(r for r in self.check("--id", "old")["entries"] if r["id"] == "old")
+        self.assertEqual((row["effective_id"], row["comparison"]), ("new", "same"))
+        self.assertIn("source_archived", [r["comparison"] for r in self.check("--id", "retired", code=1)["entries"]])
+        # Moved in the control checkout only: both sides still end at the same entry.
+        (self.dst / "archive/old.md").replace(self.dst / "old.md")
+        self.assertEqual(self.check()["result"], "consistent")
+        # The folder decides: a rule that was moved without a status change is not in force.
+        (self.src / "new.md").replace(self.src / "archive/new.md")
+        self.assertNotEqual(self.check(code=1)["result"], "consistent")
+
     def test_incomplete_and_circular_links(self):
         entry(self.src, "old", status="superseded", superseded_by="new")
         for case in ("missing", "one-way", "cycle"):
@@ -1008,8 +1064,127 @@ runpy.run_path({str(CHECK)!r}, run_name="__main__")
         self.assertNotIn("scope-rule", draft)
         self.assertNotIn(gap["entries"][0]["source_version"], draft)
 
+    def contract_memory(self, reasons, next_step="review_contract_memory", role="EXECUTOR"):
+        data = self.check("--preflight", role=role, code=1)
+        self.assertEqual((data["result"], data["next"], data["reasons"]), ("contract_memory", next_step, reasons))
+        return data
+
+    def test_preflight_needs_the_contract_lookup(self):
+        for role in ("EXECUTOR", "REVIEWER", "VERIFIER"):
+            data = self.contract_memory(["missing_query"], "recall_task", role)
+            self.assertEqual(data["command"], "python scripts/collab/memory.py recall --task TASK-001")
+        self.assertEqual(self.check()["result"], "no_matching_entry")  # the comparison alone needs no lookup
+        p = subprocess.run([sys.executable, CHECK, "TASK-001", "--role", "SCRIBE", "--target", self.target, "--preflight"],
+                           cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)  # a scribe has no list of its own in a contract
+        for wrong in (dict(contract="OLD"), dict(task="TASK-002"), dict(job="other"), dict(action="general")):
+            self.query(**wrong)
+            self.contract_memory(["missing_query"], "recall_task")
+        self.query()
+        self.check("--preflight")
+        self.query(job="J-1")
+        (self.src.parent / "STATE.md").write_text("## Current Job\n\nJ-2\n", encoding="utf-8")
+        self.contract_memory(["missing_query"], "recall_task")
+        (self.src.parent / "STATE.md").write_text("## Current Job\n\n`J-1`\n", encoding="utf-8")
+        self.check("--preflight")
+
+    def test_printed_lookup_makes_the_preflight_pass(self):
+        (self.src.parent / "STATE.md").write_text("## Current Job\n\nJ-1\n", encoding="utf-8")
+        (self.src.parent / "tasks/TASK-001-notes.md").write_text("another file of the task\n")
+        cmd = [sys.executable, CHECK, "TASK-001", "--role", "EXECUTOR", "--target", self.target, "--preflight"]
+        p = subprocess.run(cmd, cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("reasons: missing_query", p.stdout)
+        line = next(x for x in p.stdout.splitlines() if x.startswith("python scripts/collab/memory.py recall"))
+        self.assertFalse((self.src.parent / "logs").exists())
+        r = subprocess.run([sys.executable, "-B", CHECK.with_name("memory.py"), *line.split()[2:]],
+                           cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        p = subprocess.run(cmd, cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_preflight_refuses_a_bad_worker_list(self):
+        contract = self.src.parent / "tasks/TASK-001.md"
+        for folder in (self.src, self.dst):
+            entry(folder, "disk-check", roles="EXECUTOR", triggers="upgrade")
+            entry(folder, "gone", roles="EXECUTOR", triggers="other", status="obsolete")
+        git(self.target, "add", ".")
+        git(self.target, "commit", "-qm", "entries")
+        head = "## Memory Triggers\n\n- upgrade: AC1\n\n## Relevant Memory\n\n- Executor: "
+        for ids, reasons in (("None", ["required_not_listed"]), ("disk-check, absent", ["listed_not_active"]),
+                             ("disk-check, gone", ["listed_not_active"]), ("gone", ["required_not_listed", "listed_not_active"])):
+            with self.subTest(ids=ids):
+                contract.write_text(head + ids + "\n")
+                self.query()
+                data = self.contract_memory(reasons)
+                for private in ("absent", "gone", "disk-check"):
+                    self.assertNotIn(private, json.dumps(data))
+        contract.write_text(head + "disk-check\n")
+        self.query()
+        self.check("--preflight")
+
+    def test_preflight_compares_the_listed_entries(self):
+        fields = dict(roles="EXECUTOR", triggers="upgrade")
+        contract = self.src.parent / "tasks/TASK-001.md"
+        contract.write_text("## Memory Triggers\n\n- upgrade: AC1\n\n## Relevant Memory\n\n- Executor: disk-check\n")
+        entry(self.src, "disk-check", **fields)
+        archive = self.dst / "archive"
+        archive.mkdir(parents=True)
+
+        def commit():
+            git(self.target, "add", "-A")
+            git(self.target, "commit", "-qm", "entries")
+        self.query()
+        entry(archive, "disk-check", status="obsolete", **fields)
+        commit()
+        data = self.check("--preflight", code=1)
+        self.assertEqual(data["result"], "target_gap")
+        self.assertIn("disk-check", [e["id"] for e in data["entries"]])
+        (archive / "disk-check.md").unlink()
+        for change, result in ((dict(status="obsolete"), "target_gap"), (dict(status="superseded", superseded_by="x"), "target_gap"),
+                               (dict(body="older text"), "discrepancy")):
+            with self.subTest(change=change):
+                entry(self.dst, "disk-check", **{**fields, **change})
+                commit()
+                self.assertEqual(self.check("--preflight", code=1)["result"], result)
+        entry(self.dst, "disk-check", **fields)
+        commit()
+        self.check("--preflight")
+
+    def test_preflight_only_reports_harmless_differences_of_listed_entries(self):
+        contract = self.src.parent / "tasks/TASK-001.md"
+        contract.write_text("## Memory Triggers\n\n- upgrade: AC1\n\n## Relevant Memory\n\n- Executor: disk-check, tip\n")
+        rule = dict(roles="EXECUTOR", triggers="upgrade")
+        tip = dict(roles="EXECUTOR", triggers="other", enforcement="hint", status="unverified")
+        self.dst.mkdir(parents=True, exist_ok=True)
+        for folder in (self.src, self.dst):
+            entry(folder, "disk-check", **rule)
+            entry(folder, "tip", **tip)
+        git(self.target, "add", "-A")
+        git(self.target, "commit", "-qm", "entries")
+        self.query()
+        self.assertNotIn("listed_differences", self.check("--preflight"))
+        for change, stops, listed in (((("disk-check", dict(rule, verified="2030-01-01", evidence="run 7")),), False, ["disk-check"]),
+                                      ((("tip", dict(tip, body="new text")),), False, ["tip"]),
+                                      ((("disk-check", dict(rule, summary="Other rule")),), True, []),
+                                      ((("disk-check", dict(rule, body="new text")), ("tip", dict(tip, body="new text"))), True, ["tip"])):
+            with self.subTest(change=change):
+                for eid, fields in change:
+                    entry(self.src, eid, **fields)
+                data = self.check("--preflight", code=int(stops))
+                self.assertEqual(data.get("listed_differences", []), listed)
+                if stops:
+                    self.assertEqual(data["result"], "discrepancy")
+                    self.assertEqual([e["comparison"] for e in data["entries"] if e["id"] == "disk-check"], ["different"])
+                entry(self.src, "disk-check", **rule)
+                entry(self.src, "tip", **tip)
+        entry(self.dst, "disk-check", **dict(rule, enforcement="hint"))  # there it is no rule any more
+        git(self.target, "commit", "-qam", "weaker")
+        self.assertEqual(self.check("--preflight", code=1)["result"], "discrepancy")
+
     def test_preflight_allows_only_coordinator_gap_for_local_review(self):
         entry(self.src)
+        self.query()
         before = self.snapshot()
         data = self.check("--preflight")
         self.assertEqual(data["result"], "target_gap")

@@ -1,6 +1,6 @@
 # Workflow routing
 
-The orchestrator picks a **lane** for every task at planning time and writes it in the task file (`Workflow lane:`). The lane decides which steps run. Lanes are a starting policy: `metrics.py` reports rounds, dispatches and review outcomes per lane, and changes to this table go through an improvement proposal with that evidence ([improve/README.md](improve/README.md)). The goal is the cheapest workflow that still meets the task's acceptance criteria, not the shortest one.
+The orchestrator picks a **lane** for every task at planning time and writes it in the task file (first word under `## Workflow`). The lane decides which steps run. Lanes are a starting policy: `metrics.py` reports rounds, dispatches and review outcomes per lane, and changes to this table go through an improvement proposal with that evidence ([improve/README.md](improve/README.md)). The goal is the cheapest workflow that still meets the task's acceptance criteria, not the shortest one.
 
 ## Lanes
 

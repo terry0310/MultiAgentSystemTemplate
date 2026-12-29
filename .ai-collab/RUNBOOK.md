@@ -22,6 +22,18 @@ PowerShell equivalent:
 Get-Command claude, codex, gemini, cursor-agent, ollama -ErrorAction SilentlyContinue
 ```
 
+A tool that is not on PATH can still be inside a VS Code extension.
+`~/.vscode/extensions/extensions.json` names the installed version of each
+extension in `relativeLocation`. Inside that folder look for:
+
+| Tool | Extension | Program (Windows) |
+| --- | --- | --- |
+| claude | `anthropic.claude-code` | `resources/native-binary/claude.exe` |
+| codex | `openai.chatgpt` | `bin/windows-x86_64/codex.exe` |
+
+Run the program with `--version` and record its full path in `ASSIGNMENT.md`.
+The path changes when the extension is updated.
+
 ## Known Environment Constraints
 
 Record shell, filesystem, encoding, sandbox, dependency, browser, or CI constraints here after they are verified.
@@ -121,8 +133,9 @@ job, task, round, run and role. Give retries a new run suffix even within one
 round. Once launch succeeds use event.py add note "worker started" with
 --set started=true and the same job, task, round, run and role. A denial
 during execution remains visible as denial_recorded even after exit.
-For intake set job, phase, role and agent only. For contract lookups add
-task and contract hash and use recall --task. Never reuse a worker's environment.
+For intake set job, phase, role and agent only. A contract lookup
+(recall --task) needs no variable: it records the task, the contract hash and
+the job from STATE.md. Never reuse a worker's environment.
 
 For a read-only worker set COLLAB_MEMORY_LOG to stderr in the child only.
 Have the dispatcher capture the memory command's UTF-8 stderr JSON lines in
@@ -236,7 +249,7 @@ Every dispatched agent runs with the narrowest profile that lets its role do its
 | --- | --- | --- | --- | --- | --- | --- |
 | ORCHESTRATOR | Harness permission system | Harness | Main worktree; task worktrees for commits | Harness | Commits and merges per `WORKTREES.md` | State files |
 | EXECUTOR | `workspace-write` | `never` | Its own task worktree, plus the OS temp folder | Off unless the task enables it | Read-only in practice (see below) | Code, report and events inside its worktree |
-| REVIEWER | `read-only` | `never` | Nothing | Off | Read-only | Final message, saved by the dispatcher to the review path |
+| REVIEWER | `read-only` | `never` | Nothing. Without a read-only sandbox: its own review file and its event | Off | Read-only | Final message, saved by the dispatcher to the review path. Without a read-only sandbox: the review file |
 | VERIFIER | The orchestrator's own terminal | Harness, per command | Build outputs | Harness | Read-only | `verification/` |
 
 Rules:
@@ -244,6 +257,7 @@ Rules:
 - `danger-full-access`, `--dangerously-bypass-approvals-and-sandbox`, `--approve-for-me`, `--add-dir` (pointing at the main worktree or `.git`) and `codex exec --worktree` are not used. A task that seems to need one goes to the human owner first; never switch silently.
 - Steps that need host privileges the sandbox cannot give (native builds, UI integration tests, anything that writes tool caches outside the worktree) are VERIFIER steps run from the orchestrator's terminal, where the harness permission system sees every command. They are not a reason to lift the executor's sandbox.
 - Writing tests is EXECUTOR work (list the test files under Allowed Files). Running them as evidence is VERIFIER work.
+- A reviewer without a read-only sandbox, such as a subagent of the same session, writes its review file and its `review.ready` event itself, so nobody has to copy its words. Its contract allows nothing else. The orchestrator compares `git status --short` in the control checkout and in the task worktree before and after the run, and the new lines of `events.ndjson`; any other change is a finding about the run, not part of the review.
 - Sandbox and approval are separate settings. The sandbox limits what commands can touch; the approval policy decides what happens when a command needs more. Headless runs use `never`: a denied action fails and is reported instead of waiting for an answer nobody can give.
 - Write restrictions and command network limits do not guarantee read isolation or prevent service requests. Document contract-only protection of secrets and licensed data in the task when relevant. If required isolation is missing, stop and report that gap separately from any platform refusal.
 
@@ -251,7 +265,7 @@ Rules:
 
 Verified on Windows 10 19045 with codex-cli 0.169.0 and the elevated Windows sandbox (2026-11-19). Re-verify after upgrading Codex: flags change between versions (`codex mcp-server` no longer exists in 0.169.0).
 
-Placeholders: `<codex>` is the Codex executable recorded in `ASSIGNMENT.md` (it may not be on PATH; on Windows npm installs it as `%APPDATA%\npm\codex.cmd`). `<repo>` is the main worktree, `<worktree>` the task worktree registered in `WORKTREES.md`, `<run>` the run id `TASK-XXX-R<n>-<role>` (`<role>` is `executor` or `reviewer`; a second or later attempt of the same round after an interruption or retry adds `-a<k>`, for example `TASK-002-R1-executor-a2`), `<model>` and `<effort>` come from `MODELS.md`. All paths are absolute.
+Placeholders: `<codex>` is the Codex executable recorded in `ASSIGNMENT.md` (on Windows, resolve `codex.cmd` with `Get-Command codex.cmd` or look under the directory returned by `npm prefix -g`; for a copy inside a VS Code extension see [Availability Checks](#availability-checks). Check `--version` before dispatch). `<repo>` is the main worktree, `<worktree>` the task worktree registered in `WORKTREES.md`, `<run>` the run id `TASK-XXX-R<n>-<role>` (`<role>` is `executor` or `reviewer`; a second or later attempt of the same round after an interruption or retry adds `-a<k>`, for example `TASK-002-R1-executor-a2`), `<model>` and `<effort>` come from `MODELS.md`. All paths are absolute.
 
 Use the examples only when all substituted paths are safe to disclose and
 the actual prompts, attachments and log contents fit the reviewed scope.
@@ -262,10 +276,11 @@ Common arguments for every role:
 
 ```text
 --ignore-user-config --disable plugins --disable apps
--m <model> -c 'model_reasoning_effort="<effort>"' -c 'windows.sandbox="elevated"'
+-m <model> <effort argument> -c 'windows.sandbox="elevated"'
 -c 'approval_policy="never"' -C '<worktree>' --json
 ```
 
+- `<effort argument>` is `--effort <effort>` when `<codex> exec --help` lists `--effort` (0.180.0-alpha.5.1 does). Otherwise it is `-c 'model_reasoning_effort="<effort>"'` (0.178.0 knows only this form). Newer versions warn that the `-c` form is deprecated.
 - `--ignore-user-config` keeps the user's personal Codex config (MCP servers, extra writable roots, personal defaults) out of dispatched runs, so every run is reproducible from this file. Model, effort and the Windows sandbox mode must therefore be given explicitly.
 - Without the user config Codex falls back to default plugins and app connectors (for example skill packs, GitHub and remote-desktop connectors). `--disable plugins --disable apps` removes them; other feature flags showed no further effect in 0.169.0.
 - Skills installed directly under `~/.codex/skills/` are still offered to the agent and cannot be switched off from the command line. The executor contract limits the agent to the skills listed in its task file.
@@ -315,6 +330,7 @@ Observed sandbox behavior:
 | Run stopped with `taskkill /T /F` | Partial file changes stay in the worktree; the `-o` file stays empty |
 | `node --test` in either mode | Works |
 | Sandbox account | `CodexSandboxOffline` (no network) |
+| Connect to 127.0.0.1 (codex-cli 0.180.0-alpha.5.1, 2026-12-25) | Denied (`WinError 10013`), also when opening the port worked: tests that use a local port and browser checks are host-only VERIFIER steps |
 
 Windows sandbox notes:
 
@@ -400,7 +416,7 @@ Which model and effort level to use is decided by `MODELS.md`. This section reco
 | Tool | Model selection | Thinking effort mapping |
 | --- | --- | --- |
 | Claude Code | TBD | TBD |
-| Codex CLI | `codex exec -m <model> ...` with the role arguments in "Codex CLI Binding" | `-c 'model_reasoning_effort="<value>"'`: `NONE` → `minimal`, `LOW` → `low`, `MEDIUM` → `medium`, `HIGH` → `high`. |
+| Codex CLI | `codex exec -m <model> ...` with the role arguments in "Codex CLI Binding" | The effort argument of "Codex CLI Binding" with the value: `NONE` → `minimal`, `LOW` → `low`, `MEDIUM` → `medium`, `HIGH` → `high`. |
 | Gemini CLI | `gemini -m <model> -p "<bootstrap>"` | Usually model choice only. |
 | Ollama adapter | Adapter argument, e.g. `[adapter command] TASK-XXX <model>` | Usually `NONE`. |
 
@@ -447,9 +463,10 @@ In the retained job checkout with dispatch environment set run
 python scripts/collab/contract_check.py TASK-### --memory VERIFIER
 (substitute the actual role). Compare triggers, scope, roles, layers and
 versions with the last snapshot and retain the reviewed output privately.
-Resolve missing queries, conflicts and unknown source coverage manually.
-Use --enforce for required rules after reviewing warnings. Dispatch exactly
-the returned ids and have the worker show those IDs in batches if needed.
+The common preflight runs this check with --enforce and refuses the dispatch
+while `reasons` is not empty (memory/README.md "Reasons of the contract check").
+Dispatch exactly the returned ids and have the worker show those IDs in
+batches if needed.
 Then repeat with --reads --enforce before relying on the work. Capture
 read-only evidence first. Investigate missing files, permissions, old tools
 and missing logs separately. Never count unknown delivery as success.

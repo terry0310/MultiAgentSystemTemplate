@@ -258,6 +258,9 @@ class ShellIntegrationTests(unittest.TestCase):
         row = f"| TASK-001 | t | agent/TASK-001 | {wt.as_posix()} |\n"
         (self.main / ".ai-collab" / "WORKTREES.md").write_text("| Task | Title | Branch | Path |\n|---|---|---|---|\n" + row, encoding="utf-8")
         out = self.main / ".ai-collab" / "logs" / f"TASK-001-R1-{role}{attempt}.last.md"
+        lookup = subprocess.run([sys.executable, "-B", "scripts/collab/memory.py", "recall", "--task", "TASK-001"],
+                                cwd=self.main, env=self.env, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(lookup.returncode, 0, lookup.stderr)
         return self.bash(self.main, "scripts/codex-preflight.sh", "TASK-001", role, str(wt), str(out))
 
     def test_preflight_rechecks_coordinator_evidence_before_retry_and_resume(self):
@@ -283,7 +286,7 @@ class ShellIntegrationTests(unittest.TestCase):
             self.assertIn("source_obsolete", output)
             self.assertNotIn("approval_template:", output)
             self.assertNotIn("codex-preflight: OK", output)
-        self.assertEqual(list((ac / "logs").iterdir()), [])
+        self.assertEqual([p.name for p in (ac / "logs").iterdir()], ["memory-usage.ndjson"])
 
     def test_preflight_fails_when_checker_is_missing(self):
         wt = add_wt(self.main, self.td / "proj.worktrees" / "TASK-001", "agent/TASK-001")
@@ -323,6 +326,28 @@ class ShellIntegrationTests(unittest.TestCase):
         shutil.copy(self.main / ".ai-collab" / "STATE.md", plain / ".ai-collab" / "STATE.md")
         rc, out = self.bash(self.main, "scripts/collab-lint.sh", str(plain))
         self.assertEqual(rc, 0, out)
+
+    def test_lint_reads_the_event_log_without_node(self):
+        stub = self.td / "stub"
+        stub.mkdir()
+        (stub / "node").write_bytes(b"#!/bin/sh\nexit 127\n")
+        (stub / "node").chmod(0o755)
+        self.env["PATH"] = str(stub) + os.pathsep + self.env["PATH"]
+        events = self.main / ".ai-collab" / "events.ndjson"
+        good = events.read_text(encoding="utf-8")
+        # A line separator inside a text is not the end of a line of the log.
+        extra = '{"ts":"t","type":"note","actor":"A","summary":"one\u2028two"}\r\n\r\n'
+        events.write_bytes(("\ufeff" + good + extra).encode("utf-8"))
+        rc, out = self.bash(self.main, "scripts/collab-lint.sh")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("collab-lint: clean.", out)
+        events.write_text(good + '{"ts":"t","type":"note","actor":"A"}\nnot json\n5\n{"value":NaN}\n', encoding="utf-8")
+        rc, out = self.bash(self.main, "scripts/collab-lint.sh")
+        self.assertEqual(rc, 1, out)
+        self.assertIn('ERROR: events.ndjson line 3: missing field "summary"', out)
+        for line in (4, 5, 6):
+            self.assertIn(f"ERROR: events.ndjson line {line}: not a JSON object", out)
+        self.assertIn("collab-lint: 4 error(s).", out)
 
 
 if __name__ == "__main__":

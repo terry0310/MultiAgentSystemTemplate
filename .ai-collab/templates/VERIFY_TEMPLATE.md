@@ -20,6 +20,14 @@ VERIFIER
 
 [path]
 
+## Tested Commit
+
+[full commit hash; after a merge, as printed by `merge_check.py after`]
+
+## Tasks Covered
+
+[every task this run covers, for example TASK-001, TASK-002]
+
 ## Verification Status
 
 PASS / FAIL / PARTIAL / BLOCKED / NOT RUN

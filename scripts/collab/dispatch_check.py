@@ -3,8 +3,10 @@
 Run the trusted copy from the control checkout with TASK-001 --role EXECUTOR
 [--source DIR] [--target DIR] [--id ID ...] [--json]. Omit the target for
 same-checkout dispatch. With --preflight, a coordinator-only target gap
-can proceed to local review. Successful preflight includes a local approval
-template. Complete it only after reviewing scope, before the actual request.
+can proceed to local review, and the memory assignment of an executor,
+reviewer or verifier must pass contract_check.py --memory ROLE --enforce.
+Successful preflight includes a local approval template. Complete it only
+after reviewing scope, before the actual request.
 Exit 0: review scope or check other evidence,
 1: investigate evidence, 2: invalid request or failed inspection.
 """
@@ -24,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _collab as C
 import memory
 import worktree_location
-from contract_check import allowed_entries, memory_ids
+from contract_check import allowed_entries, check_memory, memory_ids
 
 TRIGGER = "agent-dispatch"
 OWNER = "ORCHESTRATOR"
@@ -65,14 +67,19 @@ def inspect_checkout(root, paths, project_id):
     ids = set(plan["required"]) | set(plan["classify"]) | set(plan["scope_review"])
     # rule_plan drops invalid rules, superseded rows and duplicate IDs.
     # Inspect their links before trusting the effective selection.
+    # A retired rule in the archive folder is history; a link that leads to it is still followed.
     for e in entries:
-        if (e.get("enforcement") == "required" and TRIGGER in e["triggers"]
+        if (e.get("enforcement") == "required" and TRIGGER in e["triggers"] and not e.get("archived")
                 and e["status"] != "unverified"
                 and (not e["roles"] or OWNER in map(str.upper, e["roles"]))
                 and (not e["paths"] or any(memory.rule_scope(p, g) is not False
                                            for p in paths for g in e["paths"]))):
             ids.add(e["id"])
     return states, entries, ids, plan
+
+
+# What a worker acts on. The rest of an entry (dates, evidence, source, tags) can differ without another rule.
+RULE_FIELDS = ("title", "summary", "body", "status", "enforcement", "roles", "paths", "triggers")
 
 
 def resolve_entry(entries, eid):
@@ -113,6 +120,8 @@ def resolve_entry(entries, eid):
             seen.add(eid)
             eid = new
             continue
+        if e.get("archived"):
+            return e, "archived"
         if e["status"] in ("obsolete", "unverified"):
             return e, e["status"]
         if e["store"] == "dir" and (memory.check_entry(e) or e["path"].stem != eid):
@@ -219,9 +228,12 @@ def unfinished_log(folder):
     return False
 
 
+PROCESS_LIST_SECONDS = 30  # a busy or slow machine needs more than 10
+
+
 def ps_output(fields):
     return subprocess.run(["ps", "-Aww", "-o", fields], capture_output=True,
-                          check=True, timeout=10, encoding="utf-8").stdout.splitlines()
+                          check=True, timeout=PROCESS_LIST_SECONDS, encoding="utf-8").stdout.splitlines()
 
 
 def agent_name(name):
@@ -285,7 +297,7 @@ def process_list():
                "Get-CimInstance Win32_Process | ForEach-Object { "
                "ConvertTo-Json -Compress -InputObject @($_.ProcessId,$_.ParentProcessId,"
                "$_.Name,$_.CommandLine,$_.CreationDate.Ticks) }"]
-    output = subprocess.run(command, capture_output=True, check=True, timeout=10,
+    output = subprocess.run(command, capture_output=True, check=True, timeout=PROCESS_LIST_SECONDS,
                             encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW).stdout
     for line in output.splitlines():
         row = json.loads(line)
@@ -402,7 +414,8 @@ def check_worktree(source, target, task, role, contract, result=None):
     for _, path in starts:
         path = path.strip().strip("`").strip() if isinstance(path, str) else ""
         try:
-            if path and "\ufffd" not in path and resolve(path) != target:
+            # Some Python versions resolve a path with a NUL instead of raising.
+            if path and "\ufffd" not in path and "\0" not in path and resolve(path) != target:
                 continue
         except (OSError, RuntimeError, ValueError):
             pass  # An unresolved path cannot rule out the target.
@@ -426,6 +439,16 @@ def check_dispatch(source, target, task, role, ids, preflight=False):
     result = dict(task=task, role=role, trigger=TRIGGER, entries=[], conflicts=[], project_match=None)
 
     def finish(code, outcome, action="resolve_evidence"):
+        if preflight and not code and role in memory.CONTRACT_READERS:
+            # Last, so that every other refusal keeps its own result. IDs stay in contract_check's output.
+            reasons = check_memory(source, contract, argparse.Namespace(task=task, memory=role, reads=False))["reasons"]
+            if reasons:
+                result["reasons"] = reasons
+                lookup = reasons == ["missing_query"]
+                result["command"] = "python scripts/collab/" + (
+                    f"memory.py recall --task {task}" if lookup else f"contract_check.py {task} --memory {role}")
+                return 1, dict(result, result="contract_memory",
+                               next="recall_task" if lookup else "review_contract_memory")
         return code, dict(result, result=outcome, next=action)
 
     common = common_dir(source)
@@ -506,6 +529,26 @@ def check_dispatch(source, target, task, role, ids, preflight=False):
 
     if any(memory.find(entries, eid) and not memory.find(others, eid) for eid in assigned_ids):
         return finish(1, "target_gap")
+    # The worker reads its list in its own checkout: each entry must apply there, and a required rule must say the
+    # same. Another date or evidence, or another text of a hint, is only reported.
+    gap = different = False
+    for eid in assigned_ids if target != source else ():
+        a, b = memory.find(entries, eid), memory.find(others, eid)
+        if not a or not memory.active(a):
+            continue  # refused below, by the check of the list itself
+        inactive = not memory.active(b)
+        if not inactive and memory.item(eid, a)["version"] == memory.item(eid, b)["version"]:
+            continue
+        if not inactive and not (a.get("enforcement") == "required" and a["status"] == "validated"
+                                 and any(a.get(k) != b.get(k) for k in RULE_FIELDS)):
+            result.setdefault("listed_differences", []).append(memory.safe_id(eid))
+        else:
+            gap, different = gap or inactive, True
+            if eid not in {r["id"] for r in result["entries"]}:
+                result["entries"].append(dict(compare_entries(entries, others, eid),
+                                              comparison="target_not_active" if inactive else "different"))
+    if different:
+        return finish(1, "target_gap" if gap else "discrepancy")
     differences = {r["comparison"] for r in result["entries"]} - {"same"}
     if differences == {"target_missing"}:
         if preflight:
@@ -561,6 +604,11 @@ def main(argv=None):
             print("user_layer:", result["user_layer"])
         if result["next"] == "create_project_memory":
             print("python scripts/collab/memory.py location --create")
+        if "listed_differences" in result:
+            print("differs in the worker's checkout, not refused for that:", ", ".join(result["listed_differences"]))
+        if "reasons" in result:
+            print("reasons:", ", ".join(result["reasons"]))
+            print(result["command"])
         for side in ("event_log", "source_git", "target_git", "sources", "target_sources"):
             if side in result:
                 print(side, result[side])

@@ -176,12 +176,35 @@ What happens, why, what to do, when it does not apply.
 | Validate, update | `memory.py verify <id> --evidence ..`, `memory.py update <id> --if-sha <sha>` | `--if-sha` refuses to write over a version you did not read |
 | Supersede | `memory.py supersede <old> --by <new>` | use two distinct active, writable entries in the same layer |
 | Archive | `memory.py archive <id> --reason ..` | never delete an entry that was ever cited |
+| Move to history (optional) | move the file to `archive/` next to the entries | only an entry that is already `obsolete` or `superseded` |
 
 `show` prefers active entries. Use `--layer project` or `--layer user` to select
 an entry when IDs overlap. This is required for ambiguous `update`, `verify`,
 `archive` and `supersede` commands, including archived matches. The layer
 applies to both ends of a replacement. Both files are locked during the
 change. A failed second write triggers restoration of the original entry.
+
+### The archive folder
+
+`archive/` sits next to the entries of the project layer and of the user layer.
+Moving a file there keeps old references readable and the folder short.
+
+- `recall`, `index`, `search`, the user index and the rule checks leave it out,
+  whatever the file's status says. `index --all` and `search --all` list it as
+  `ARCHIVED`.
+- `memory.py show <id>` prints `ARCHIVED`, the status and the replacement before
+  the old text. An `M-###` that the entry replaced opens it too.
+- A contract must not list an archived ID (`listed_not_active`). Replacement
+  links that lead through the archive stay valid for `lint` and for the
+  dispatch check.
+- Archived entries are not changed, `add` refuses their IDs and an import skips them. To use one
+  again, move the file back or write a new entry.
+- `lint` reports an archived file whose status is still active, and an ID that
+  exists twice in one layer.
+
+With the location `repo`, move the file with `git mv` and commit it. No command
+moves files. The folder hides history from lookups; it protects nothing from
+being read.
 
 Changing content, source, type, scope or enforcement without new evidence,
 a new enforcing asset or a new human source clears previous validation and
@@ -248,10 +271,11 @@ role. Keep coordinator lookups out of the worker's run environment and log.
 
    Use `EXECUTOR`, `REVIEWER`, `VERIFIER` or `SCRIBE`. Omit `--target` only
    when using the control checkout itself. Additional known references can
-   be checked with `--id`. Review the worker's assignment separately.
-   For executor, reviewer and verifier use `contract_check.py <task> --memory <role> --enforce`
-   before launch and add `--reads` before relying on results. Never use
-   the coordinator's lookups as evidence that a worker read its rules.
+   be checked with `--id`. For executor, reviewer and verifier it also runs
+   `contract_check.py <task> --memory <role> --enforce`, so the worker's list
+   needs no second command before launch. Run that command with `--reads`
+   added before relying on results. Never use the coordinator's lookups as
+   evidence that a worker read its rules.
 3. Interpret the result together with the exit status before proceeding.
 
 | Exit or result | Coordinator action |
@@ -259,6 +283,7 @@ role. Keep coordinator lookups out of the worker's run environment and log.
 | 0, `consistent` | Compare the effective source, version and actual grant with this transfer. |
 | 0, `no_matching_entry` | Check current decisions and direct instructions. An empty match grants nothing. |
 | 0, `target_gap` | Only validated, required coordinator-only rules are missing there. Verify the source and its latest limits locally. Leave the target untouched. |
+| 1, `contract_memory` | The worker's memory list is not ready. Look up `reasons` in [the table below](#reasons-of-the-contract-check), correct the cause and repeat. |
 | Nonzero | Stop the affected operation. Check source availability, identity, assignment, replacement links and differences. Correct the cause and repeat before launch. |
 
 On `user_layer: not_set_up`, tell the owner once per job that no user layer is
@@ -266,8 +291,11 @@ in use. A lost folder looks the same as one never set up. This alone allows
 dispatch, but a missing entry listed under Shared or for the recipient stops it.
 
 `target_gap` with a nonzero exit also covers such a listed entry that the control
-checkout holds and the target lacks. Bring the entry file into the task branch
-and repeat the check.
+checkout holds and the target lacks, archived or replaced (`target_not_active`).
+`discrepancy` also covers a listed required rule whose content differs there. The
+worker reads the target's copy: bring the current entry file into the task branch
+and repeat the check. Another date or evidence, or another text of a hint, does
+not stop the dispatch: `listed_differences` names those entries.
 
 On `next: create_project_memory`, ask the owner whether this project had entries
 on this machine. Never create the folder without an answer. If it had entries,
@@ -275,6 +303,28 @@ restore the folder first. If it had none, run
 `python scripts/collab/memory.py location --create` in the affected checkout.
 Repeat the check after restoration or creation. When `COLLAB_PROJECT_MEMORY`
 names a missing folder, `next` stays `resolve_evidence`. Check the setting first.
+
+### Reasons of the contract check
+
+| Reason | What to do |
+| --- | --- |
+| `missing_query` | Run `memory.py recall --task <task>` in the control checkout, read the hits, update the contract if one applies, and look it up again after an edit. |
+| `required_not_listed` | A required rule for this role and trigger is not under `Relevant Memory`. `contract_check.py <task> --memory <role>` names it under `unassigned`. |
+| `listed_not_active` | A listed ID does not exist, is archived or was replaced (`unavailable`). `memory.py show <id>` says which. List the entry that applies now, or remove the ID. |
+| `source_unavailable` | A memory layer could not be read. See `sources`. A user layer that was never set up does not count. |
+| `rule_conflict` | Two required rules conflict. Resolve them first. |
+| `required_not_read`, `dispatch_changed`, `no_dispatch_record` | With `--reads` only: a required entry was not read in this run, changed after the dispatch list was recorded, or IDs are listed and `memory.py dispatch` was never run for this run. |
+
+A lookup counts for one job, one task and one contract text. `recall --task`
+records all three: the job from `COLLAB_JOB` or `Current Job` in `STATE.md`,
+the text as a hash. Any edit of the contract needs a new lookup, a changed
+`Status` included, so run the `--reads` check before you change the status.
+
+Known limit: a retry, another round or another role may use the same lookup.
+Required rules are compared with the memory as it is now, so a new required
+rule still stops the dispatch. A new **optional** entry does not: look the
+task up again when the memory gained entries since. The check also knows only
+the obligations whose trigger the contract names.
 
 If the checker is unavailable or the CLI is old, distinguish unsupported
 commands, disabled stores and unreadable sources from an empty search.

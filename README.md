@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-![framework](https://img.shields.io/badge/framework-1.4.0-blue)
+![framework](https://img.shields.io/badge/framework-1.5.0-blue)
 ![python](https://img.shields.io/badge/python-3.8%2B%20stdlib-informational)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Codex%20%7C%20Gemini%20CLI%20%7C%20Ollama-lightgrey)
 
@@ -161,6 +161,7 @@ All scripts are in `scripts/collab/` (Python 3.8+, standard library):
 | `context_guard.py` | Context-size hook for Claude Code, Codex and Gemini CLI; `--check` without a hook. |
 | `event.py` | Append and check events in `events.ndjson`. |
 | `contract_check.py` | Scope pre-check: files that name a contract's allowed files but are not allowed. |
+| `merge_check.py` | Before a merge: job state, other tasks' files or other jobs' events on a task branch. After it: whether the tested checkout contains every task. |
 | `memory.py` | Shared memory: recall, add, update and check entries of the person's layer and the project's; search framework lessons (`LESSONS.md`) and decision ledgers. |
 | `summarize.py` | Run a noisy command, keep the full log in a file, print only a faithful summary. |
 | `metrics.py`, `attribution.py`, `detect.py` | Observe the process and draft proposals. |

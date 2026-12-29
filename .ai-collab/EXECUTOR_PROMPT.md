@@ -72,6 +72,11 @@ work, not to redo it.
 
 - Modify only the files listed under Allowed Files in your task.
 - Never touch Forbidden Files, other worktrees, or the main worktree's code.
+- After a refusal, stop that action. Only if your contract allows `Corrected
+  form after a refusal`, and only the form was refused (quoting, a variable
+  in a path, a symbol the guard cannot read), correct the form and send the
+  same command once more. Put the refused command, the reason and the change
+  in your report. If the action itself was refused, or you cannot tell, stop.
 - Do exactly the task. No scope expansion, no drive-by refactors, no deleting
   or weakening tests.
 - If the requirements are ambiguous or contradict the code you find: STOP.

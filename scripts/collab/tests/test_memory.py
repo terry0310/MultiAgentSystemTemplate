@@ -5,6 +5,7 @@ All data here is synthetic and built inside temporary folders; the person's own 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -351,7 +352,7 @@ class AssignmentTests(Project):
         with mock.patch.object(contract_check.C, "repo_root", return_value=self.root), \
                 mock.patch.dict(os.environ, COLLAB_JOB="job", COLLAB_ROLE="VERIFIER", COLLAB_ROUND="1",
                                 COLLAB_RUN="verify", COLLAB_TASK="TASK-110",
-                                COLLAB_CONTRACT=contract_check.hashlib.sha256(task.read_bytes()).hexdigest().upper(),
+                                COLLAB_CONTRACT=hashlib.sha256(task.read_bytes()).hexdigest().upper(),
                                 COLLAB_MEMORY_LOG=str(self.root / ".ai-collab/logs/memory-usage.ndjson")), \
                 contextlib.redirect_stdout(io.StringIO()):
             args = ["TASK-110", "--memory", "VERIFIER", "--reads"]
@@ -380,6 +381,7 @@ class AssignmentTests(Project):
                 diff = cc.check_memory(self.root, task, args)
                 self.assertEqual("required EXECUTOR" in out, expected == "required")
                 self.assertEqual("real-db" in diff["required"], expected == "required")
+                self.assertEqual(diff["reasons"], ["required_not_listed"] if expected == "required" else [])
                 self.assertEqual(diff["would_block"], expected == "required")
                 self.assertEqual("Review scope manually: real-db" in out, expected == "review")
                 self.assertEqual("real-db" in diff["scope_review"], expected == "review")
@@ -403,14 +405,44 @@ class AssignmentTests(Project):
         task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Relevant Memory\n- None\n")
         args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
         self.rule()
+        run(self.root, "recall", "--task", task.stem)
         with mock.patch.object(memory, "user_dir", side_effect=PermissionError):
             result = cc.check_memory(self.root, task, args)
             self.assertTrue(result["would_block"])
             self.assertEqual(result["unassigned"], ["real-db"])
             self.assertEqual(result["sources"]["user"], "permission")
             self.assertEqual(result["coverage"], "partial")
-            args.memory = "REVIEWER"
-            self.assertFalse(cc.check_memory(self.root, task, args)["would_block"])
+            args.memory = "REVIEWER"  # nothing required is known, but an unread layer could hold such a rule
+            self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], ["source_unavailable"])
+        # A user layer nobody set up is no gap; one that is named and missing is.
+        with mock.patch.dict(os.environ, COLLAB_HOME=str(self.root / "home")):
+            del os.environ["COLLAB_USER_MEMORY"]
+            result = cc.check_memory(self.root, task, args)
+            self.assertEqual((result["sources"]["user"], result["reasons"]), ("missing", []))
+            os.environ["COLLAB_USER_MEMORY"] = str(self.root / "typo")
+            self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], ["source_unavailable"])
+
+    def test_task_recall_records_job_and_contract(self):
+        import contract_check as cc
+
+        tasks, log = self.root / ".ai-collab/tasks", self.root / ".ai-collab/logs/memory-usage.ndjson"
+        task = tasks / "TASK-120.md"
+        task.write_text("## Objective\n\nWork.\n")
+        (tasks / "TASK-120-notes.md").write_text("not the contract\n")
+        state = self.root / ".ai-collab/STATE.md"
+        want = hashlib.sha256(task.read_bytes()).hexdigest().upper()
+        for text, job in [("# STATE\n\n## Current Job\n\nJOB-7 - title\n\n## Current Phase\n\nX\n", "JOB-7"),
+                          ("## Current Job\n\nNO ACTIVE JOB\n", ""), ("## Current Job\n\n## Next\n\nJOB-8\n", "")]:
+            state.write_text(text, encoding="utf-8")
+            run(self.root, "recall", "--task", "TASK-120")
+            row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+            self.assertEqual((row["job"], row["task"], row["contract"]), (job, "TASK-120", want))
+        with mock.patch.dict(os.environ, COLLAB_JOB="mine", COLLAB_CONTRACT="ABC"):
+            run(self.root, "recall", "--task", "TASK-120")
+        row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual((row["job"], row["contract"]), ("mine", want))  # the text that was read, not a value left in the shell
+        run(self.root, "recall", "words")
+        self.assertEqual(json.loads(log.read_text(encoding="utf-8").splitlines()[-1])["contract"], "")
 
     def test_round2_matrix(self):
         import contract_check as cc
@@ -439,7 +471,7 @@ class AssignmentTests(Project):
                         task.write_text("## Memory Triggers\n- persist-reopen: AC2\n## Relevant Memory\n"
                                         "- Executor: real-db\n- Verifier: real-db\n")
                     os.environ.update(COLLAB_ROLE=role, COLLAB_TASK=task.stem, COLLAB_RUN=number + role,
-                                      COLLAB_CONTRACT=cc.hashlib.sha256(task.read_bytes()).hexdigest().upper())
+                                      COLLAB_CONTRACT=hashlib.sha256(task.read_bytes()).hexdigest().upper())
                     triggers = ["--trigger", "persist-reopen"] if applies else []
                     out = run(self.root, "recall", "--task", task.stem, *triggers)[1]
                     self.assertEqual(out.count("- real-db "), int(applies))
@@ -456,6 +488,123 @@ class AssignmentTests(Project):
                         self.assertFalse(cc.check_memory(self.root, task, args)["would_block"])
                         passed += 1
         self.assertEqual(passed, 6)
+
+
+class ArchiveTests(Project):
+    """Entries moved to `archive/` next to the active ones: history, found by ID, never advice."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = self.root / ".ai-collab/memory"
+        for eid, words in (("new-way", "Compile with the ninja generator"), ("old-way", "Launch the legacy batch script"),
+                           ("gone-tip", "Restart the print spooler service")):
+            self.assertEqual(add(self.root, eid, title=words, summary=words + " every single time", body=words + ".",
+                                 tags="build")[0], 0)
+        self.assertEqual(run(self.root, "supersede", "old-way", "--by", "new-way")[0], 0)
+        self.assertEqual(run(self.root, "archive", "gone-tip", "--reason", "printer removed")[0], 0)
+        for eid in ("old-way", "gone-tip"):
+            self.move(eid)
+
+    def move(self, eid, folder=None):
+        folder = folder or self.folder
+        (folder / "archive").mkdir(exist_ok=True)
+        (folder / f"{eid}.md").replace(folder / "archive" / f"{eid}.md")
+
+    def test_lookups_leave_archived_entries_out(self):
+        for args in (["recall", "build", "legacy", "spooler"], ["recall", "--tags", "build"], ["index"], ["list"],
+                     ["search", "legacy"], ["search", "spooler"]):
+            with self.subTest(args=args):
+                out = run(self.root, *args)[1]
+                self.assertNotIn("old-way", out)
+                self.assertNotIn("gone-tip", out)
+        self.assertIn("new-way", run(self.root, "recall", "build")[1])
+        for args in (["index", "--all"], ["search", "way", "--all"]):
+            self.assertIn("old-way", run(self.root, *args)[1])
+        self.assertRegex(run(self.root, "index", "--all")[1], r"gone-tip \[[^]]*ARCHIVED")
+        out = run(self.root, "search", "way", "--all")[1]
+        self.assertIn("### old-way Launch the legacy batch script (ARCHIVED: superseded; use new-way instead)\n", out)
+        self.assertIn("### new-way Compile with the ninja generator\n", out)
+
+    def test_show_gives_the_text_the_state_and_the_replacement(self):
+        rc, out = run(self.root, "show", "old-way")
+        self.assertEqual(rc, 0)
+        self.assertIn("archive/old-way.md", out)
+        self.assertIn("Launch the legacy batch script.", out)
+        self.assertLess(out.index("ARCHIVED: old-way is superseded; use new-way instead"), out.index("Launch the legacy batch"))
+        self.assertIn("ARCHIVED: gone-tip is obsolete", run(self.root, "show", "gone-tip")[1])
+
+    def test_old_lesson_id_opens_the_archived_entry(self):
+        p = self.folder / "archive/old-way.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("status: superseded", "status: superseded\nsupersedes: M-008"), encoding="utf-8")
+        self.assertIn("### old-way", run(self.root, "show", "M-008")[1])
+
+    def test_archived_entries_cannot_be_changed_or_shadowed(self):
+        path = self.folder / "archive/old-way.md"
+        before = path.read_bytes()
+        for args in (["update", "old-way", "--title", "Changed"], ["verify", "old-way", "--evidence", "x"],
+                     ["archive", "old-way", "--reason", "again"], ["supersede", "old-way", "--by", "new-way"],
+                     ["supersede", "new-way", "--by", "gone-tip"]):
+            with self.subTest(args=args):
+                rc, out = run(self.root, *args)
+                self.assertEqual(rc, 1)
+                self.assertIn("archived", out)
+        rc, out = add(self.root, "old-way", title="Another topic", summary="Something else entirely")
+        self.assertEqual(rc, 1)
+        self.assertIn("archived", out)
+        self.assertFalse((self.folder / "old-way.md").exists())
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_lint(self):
+        rc, out = run(self.root, "lint")
+        self.assertEqual(rc, 0, out)
+        path = self.folder / "archive/gone-tip.md"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("status: obsolete", "status: unverified"), encoding="utf-8")
+        rc, out = run(self.root, "lint")
+        self.assertEqual(rc, 1)
+        self.assertIn("gone-tip (project): is in archive/ but its status is unverified", out)
+        self.assertNotIn("gone-tip", run(self.root, "recall", "spooler")[1])  # the folder decides, not the status
+        path.write_text(text, encoding="utf-8")
+        (self.folder / "gone-tip.md").write_text(text, encoding="utf-8")
+        rc, out = run(self.root, "lint")
+        self.assertEqual(rc, 1)
+        self.assertIn("gone-tip (project): 2 files have this id", out)
+
+    def test_required_rule_in_the_archive_binds_nobody(self):
+        import contract_check as cc
+        from types import SimpleNamespace
+
+        add(self.root, "disk-check", title="Look at free space", summary="Look at the free space before upgrading", status="validated",
+            source="human", roles="EXECUTOR", triggers="upgrade", enforcement="required")
+        task = self.root / ".ai-collab/tasks/TASK-130.md"
+        args = SimpleNamespace(task=task.stem, memory="EXECUTOR", reads=False)
+        head = "## Memory Triggers\n- upgrade: AC1\n## Relevant Memory\n- Executor: "
+        task.write_text(head + "None\n")
+        run(self.root, "recall", "--task", task.stem)
+        self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], ["required_not_listed"])
+        self.move("disk-check")  # still marked validated
+        self.assertEqual(cc.check_memory(self.root, task, args)["reasons"], [])
+        task.write_text(head + "disk-check, old-way, new-way\n")
+        self.assertNotIn("disk-check", run(self.root, "recall", "--task", task.stem)[1])
+        diff = cc.check_memory(self.root, task, args)
+        self.assertEqual((diff["reasons"], diff["unavailable"]), (["listed_not_active"], ["disk-check", "old-way"]))
+
+    def test_user_layer_and_sources(self):
+        user = self.root.parent / "user"
+        with mock.patch.dict(os.environ, COLLAB_USER_MEMORY=str(user)):
+            add(self.root, "my-habit", layer="user", type="user", title="Answer briefly", summary="Keep every answer short", source="human")
+            run(self.root, "archive", "my-habit", "--reason", "changed")
+            self.move("my-habit", user)
+            self.assertEqual(memory.sources(self.root)["user"], "empty")  # nothing here can be recalled
+            self.assertIn("ARCHIVED: my-habit", run(self.root, "show", "my-habit")[1])
+            self.assertEqual(run(self.root, "index", "--write-user-index")[0], 0)
+            self.assertNotIn("my-habit", (user / "INDEX.md").read_text(encoding="utf-8"))
+            rc, out = run(self.root, "lint")
+            self.assertEqual(rc, 0, out)
+
+    def test_entry_files_left_behind_are_counted_with_the_archive(self):
+        with mock.patch.dict(os.environ, COLLAB_PROJECT_MEMORY=str(self.root.parent / "elsewhere")):
+            self.assertIn("3 entry file(s)", run(self.root, "lint")[1])
 
 
 class SourceTests(Project):
@@ -884,12 +1033,14 @@ class EvidenceTests(Project):
     def test_query_versions_before_launch(self):
         task = self.worker / ".ai-collab/tasks/TASK-001.md"
         task.parent.mkdir()
-        task.write_text("# sqlite", encoding="utf8")
         os.environ.update(COLLAB_RUN="", COLLAB_PHASE="planning", COLLAB_ROLE="ORCHESTRATOR")
-        for version in ("v1", "v2"):
-            os.environ["COLLAB_CONTRACT"] = version
+        want = []
+        for text in ("# sqlite", "# sqlite, second version"):
+            task.write_text(text, encoding="utf8")
+            want.append(hashlib.sha256(text.encode()).hexdigest().upper())
             run(self.worker, "recall", "--task", "TASK-001")
-        self.assertEqual([x["contract"] for x in self.stats()["queries"]], ["v1", "v2"])
+        self.assertEqual(len(set(want)), 2)
+        self.assertEqual([x["contract"] for x in self.stats()["queries"]], want)
 
     def test_start_marker_and_incomplete_exit_are_not_queued(self):
         self.events(("first", "agent.dispatched"), ("other", "agent.dispatched"))
@@ -1137,6 +1288,12 @@ class ImportTests(Project):
         self.assertNotIn("New line.", self.entry("ask-detail")["body"])  # reported, not overwritten
         (self.src / "ask-detail.md").write_bytes(before["ask-detail.md"])
         self.assertEqual({p.name: p.read_bytes() for p in self.src.iterdir()}, before)
+        folder = self.root / ".ai-collab" / "memory"
+        self.assertEqual(run(self.root, "archive", "ask-detail", "--reason", "no longer wanted")[0], 0)
+        (folder / "archive").mkdir()
+        (folder / "ask-detail.md").replace(folder / "archive" / "ask-detail.md")
+        self.assertIn("migrated 0", run(self.root, "import-claude", "--plan", str(self.plan), "--apply")[1])
+        self.assertFalse((folder / "ask-detail.md").exists())
 
 
 class LedgerAndFrameworkTests(Project):
@@ -1294,6 +1451,20 @@ class LegacyConversionTests(Project):
         rc, out = run(self.root, "lint")
         self.assertEqual(rc, 0, out)
         self.assertIn("unchanged 2", run(self.root, "import-legacy", "--plan", str(plan), "--apply", "--retire")[1])
+
+    def test_an_archived_entry_is_not_imported_again(self):
+        (self.root / ".ai-collab" / "MEMORY.md").write_text(self.LESSONS, encoding="utf-8")
+        plan = str(Path(self.tmp.name) / "plan.json")
+        self.assertEqual(run(self.root, "import-legacy", "--draft", plan)[0], 0)
+        self.assertEqual(run(self.root, "import-legacy", "--plan", plan, "--apply")[0], 0)
+        self.assertEqual(run(self.root, "archive", "flaky-clock-test", "--reason", "fixed")[0], 0)
+        folder = self.root / ".ai-collab" / "memory"
+        (folder / "archive").mkdir()
+        (folder / "flaky-clock-test.md").replace(folder / "archive" / "flaky-clock-test.md")
+        out = run(self.root, "import-legacy", "--plan", plan, "--apply")[1]
+        self.assertIn("migrated 0, unchanged 2", out)
+        self.assertFalse((folder / "flaky-clock-test.md").exists())
+        self.assertEqual(run(self.root, "lint")[0], 0)
 
 
 def git(root, *argv):

@@ -131,10 +131,11 @@ For design and interaction work the human can authorize the [UI workflow](UI-POL
 
 ### 4. Verification
 
-- Verifier runs objective checks from the executor worktree or from the main worktree after merge, depending on the task.
+- Verifier runs objective checks from the executor worktree, from a throwaway integration checkout when tasks can only be tested together, or after the merge from the worktree of the branch the task was merged into (`WORKTREES.md` "Verifier Responsibilities"). `merge_check.py after` confirms that this checkout contains every task.
 - Verifier writes `verification/TASK-XXX-R<n>-VERIFY.md` (one file per round) from `templates/VERIFY_TEMPLATE.md`.
 - Mark unexecuted optional checks `NOT RUN`. If a required check cannot execute, record `BLOCKED` with the cause. Include relevant evidence for each failure.
 - Append `verification.passed`, `verification.failed`, or another specific verification event.
+- After a failure the task can go back to the executor without a review of this round (`ORCHESTRATOR_PROMPT.md` "Fix Loop").
 
 ### 5. Review
 
@@ -164,7 +165,7 @@ For design and interaction work the human can authorize the [UI workflow](UI-POL
 ### 8. Human Acceptance And Cleanup
 
 - Human owner accepts, rejects, or requests follow-up.
-- Only human owner or orchestrator merges accepted branches.
+- Only human owner or orchestrator merges accepted branches. `merge_check.py before` must pass for each task branch.
 - After merge and final verification, remove completed worktrees and delete merged branches.
 - Update `STATE.md`, `BOARD.md`, `WORKTREES.md`, and final handoff.
 - Append `job.done`, `job.blocked`, or another final job event.
