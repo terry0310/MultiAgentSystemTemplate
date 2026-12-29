@@ -28,7 +28,7 @@ Known limits
 - `claude -p` without `COLLAB_ROLE` is not recognized as a dispatched agent, and an orchestrator run with `codex exec` gets no reminder.
 - Gemini CLI has not been tried. It names no session to its commands, so `--check` takes the newest session of the folder there and says so.
 
-Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `context-limits.json` belongs to the project and keeps its old limits. Set the new ones by hand if you want them. The hook settings do not change.
+Upgrade: run the template's copy of `fwversion.py upgrade` from the project's folder (see 1.3.0). `context-limits.json` belongs to the project and keeps its old limits. Set the new ones by hand if you want them. A project that runs the `collab-checks` workflow needs a HUMAN_OWNER row that names `.ai-collab/improve/budgets.json` in its `.ai-collab/improve/DECISIONS.md`, added in the same change as the upgrade. The hook settings do not change.
 
 Rollback: revert the upgrade commit and remove `.ai-collab/logs/context-guard.json` (not in Git). 1.5.0 cannot read the entry of a session that ran with 1.5.1 and would not remind there.
 
