@@ -1,5 +1,29 @@
 # Framework changelog
 
+## Unreleased
+
+The context guard keeps reminding, and it asks to save the progress instead of ending the session. Requested by the HUMAN_OWNER after past sessions were measured: the soft reminder came once per session, also in a session that was compacted ten times after it; the hard reminder counted shell calls only, so one session grew by 90,000 tokens between two reminders; three recent Claude Code sessions were compacted 14 times, all below 383,000 tokens, so the hard limit of 400,000 was never reached.
+
+Changed
+- `context-limits.json`: Claude Code 200,000 (soft) and 300,000 (hard) tokens, before 250,000 and 400,000. The limits of Codex and Gemini CLI stay.
+- A reminder comes at once above a limit, without waiting for a `collab` commit, and again after every further 50,000 tokens above the soft limit and 20,000 above the hard limit, for as long as the work goes on. A compaction starts both limits again.
+- A reminder asks the orchestrator to save its progress, to go on, and to tell the person in its next report how large the context is and that a new session is possible. Before, it asked to end the session.
+- Above the hard limit the hook also looks whether the progress was saved: `STATE.md` or `CONTEXT.md` committed since the first hard reminder, and nothing in `.ai-collab/` uncommitted (`tmp/` aside). Until then it reminds after every 10 shell calls too. It cannot judge whether the saved text is complete.
+- Without an active job the reminder asks to write conclusions where they belong.
+- `ORCHESTRATOR_PROMPT.md`: what to do at a reminder, and the manual check only in a session without the hook.
+
+Fixed
+- `context_guard.py --check` run inside Claude Code measured the newest Codex session of the same folder. It now finds the session that runs it by the session ID that Claude Code and Codex give to shell commands, says whether the hook runs in that session, and says that the size cannot be told instead of measuring another session.
+- A dispatched agent (a subagent, a run with a worker's `COLLAB_ROLE`, `codex exec`) no longer gets a reminder: it asked for `STATE.md`, which only the orchestrator writes.
+- The guard found no size when the last 400 KB of the transcript held none (a long tool output). It reads further back. It no longer takes the size before a compaction for the current one, and a damaged log file no longer silences it.
+
+Known limits
+- The hook runs after shell commands, so a reminder can come later than the exact size.
+- `claude -p` without `COLLAB_ROLE` is not recognized as a dispatched agent, and an orchestrator run with `codex exec` gets no reminder.
+- Gemini CLI has not been tried. It names no session to its commands, so `--check` takes the newest session of the folder there and says so.
+
+Upgrade: `context-limits.json` belongs to the project and keeps its old limits. Set the new ones by hand if you want them. The hook settings do not change.
+
 ## 1.5.0 (2026-12-29)
 
 Follow-up to 1.4.0 from the use of the shared memory in a pilot project, requested by the HUMAN_OWNER (FD-0013), fixes from a trial of 1.4.0 (FD-0014) and fixes from an independent review (FD-0015). The HUMAN_OWNER releases it by merging the pull request. No protected path changed. No improvement proposal is promoted.

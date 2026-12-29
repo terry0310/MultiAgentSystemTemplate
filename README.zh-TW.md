@@ -19,7 +19,7 @@
 | **角色協定** | Orchestrator、Executor、Reviewer、Verifier、Scribe 各有分立的權限；每個任務都是一份書面合約，在自己的 git worktree 裡執行。 |
 | **不怕中斷的狀態** | `STATE.md`、`CONTEXT.md` 與 `events.ndjson` 在每次階段轉換時 commit；任何 session 都能接手，最多只損失一個步驟。 |
 | **任務分流** | QUICK、Standard、UI、HIGH_RISK 四種分流與派工前檢查（[`WORKFLOW_ROUTING.md`](.ai-collab/WORKFLOW_ROUTING.md)），每份合約確認前還有範圍預檢（`contract_check.py`）。 |
-| **Context guard** | 給 Claude Code、Codex 與 Gemini CLI 用的 hook，在 orchestrator 的 session 太長時提醒交接；門檻可由各專案自訂（[`context-limits.json`](.ai-collab/context-limits.json)）。 |
+| **Context guard** | 給 Claude Code、Codex 與 Gemini CLI 用的 hook，在 orchestrator 的 session 太長時，提醒它存好進度並告訴你可以換新 session；門檻可由各專案自訂（[`context-limits.json`](.ai-collab/context-limits.json)）。 |
 | **自我改善閉環** | 指標、偵測器、改善提案、凍結規格的實驗、驗收關卡，以及由人核准的發布（[`improve/`](.ai-collab/improve/README.md)）。 |
 | **UI 工作流程** | 設計與互動工作的選用授權：`UD-####` 決策帳本、逐一缺陷計算修復次數、定期檢查點，以及選用的 VMware 虛擬機執行器。 |
 | **共用技能與記憶** | 與工具無關的技能放在 [`.ai-collab/skills/`](.ai-collab/skills/README.md)；所有 agent 工具共用同一份記憶：使用者的偏好、專案事實與經驗，一筆一個 Markdown 檔，用 `memory.py recall` 查詢（[`memory/`](.ai-collab/memory/README.md)）。 |
@@ -53,7 +53,7 @@
 - 每個新 session 都從復原程序開始：讀狀態、重播最近的事件、和 `git status` / `git worktree list` 對照——檔案和儲存庫不一致時，以儲存庫為準。
 - Agent 遵守分層閱讀規則，接手的 session 只載入目前步驟需要的檔案。
 
-Session 隨時可能中斷，下一個 session 接手時最多只損失一個步驟。Context guard（`scripts/collab/context_guard.py`）會讀取 session 自己的對話紀錄，在快要用滿模型的 context window 之前提醒 orchestrator 結束 session。
+Session 隨時可能中斷，下一個 session 接手時最多只損失一個步驟。Context guard（`scripts/collab/context_guard.py`）會讀取 session 自己的對話紀錄，在快要用滿模型的 context window 之前，隨著 session 變大持續提醒 orchestrator 存好進度。要不要換新 session 由你決定。
 
 ## 快速開始
 
@@ -104,7 +104,7 @@ Session 隨時可能中斷，下一個 session 接手時最多只損失一個步
 | --- | --- |
 | `init.py` | 從範本設定或升級專案。 |
 | `fwversion.py` | 框架版本、manifest 雜湊、偏移檢查、升級計畫。 |
-| `context_guard.py` | 給 Claude Code、Codex 與 Gemini CLI 的 context 大小 hook；`--check` 可在沒有 hook 時使用。 |
+| `context_guard.py` | 給 Claude Code、Codex 與 Gemini CLI 的 context 大小 hook；`--check` 會顯示目前 session 的大小，以及 hook 是否在這個 session 運作。 |
 | `event.py` | 在 `events.ndjson` 追加並檢查事件。 |
 | `contract_check.py` | 範圍預檢：列出提到合約允許檔案、但本身不在允許範圍內的檔案。 |
 | `merge_check.py` | 合併前：檢查任務分支有沒有帶入 Job 狀態檔、其他任務的檔案或其他 Job 的事件。合併後：確認受測的工作區包含每個任務。 |

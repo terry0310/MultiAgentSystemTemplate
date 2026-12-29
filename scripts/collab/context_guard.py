@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """After-tool hook for Claude Code, Codex and Gemini CLI: tell the orchestrator when its own
-context is large at a phase boundary, so it ends the session (or compacts) instead of
-carrying hundreds of thousands of tokens into every later turn.
+context is large, so that it saves its progress in time and tells the person, who decides
+whether to go on or to start a new session.
 
 Wired in .claude/settings.json (PostToolUse, matcher Bash|PowerShell), .codex/hooks.json
 (PostToolUse, matcher ^Bash$) and .gemini/settings.json (AfterTool, matcher
@@ -13,11 +13,15 @@ the context is, and which tool wrote it:
                gives the model's context window
   Gemini CLI   the `tokens` of the last `gemini` message. Written from the documentation
                only: it has NOT been run with Gemini CLI.
-`context_guard.py --check [--transcript PATH]` prints the same advice without any hook.
-Then:
-  - after a commit whose message contains "collab" (a phase boundary) with context above
-    the soft limit: one reminder;
-  - with context above the hard limit: a reminder at most every 10 tool calls.
+It then reminds for as long as the context stays above a limit, also when the work goes on:
+  - above the soft limit: at once, and again after every further 50,000 tokens;
+  - above the hard limit: at once, and again after every further 20,000 tokens. While the
+    progress is not saved (see `progress_saved`) also after 10 shell calls.
+What counts is the size, so growth caused by other tools is noticed at the next shell call.
+A compaction starts both limits again. A dispatched agent gets no reminder: the text asks for
+STATE.md, which only the coordinator writes.
+`context_guard.py --check [--transcript PATH]` prints the size of the session that runs it and
+whether the hook runs there. It never measures another session instead.
 Limits: .ai-collab/context-limits.json is the file to change. It belongs to the project
 (copied once, never overwritten by an upgrade, not a protected path) and holds a pair per
 agent tool under "tools" (for example "tools": {"codex": {...}}) and, if wanted, a shared
@@ -32,7 +36,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+import time
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in a project worktree (framework trial 1, finding 4)
 from pathlib import Path
@@ -40,31 +46,50 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _collab as C  # noqa: E402
 
-TAIL_BYTES = 400_000
+TAIL_BYTES = (400_000, 4_000_000, 40_000_000)  # read further back only when the shorter tail holds no usage
 LIMITS_FILE = "context-limits.json"  # .ai-collab/context-limits.json: the project's own limits, free to change
 WINDOW_SHARE = {"soft": 0.60, "hard": 0.85}  # only a ceiling for limits the model's window makes unreachable
+STEP = {"soft": 50_000, "hard": 20_000}  # a session that goes on is reminded again after this much more context
+UNSAVED_CALLS = 10  # above the hard limit and not saved: also again after this many shell calls
 
 
 def read_context(transcript: Path):
     """(tokens, tool, window) from the tail of a session transcript; (None, None, None) when it cannot be told."""
     try:
         size = transcript.stat().st_size
-        with open(transcript, "rb") as fh:
-            fh.seek(max(0, size - TAIL_BYTES))
-            chunk = fh.read().decode("utf-8", errors="replace")
     except OSError:
         return None, None, None
+    for tail in TAIL_BYTES:
+        found = read_tail(transcript, size, tail)
+        if found is not None:
+            return found
+        if tail >= size:
+            break
+    return None, None, None
+
+
+def read_tail(transcript: Path, size: int, tail: int):
+    """What `read_context` returns, from the last `tail` bytes; None when they hold no answer."""
+    try:
+        with open(transcript, "rb") as fh:
+            fh.seek(max(0, size - tail))
+            chunk = fh.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
     for line in reversed(chunk.splitlines()):
         codex = '"token_count"' in line
         gemini = not codex and '"tokens"' in line and "gemini" in line
-        if not codex and not gemini and ('"usage"' not in line or '"assistant"' not in line):
+        compacted = '"compactMetadata"' in line or '"compacted"' in line
+        if not codex and not gemini and not compacted and ('"usage"' not in line or '"assistant"' not in line):
             continue
         try:
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(ev, dict):
+        if not isinstance(ev, dict) or ev.get("isSidechain"):  # a subagent's own context
             continue
+        if ev.get("compactMetadata") or ev.get("type") == "compacted":
+            return None, None, None  # every size before this line is history, and none is known after it yet
         if gemini and ev.get("type") == "gemini" and isinstance(ev.get("tokens"), dict):
             return gemini_tokens(ev["tokens"]), "gemini", None
         if codex:
@@ -87,7 +112,7 @@ def read_context(transcript: Path):
                     return gemini_tokens(m["tokens"]), "gemini", None
         except (OSError, ValueError, AttributeError):
             pass
-    return None, None, None
+    return None
 
 
 def gemini_tokens(t: dict) -> int:
@@ -99,10 +124,6 @@ def gemini_tokens(t: dict) -> int:
     if n("total"):
         return max(n("total") - n("output") - n("thoughts"), n("input"))
     return n("input") + (n("cached") if n("cached") > n("input") else 0)
-
-
-def last_context(transcript: Path):
-    return read_context(transcript)[0]
 
 
 def limits(budgets: dict, tool, window=None):
@@ -137,38 +158,86 @@ def session_budgets(root: Path) -> dict:
     return dict(budgets, orchestrator_session=base)
 
 
-def command_text(hook: dict) -> str:
-    """The command a shell tool ran, or the whole input of a tool that wraps its command in something else."""
-    ti = hook.get("tool_input")
-    if isinstance(ti, dict) and isinstance(ti.get("command"), str):
-        return ti["command"]
-    if isinstance(ti, dict) and isinstance(ti.get("command"), list):
-        return " ".join(str(x) for x in ti["command"])
-    return json.dumps(ti, ensure_ascii=False) if ti else ""
+def current_job(root: Path) -> str:
+    """The `Current Job` of STATE.md; "" when there is no active job or no such file."""
+    try:
+        m = re.search(r"^## Current Job[ \t]*\r?\n\s*(\S[^\r\n]*)", C.read_text(C.collab_dir(root) / "STATE.md"), re.M)
+    except OSError:
+        return ""
+    job = m.group(1).strip().strip("`") if m else ""
+    return "" if job.startswith(("NO ACTIVE JOB", "#")) else job
 
 
-def decide(hook: dict, ctx, soft: int, hard: int, state: dict, tool: str = ""):
-    """Return (message or None, new_state). Pure function for tests."""
-    sid = str(hook.get("session_id", "?"))
-    s = dict(state.get(sid, {"calls": 0, "soft_warned_at": None, "hard_last": -100}))
-    s["calls"] += 1
-    cmd = command_text(hook)
-    boundary = "git commit" in cmd and "collab" in cmd
+def progress_saved(root: Path, since: float) -> bool:
+    """True when STATE.md or CONTEXT.md was committed after `since` and .ai-collab/ holds nothing uncommitted.
+
+    This shows that something was saved, not that it is complete: only the coordinator can judge that."""
+    when = C.git(root, "log", "-1", "--format=%ct", "--", f"{C.COLLAB}/STATE.md", f"{C.COLLAB}/CONTEXT.md").strip()
+    # one minute of tolerance: the first reminder often comes with the output of the commit that saved everything
+    if not when.isdigit() or int(when) < since - 60:
+        return False
+    return not C.git(root, "status", "--porcelain", "--", C.COLLAB, f":(exclude){C.COLLAB}/tmp").strip()
+
+
+def advice(ctx: int, level: str, limit: int, tool: str, job: str) -> str:
+    """The reminder. It asks to save and to tell the person; it never asks to stop the work."""
     who = f" for {tool}" if tool else ""
+    head = f"[collab context guard] This session's context is about {ctx:,} tokens ({level} limit {limit:,}{who}). "
+    if job:
+        save = ("Save the progress now: bring STATE.md (Next Expected Action) and CONTEXT.md up to date and commit "
+                ".ai-collab/. ")
+        later = "recovers from these files (Session Recovery)"
+    else:
+        save = ("No job is active in this checkout: write the conclusions worth keeping where they belong, within what you "
+                "may write to. ")
+        later = "starts from what was written down"
+    risk = "An automatic compaction can come at any time and drops details of this conversation. " if level == "hard" else ""
+    return (head + save + risk + f"Then go on with the work. In your next report tell the person how large the context is and that "
+            f"they can start a new session, which {later}. The decision is theirs. This reminder returns as the context grows.")
+
+
+def decide(session: str, ctx, soft: int, hard: int, state: dict, tool: str = "", job: str = "", saved=None, now=None):
+    """Return (message or None, new_state). `saved(since)` is asked only when the answer matters."""
+    s = dict(state.get(session) or {})
+    now = time.time() if now is None else now
+    calls = s["calls"] = int(s.get("calls") or 0) + 1
+    s["seen"] = int(now)
     msg = None
-    if ctx is not None and ctx > hard and s["calls"] - s["hard_last"] >= 10:
-        s["hard_last"] = s["calls"]
-        msg = (f"[collab context guard] This session's context is about {ctx:,} tokens (hard limit {hard:,}{who}). Every turn now "
-               "re-reads all of it. Finish the current bookkeeping batch, commit .ai-collab/, then end the session "
-               "(or compact). The next session recovers from STATE.md + CONTEXT.md (Session Recovery).")
-    elif ctx is not None and ctx > soft and boundary and s["soft_warned_at"] is None:
-        s["soft_warned_at"] = s["calls"]
-        msg = (f"[collab context guard] Phase boundary committed with about {ctx:,} tokens of context (soft limit {soft:,}{who}). "
-               "Per README 'Tiered Reading', prefer ending this session now: make sure STATE.md Next Expected Action and "
-               "CONTEXT.md are current, then stop. Continue only if the next step needs this conversation's details.")
+    if ctx is not None:
+        before = s.get("ctx")
+        if ctx <= soft or (before and ctx < before * 0.9):  # compacted (or cleared): both limits start again
+            for key in ("level", "at", "at_call", "hard_since"):
+                s.pop(key, None)
+        s["ctx"] = ctx
+        level = "hard" if ctx > hard else "soft" if ctx > soft else None
+        if level:
+            at = s.get("at")
+            due = at is None or (level == "hard" and s.get("level") != "hard") or ctx - at >= STEP[level]
+            if not due and level == "hard" and job and saved and calls - s.get("at_call", calls) >= UNSAVED_CALLS:
+                due = not saved(s.get("hard_since", now))
+            if due:
+                if level == "hard":
+                    s.setdefault("hard_since", int(now))
+                s.update(level=level, at=ctx, at_call=calls)
+                msg = advice(ctx, level, hard if level == "hard" else soft, tool, job)
     state = dict(state)
-    state[sid] = s
+    state[session] = s
     return msg, state
+
+
+def dispatched(hook: dict, transcript: Path) -> bool:
+    """True for an agent somebody dispatched: a subagent, a run started with a worker's COLLAB_ROLE, or `codex exec`."""
+    if hook.get("agent_id") or os.environ.get("COLLAB_ROLE", "ORCHESTRATOR").strip().upper() not in ("", "ORCHESTRATOR"):
+        return True
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as fh:
+            first = json.loads(fh.readline())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(first, dict) or first.get("type") != "session_meta":  # not a Codex transcript
+        return False
+    source = (first.get("payload") or {}).get("source")
+    return source == "exec" or isinstance(source, dict)  # a dict names the parent session of a subagent
 
 
 def project_root(start: Path) -> Path:
@@ -180,20 +249,46 @@ def project_root(start: Path) -> Path:
     return start
 
 
-def codex_transcript(root: Path):
-    """The newest Codex session a person started in this folder (not a dispatched agent), or None."""
-    base = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
-    want = os.path.normcase(str(root.resolve()))
-    for f in sorted(base.rglob("rollout-*.jsonl"), key=lambda p: p.name, reverse=True)[:60]:
-        try:
-            with open(f, encoding="utf-8", errors="replace") as fh:
-                meta = json.loads(fh.readline()).get("payload") or {}
-            here = os.path.normcase(str(Path(str(meta.get("cwd") or "")).resolve()))
-        except (OSError, ValueError, AttributeError):
-            continue
-        if here == want and isinstance(meta.get("source"), str) and meta.get("source") != "exec":
-            return f
-    return None
+def own_transcript():
+    """(session id, transcript or None) of the session that runs this command; (None, None) when the tool names none.
+
+    Claude Code and Codex give every shell command the ID of its session. When one tool was started from the
+    other both IDs are present; the session that runs the command is the one whose transcript was written last."""
+    found = []
+    claude, codex = os.environ.get("CLAUDE_CODE_SESSION_ID"), os.environ.get("CODEX_THREAD_ID")
+    ids = [i for i in (claude, codex) if i and re.fullmatch(r"[\w-]+", i)]
+    if claude in ids:
+        base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+        found += [(p.stat().st_mtime, claude, p) for p in base.glob(f"*/{claude}.jsonl")]
+    if codex in ids:
+        base = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
+        found += [(p.stat().st_mtime, codex, p) for p in base.rglob(f"rollout-*{codex}.jsonl")]
+    if found:
+        return max(found, key=lambda f: f[0])[1:]
+    return (ids[0] if ids else None), None
+
+
+def hook_seen(root: Path, session: str):
+    """When the hook last ran in this session (epoch seconds, 0 = before the time was recorded), or None.
+
+    The hook writes its log in the checkout the session was started in, which may be another worktree."""
+    roots = [root] + [Path(line[9:]) for line in C.git(root, "worktree", "list", "--porcelain").splitlines()
+                      if line.startswith("worktree ")]
+    seen = [int(entry.get("seen") or 0) for entry in (load_state(r).get(session) for r in roots) if isinstance(entry, dict)]
+    return max(seen) if seen else None
+
+
+def state_path(root: Path) -> Path:
+    return C.collab_dir(root) / "logs" / "context-guard.json"
+
+
+def load_state(root: Path) -> dict:
+    """What the hook remembers per session; a damaged file must not silence it for good."""
+    try:
+        state = C.load_json(state_path(root), default={})
+    except (OSError, ValueError):
+        state = {}
+    return state if isinstance(state, dict) else {}
 
 
 def gemini_transcript(root: Path):
@@ -210,30 +305,42 @@ def gemini_transcript(root: Path):
 
 
 def check(root: Path, transcript=None) -> str:
-    """One line for an orchestrator whose tool runs no hook: how large its context is and what to do."""
-    path = Path(transcript) if transcript else (codex_transcript(root) or gemini_transcript(root))
+    """How large this session's context is, what to do, and whether the hook does this by itself."""
+    session, path, note = None, None, ""
+    if transcript:
+        path = Path(transcript)
+    else:
+        session, path = own_transcript()
+        if not session and os.environ.get("GEMINI_CLI"):
+            path = gemini_transcript(root)
+            note = " This is the newest Gemini CLI session of this folder; Gemini CLI does not say which one runs the command."
+    if session:
+        seen = hook_seen(root, session)
+        if seen is None:
+            note = (" The hook has not run in this session: run this command after every `collab` commit. If this is the "
+                    "session's first shell command, run it once more to be sure.")
+        else:
+            at = time.strftime(" (last at %H:%M:%S)", time.localtime(seen)) if seen else ""
+            note = f" The hook runs in this session{at}: no manual check is needed."
+    unknown = "[collab context guard] The size of this session's context cannot be told: "
+    after = " Save the progress at every phase transition." + note
     if not path:
-        return "[collab context guard] no session transcript found for this folder; name one with --transcript PATH."
+        why = "its transcript was not found." if session else "the tool does not name its session. Name the transcript with --transcript PATH."
+        return unknown + why + after
     ctx, tool, window = read_context(path)
     if ctx is None:
-        return f"[collab context guard] the size of the context could not be read from {path.name}."
-    budgets = session_budgets(root)
-    soft, hard = limits(budgets, tool, window)
-    if ctx > hard:
-        return (f"[collab context guard] This session's context is about {ctx:,} tokens (hard limit {hard:,} for {tool}). "
-                "Every turn now re-reads all of it. Finish the current bookkeeping batch, commit .ai-collab/, then end "
-                "the session (or compact). The next session recovers from STATE.md + CONTEXT.md (Session Recovery).")
+        return unknown + f"{path.name} holds no usage since its start or its last compaction." + after
+    soft, hard = limits(session_budgets(root), tool, window)
     if ctx > soft:
-        return (f"[collab context guard] About {ctx:,} tokens of context (soft limit {soft:,} for {tool}). At this phase "
-                "boundary prefer ending the session: make sure STATE.md Next Expected Action and CONTEXT.md are current, "
-                "commit, then stop. Continue only if the next step needs this conversation's details.")
-    return f"[collab context guard] About {ctx:,} tokens of context ({tool}; soft limit {soft:,}, hard limit {hard:,}): carry on."
+        level, limit = ("hard", hard) if ctx > hard else ("soft", soft)
+        return advice(ctx, level, limit, tool, current_job(root)) + note
+    return f"[collab context guard] About {ctx:,} tokens of context ({tool}; soft limit {soft:,}, hard limit {hard:,}): carry on.{note}"
 
 
 def main() -> int:
     if os.environ.get("COLLAB_CONTEXT_GUARD", "").lower() == "off":
         return 0
-    if "--check" in sys.argv:  # for a tool that runs no hook: the orchestrator asks at every phase transition
+    if "--check" in sys.argv:  # the orchestrator asks when no hook does it
         try:
             C.force_utf8_stdout()
             given = sys.argv[sys.argv.index("--transcript") + 1] if "--transcript" in sys.argv[:-1] else None
@@ -243,17 +350,18 @@ def main() -> int:
         return 0
     try:
         hook = json.loads(sys.stdin.read() or "{}")
+        transcript = Path(hook.get("transcript_path") or "")
+        if dispatched(hook, transcript):
+            return 0
         root = project_root(Path(os.environ.get("CLAUDE_PROJECT_DIR") or hook.get("cwd") or "."))
-        budgets = session_budgets(root)
-        ctx, tool, window = read_context(Path(hook.get("transcript_path") or ""))
-        soft, hard = limits(budgets, tool, window)
-        state_file = root / ".ai-collab" / "logs" / "context-guard.json"
-        state = C.load_json(state_file, default={}) or {}
-        msg, state = decide(hook, ctx, soft, hard, state, tool or "")
-        C.write_json(state_file, state)
+        ctx, tool, window = read_context(transcript)
+        soft, hard = limits(session_budgets(root), tool, window)
+        msg, state = decide(str(hook.get("session_id", "?")), ctx, soft, hard, load_state(root), tool or "", current_job(root),
+                            lambda since: progress_saved(root, since))
         if msg:  # the event is named back as the tool named it: PostToolUse (Claude Code, Codex), AfterTool (Gemini CLI)
             print(json.dumps({"hookSpecificOutput": {"hookEventName": str(hook.get("hook_event_name") or "PostToolUse"),
                                                      "additionalContext": msg}}))
+        C.write_json(state_path(root), state)  # after the answer: parallel hooks may collide here, and that must not cost a reminder
     except Exception:
         pass
     return 0

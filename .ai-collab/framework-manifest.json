@@ -43,7 +43,7 @@
     },
     ".ai-collab/ORCHESTRATOR_PROMPT.md": {
       "owner": "framework",
-      "sha256": "7455f60ee299215bac2538232334aad9169c351ab5df857e5bf36328d562dd1b"
+      "sha256": "22b09c72704d85e98a4ba017264905fc926021bb4bfda78d94d6f016d75488b1"
     },
     ".ai-collab/README.md": {
       "owner": "framework",
@@ -87,7 +87,7 @@
     },
     ".ai-collab/context-limits.json": {
       "owner": "seed",
-      "sha256": "70c2d913e022526ca6e59c4e2880b67d1497c58f5b53ca87452545adaca47a71"
+      "sha256": "02a763fbfaf5a9c500b20f65a380dc8533d8ee4c872baf77328ccabc875d7ed5"
     },
     ".ai-collab/events.ndjson": {
       "owner": "seed",
@@ -375,7 +375,7 @@
     },
     "scripts/collab/context_guard.py": {
       "owner": "framework",
-      "sha256": "95cffa65c1cb8b60afdea479f30bc9104fab648bfd10652f5a7ed2ff82a00355"
+      "sha256": "0624f6970284e2ef90e549d330c9efa3b70e3e3fa4dc2f52aa4775a8d064b3f3"
     },
     "scripts/collab/contract_check.py": {
       "owner": "framework",
@@ -411,7 +411,7 @@
     },
     "scripts/collab/init.py": {
       "owner": "framework",
-      "sha256": "30eeeb0b76fb427b09e77b5297a5e57bff94db2c5c957e23b528500a67b75930"
+      "sha256": "42902dfba6bc8403208bcc0b83ab44b9bc0fec38fc62adeae83fe342b5a07ff7"
     },
     "scripts/collab/memory.py": {
       "owner": "framework",
@@ -439,7 +439,7 @@
     },
     "scripts/collab/tests/test_collab.py": {
       "owner": "framework",
-      "sha256": "b4b95893203628402b72ec86202cf10bd8b0f1dfaada35530fc72ee0353e577b"
+      "sha256": "5b82143f91368f3427b452fad875e3036d012c0eb959b63f63aad1a4526ba452"
     },
     "scripts/collab/tests/test_contract_check.py": {
       "owner": "framework",

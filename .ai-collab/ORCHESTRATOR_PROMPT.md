@@ -123,23 +123,34 @@ per turn — see `README.md` "Tiered Reading"). Therefore:
   research. If delegation is barred and local work within scope is
   impossible, stop. Keep only conclusions in this session.
 - A phase transition with committed state is a natural SESSION boundary:
-  prefer ending the session there and letting the next one recover via
-  Session Recovery (Tier 0) over continuing a single very long session.
-  This is measured, not optional: in the pilot project the orchestrator
-  averaged 320 K tokens of context per call, the largest item of its cost.
-  `scripts/collab/context_guard.py` (an after-tool hook, wired for Claude Code
+  the next session recovers via Session Recovery (Tier 0). A very long
+  session costs more, because every turn reads all of it again: in the pilot
+  project the orchestrator averaged 320 K tokens of context per call, the
+  largest item of its cost. Whether to start a new session is the person's
+  decision. Your part is to have the progress saved and to say so in time.
+- `scripts/collab/context_guard.py` (an after-tool hook, wired for Claude Code
   in `.claude/settings.json`, for Codex in `.codex/hooks.json` and for Gemini
-  CLI in `.gemini/settings.json`) reminds
-  you at a `collab` commit once context passes the soft limit, and repeatedly
-  above the hard limit. The limits are the project's to set, per agent tool,
-  in `.ai-collab/context-limits.json`; what that file leaves out comes from
-  `improve/budgets.json`. A hook may not be running in your tool (not
-  wired, not trusted, or the tool has none): if no reminder has ever reached
-  you in this session, run `python scripts/collab/context_guard.py --check`
-  after every `collab` commit and do what it prints.
-  When it fires,
-  make `STATE.md` / `CONTEXT.md` current, commit, and end the session (or
-  compact if the next step needs this conversation's details).
+  CLI in `.gemini/settings.json`) reminds you while your context is above the
+  soft or the hard limit, and again each time it has grown further. Every
+  time a reminder comes, also when you were told to go on after an earlier
+  one:
+  1. Bring `STATE.md` and `CONTEXT.md` up to date and commit `.ai-collab/`.
+     Without an active job, write the conclusions worth keeping where they
+     belong, within what you may write to.
+  2. Go on with the work. Do not end the session on your own.
+  3. In your next report tell the person how large the context is and that
+     they can start a new session.
+
+  An instruction of the person to stop and ask at a reminder comes first.
+  The limits are the project's to set, per agent tool, in
+  `.ai-collab/context-limits.json`; what that file leaves out comes from
+  `improve/budgets.json`.
+- A hook may not be running in your tool (not wired, not trusted, or the tool
+  has none). Run `python scripts/collab/context_guard.py --check` once at the
+  start of a session, after your first shell command. It says whether the
+  hook runs in this session. Only when it does not, run the check after every
+  `collab` commit and do what it prints. When it cannot tell the size, save
+  at every phase transition and do not take that for a small context.
 - Large evidence files (screenshots, logs, diffs) are read once, summarized
   into the report or digest with a pointer, and never re-opened.
 - Around long external waits (dispatch, Tier-2 review, human acceptance),
